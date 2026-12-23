@@ -1,0 +1,67 @@
+name: 아이폰 앱 빌드
+# 비공개 저장소는 macOS 사용 시간이 10배로 계산되므로 필요할 때만 직접 실행한다.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: swift:6.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path Core
+  build:
+    needs: test
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: 서명 없이 빌드
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild build -project LiftNote.xcodeproj -scheme LiftNote \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            | tee build.log | grep -E 'error:|warning:|BUILD' || { tail -60 build.log; exit 1; }
+      - name: IPA 만들기
+        run: |
+          OUT=build/Build/Products/Release-iphoneos
+          test -d "$OUT/LiftNote.app/PlugIns/LiftNoteWidget.appex"
+          # 임시 서명을 넣어 두면 Sideloadly가 서명을 덮어쓸 자리가 확실히 생긴다. 위젯부터 서명한다.
+          codesign -f -s - "$OUT/LiftNote.app/PlugIns/LiftNoteWidget.appex"
+          for NAME in LiftNote; do
+            codesign -f -s - "$OUT/$NAME.app"
+            codesign --verify --deep --strict --verbose=2 "$OUT/$NAME.app"
+            rm -rf Payload && mkdir Payload && cp -R "$OUT/$NAME.app" Payload/
+            zip -qry "$NAME.ipa" Payload
+          done
+      - name: 설치 파일 점검
+        run: |
+          APP=Payload/LiftNote.app
+          EXT=$APP/PlugIns/LiftNoteWidget.appex
+          for B in "$APP" "$EXT"; do
+            echo "== $B"
+            plutil -lint "$B/Info.plist"
+            plutil -p "$B/Info.plist"
+            BIN="$B/$(plutil -extract CFBundleExecutable raw "$B/Info.plist")"
+            test -x "$BIN"
+            lipo -info "$BIN" && otool -L "$BIN"
+            xcrun vtool -show-build "$BIN"
+          done
+          APP_ID=$(plutil -extract CFBundleIdentifier raw $APP/Info.plist)
+          EXT_ID=$(plutil -extract CFBundleIdentifier raw $EXT/Info.plist)
+          case "$EXT_ID" in "$APP_ID".*) ;; *) echo "위젯 ID가 앱 ID로 시작하지 않음"; exit 1;; esac
+          plutil -extract CFBundleIcons xml1 -o - $APP/Info.plist
+          unzip -l LiftNote.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiftNote-ipa
+          path: '*.ipa'
+          if-no-files-found: error

@@ -1,0 +1,63 @@
+name: 화면 확인
+# 시뮬레이터에서 예시 데이터로 각 화면을 찍어 로그에 남긴다. 필요할 때만 직접 실행한다.
+on:
+  workflow_dispatch:
+    inputs:
+      screens:
+        description: 찍을 화면
+        default: home plan workout keypad rest remind picker routines editor settings backup stats weight report summary
+      appearance:
+        description: 화면 모드 (light, dark)
+        default: light
+      iterations:
+        description: 밀기 시험 반복 횟수
+        default: "1"
+permissions:
+  contents: read
+jobs:
+  screens:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - name: 빌드
+        run: |
+          set -o pipefail
+          xcodebuild build -project LiftNote.xcodeproj -scheme LiftNote -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            | grep -E 'error:|BUILD'
+      - name: 화면 찍기
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          print([x['udid'] for k in d if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][0])")
+          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/LiftNote.app
+          xcrun simctl ui "$ID" appearance ${{ inputs.appearance }}
+          for S in ${{ inputs.screens }}; do
+            xcrun simctl terminate "$ID" com.liftnote.app 2>/dev/null || true
+            xcrun simctl launch "$ID" com.liftnote.app -demo $S -AppleLanguages '(ko)' -AppleLocale ko_KR
+            sleep 5
+            xcrun simctl io "$ID" screenshot $S.png >/dev/null 2>&1
+            sips -Z 900 -s format jpeg -s formatOptions 55 $S.png --out $S.jpg >/dev/null
+            echo "IMG $S $(base64 -i $S.jpg | tr -d '\n')"
+          done
+          xcrun simctl terminate "$ID" com.liftnote.app || true
+          sleep 2
+          xcrun simctl io "$ID" screenshot icon.png >/dev/null 2>&1
+          sips -Z 700 -s format jpeg -s formatOptions 45 icon.png --out icon.jpg >/dev/null
+          echo "IMG icon $(base64 -i icon.jpg | tr -d '\n')"
+  swipes:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - name: 밀기 동작 시험
+        run: |
+          set -o pipefail
+          NAME=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')
+          xcodebuild test -project LiftNote.xcodeproj -scheme LiftNote -destination "platform=iOS Simulator,name=$NAME" \
+            -test-iterations ${{ inputs.iterations }} CODE_SIGNING_ALLOWED=NO | grep -E 'error:|Test Case|Executed|TEST'

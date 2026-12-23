@@ -1,0 +1,74 @@
+name: LiftNote
+options:
+  bundleIdPrefix: com.liftnote
+  deploymentTarget:
+    iOS: "18.0"
+packages:
+  WorkoutCore:
+    path: Core
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.7.0"
+    CURRENT_PROJECT_VERSION: "15"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  LiftNote:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies:
+      - target: LiftNoteWidget
+      - package: WorkoutCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.liftnote.app
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) MAIN_APP
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Google Cloud에서 만든 iOS용 OAuth 클라이언트 ID. 비밀 값이 아니다.
+        GOOGLE_CLIENT_ID: 702026967159-op7hub29lq4lepdfbeoevtqafumh8pjs.apps.googleusercontent.com
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: 근력노트
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: ko
+        NSSupportsLiveActivities: true
+        GoogleClientID: $(GOOGLE_CLIENT_ID)
+        UIBackgroundModes: [audio]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+  LiftNoteWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    dependencies:
+      - package: WorkoutCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.liftnote.app.widget
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: 근력노트
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  LiftNoteUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: LiftNote
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  LiftNote:
+    build:
+      targets:
+        LiftNote: all
+    test:
+      targets: [LiftNoteUITests]

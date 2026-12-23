@@ -1,0 +1,131 @@
+import SwiftUI
+import WorkoutCore
+
+/// 탭 화면의 공통 틀
+struct Page<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(20)
+        }
+    }
+}
+
+/// 아래에서 올라오는 화면의 제목과 닫기 버튼
+struct SheetTitle: View {
+    let title: String
+    let close: () -> Void
+
+    init(_ title: String, close: @escaping () -> Void) {
+        self.title = title
+        self.close = close
+    }
+
+    var body: some View {
+        HStack {
+            Text(title).font(.title2.weight(.black))
+            Spacer()
+            Button("닫기", action: close).font(.callout.weight(.bold)).frame(minWidth: 44, minHeight: 44)
+        }
+    }
+}
+
+extension View {
+    func card(padding: CGFloat = 16) -> some View {
+        self.padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    /// 화면을 어둡게 하고 가운데에 띄우는 창
+    func popup(padding: CGFloat = 20) -> some View {
+        self.padding(padding)
+            .frame(maxWidth: .infinity)
+            .background(Color.card)
+            .clipShape(RoundedRectangle(cornerRadius: 26))
+            .padding(20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.black.opacity(0.55).ignoresSafeArea())
+            .foregroundStyle(Color.ink)
+            .accessibilityAddTraits(.isModal)
+    }
+}
+
+/// 가로를 채우는 버튼 모양
+struct FilledButton: ButtonStyle {
+    var background = Color.accentBlue
+    var foreground = Color.white
+    var height: CGFloat = 52
+
+    static let primary = FilledButton()
+    static let secondary = FilledButton(background: .control, foreground: .ink, height: 48)
+    static let danger = FilledButton(background: .danger)
+    static let removal = FilledButton(background: .control, foreground: .dangerText, height: 44)
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.bold))
+            .foregroundStyle(foreground)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: height)
+            .background(background, in: RoundedRectangle(cornerRadius: 14))
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// 여러 개 중 하나를 고르는 칩
+struct Chips<Value: Hashable>: View {
+    let values: [Value]
+    @Binding var selection: Value
+    let title: (Value) -> String
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(values, id: \.self) { value in
+                    Button { selection = value } label: {
+                        Text(title(value))
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(selection == value ? Color.page : Color.ink)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 44)
+                            .background(selection == value ? Color.ink : .clear, in: Capsule())
+                            .overlay { Capsule().strokeBorder(selection == value ? .clear : Color.muted.opacity(0.5), lineWidth: 1.5) }
+                            .contentShape(Capsule())
+                    }
+                    .accessibilityAddTraits(selection == value ? .isSelected : [])
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// 휴식 남은 시간. 0에서 멈춘다.
+struct RestCountdown: View {
+    let workout: Workout
+
+    var body: some View {
+        if let start = workout.restStartedAt, let end = workout.restEndsAt, start < end {
+            Text(timerInterval: start...end, countsDown: true).monospacedDigit()
+        } else {
+            Text("0:00").monospacedDigit()
+        }
+    }
+}
+
+extension Array where Element == WorkoutSet {
+    var summary: String { map { "\(formatKg($0.kg))×\($0.reps)" }.joined(separator: ", ") }
+}
+
+func korean(_ date: Date, _ format: String) -> String {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "ko_KR")
+    formatter.dateFormat = format
+    return formatter.string(from: date)
+}

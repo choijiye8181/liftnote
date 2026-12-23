@@ -1,0 +1,147 @@
+import Foundation
+
+public struct LoggedExercise: Codable, Equatable {
+    public var name: String
+    public var sets: [WorkoutSet]
+
+    public init(name: String, sets: [WorkoutSet]) {
+        self.name = name
+        self.sets = sets
+    }
+}
+
+/// 끝난 운동 한 번의 기록
+public struct WorkoutLog: Codable, Equatable, Identifiable {
+    public var id = UUID()
+    public var date: Date
+    public var name: String
+    public var seconds: TimeInterval
+    public var exercises: [LoggedExercise]
+
+    public init(date: Date, name: String, seconds: TimeInterval, exercises: [LoggedExercise]) {
+        self.date = date
+        self.name = name
+        self.seconds = seconds
+        self.exercises = exercises
+    }
+
+    public var volume: Double { exercises.reduce(0) { $0 + $1.sets.volume } }
+    public var setCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
+}
+
+public struct Routine: Codable, Equatable, Identifiable {
+    public var id = UUID()
+    public var name: String
+    public var exercises: [String]
+
+    public init(name: String, exercises: [String]) {
+        self.name = name
+        self.exercises = exercises
+    }
+}
+
+public enum BodyPart: String, Codable, CaseIterable {
+    case chest = "가슴", back = "등", legs = "하체", shoulders = "어깨", arms = "팔", core = "복근", other = "기타"
+}
+
+public struct CatalogExercise: Codable, Equatable {
+    public var name: String
+    public var part: BodyPart
+
+    public init(name: String, part: BodyPart) {
+        self.name = name
+        self.part = part
+    }
+}
+
+/// 앱에 저장되는 모든 데이터. 백업 파일의 내용이기도 하다.
+public struct Library: Codable, Equatable {
+    public var version = 1
+    public var logs: [WorkoutLog] = []
+    public var routines: [Routine]
+    public var customExercises: [CatalogExercise] = []
+    /// 종목 이름별 휴식 시간(초)
+    public var restSeconds: [String: Int] = [:]
+    public var reminderMinutes = 60
+    /// 종목 이름별 메모. 메모가 없던 예전 저장·백업 파일도 읽을 수 있게 선택 항목으로 둔다.
+    public var memos: [String: String]?
+    /// 체중 기록. 메모와 같은 이유로 선택 항목이다.
+    public var bodyWeights: [BodyWeight]?
+
+    public init() {
+        routines = [
+            Routine(name: "가슴 · 삼두", exercises: ["벤치프레스", "인클라인 벤치프레스", "덤벨 플라이", "트라이셉스 푸시다운"]),
+            Routine(name: "등 · 이두", exercises: ["데드리프트", "랫풀다운", "바벨 로우", "바벨 컬"]),
+            Routine(name: "하체 · 어깨", exercises: ["스쿼트", "레그프레스", "레그 컬", "오버헤드 프레스"]),
+        ]
+    }
+
+    /// 직접 만든 종목과 이름이 같은 기본 종목이 나중에 생겨도 한 번만 보인다.
+    public var catalog: [CatalogExercise] {
+        CatalogExercise.builtIn + customExercises.filter { !CatalogExercise.builtInNames.contains($0.name) }
+    }
+
+    public func part(of name: String) -> BodyPart {
+        catalog.first { $0.name == name }?.part ?? .other
+    }
+
+    public func rest(for name: String) -> Int { restSeconds[name] ?? 90 }
+
+    /// 가장 최근에 그 종목을 한 기록
+    public func lastSets(of name: String) -> [WorkoutSet]? {
+        logs.filter { log in log.exercises.contains { $0.name == name } }
+            .max { $0.date < $1.date }?
+            .exercises.first { $0.name == name }?.sets
+    }
+
+    /// 지난번 무게와 횟수를 채운 새 종목
+    public func newExercise(_ name: String) -> Exercise {
+        let sets = lastSets(of: name)?.map { WorkoutSet(kg: $0.kg, reps: $0.reps) } ?? [WorkoutSet(kg: 0, reps: 0)]
+        return Exercise(name: name, restSeconds: rest(for: name), sets: sets)
+    }
+
+    public func newWorkout(name: String, exercises: [String]) -> Workout {
+        Workout(name: name, exercises: exercises.map(newExercise))
+    }
+
+    /// 고른 종목이 저장한 루틴과 같으면 그 루틴 이름, 아니면 부위로 지은 이름. 예: "가슴 · 팔"
+    public func planName(for exercises: [String]) -> String {
+        if let routine = routines.first(where: { $0.exercises == exercises }) { return routine.name }
+        var parts: [String] = []
+        for part in exercises.map({ part(of: $0).rawValue }) where !parts.contains(part) { parts.append(part) }
+        return parts.count > 3 ? "전신" : parts.joined(separator: " · ")
+    }
+
+    public func memo(for name: String) -> String { memos?[name] ?? "" }
+
+    /// 빈 글을 저장하면 메모를 지운다.
+    public mutating func setMemo(_ text: String, for name: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var all = memos ?? [:]
+        all[name] = text.isEmpty ? nil : text
+        memos = all
+    }
+
+    /// 지난 기록의 종목·세트·무게를 그대로 가져온 새 운동
+    public func newWorkout(repeating log: WorkoutLog) -> Workout {
+        Workout(name: log.name, exercises: log.exercises.map { exercise in
+            Exercise(name: exercise.name, restSeconds: rest(for: exercise.name),
+                     sets: exercise.sets.map { WorkoutSet(kg: $0.kg, reps: $0.reps) })
+        })
+    }
+
+    // MARK: 백업
+
+    public func encoded() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        return try encoder.encode(self)
+    }
+
+    public static func decoded(from data: Data) throws -> Library {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(Library.self, from: data)
+    }
+}

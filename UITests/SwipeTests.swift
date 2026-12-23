@@ -1,0 +1,219 @@
+import XCTest
+
+/// 손가락으로 미는 동작을 시뮬레이터에서 직접 해 본다.
+final class SwipeTests: XCTestCase {
+    private func launch(_ demo: String) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", demo]
+        app.launch()
+        return app
+    }
+
+    private func assertSelected(_ tab: String, in app: XCUIApplication, line: UInt = #line) {
+        let button = app.buttons.matching(NSPredicate(format: "label == %@ AND selected == true", tab)).firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5),
+                      "\(tab) 메뉴가 선택되지 않음. 보이는 버튼: "
+                          + app.buttons.allElementsBoundByIndex.map { $0.label + ($0.isSelected ? "*" : "") }.joined(separator: " | "),
+                      line: line)
+    }
+
+    private func swipeFromLeftEdge(_ app: XCUIApplication) {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
+    }
+
+    func testSwipingMovesBetweenMenus() {
+        let app = launch("home")
+        assertSelected("캘린더", in: app)
+        XCTAssertTrue(app.buttons["+ 운동 계획하기"].exists)
+        for tab in ["루틴", "분석", "설정"] {
+            app.swipeLeft()
+            assertSelected(tab, in: app)
+        }
+        app.swipeRight()
+        assertSelected("분석", in: app)
+    }
+
+    func testPickingExerciseAddsIt() {
+        let app = launch("picker")
+        let search = app.textFields["운동 검색"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("고블릿")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "고블릿 스쿼트")).firstMatch.tap()
+        app.buttons["운동 1개 추가하기"].tap()
+        XCTAssertTrue(app.buttons["고블릿 스쿼트 휴식 시간 1:30"].waitForExistence(timeout: 5))
+    }
+
+    /// 종목 순서를 더 보기 버튼의 위아래 위치로 확인한다.
+    func testLongPressDragReordersExercises() {
+        let app = launch("workout")
+        let bench = app.buttons["벤치프레스 더 보기"], incline = app.buttons["인클라인 벤치프레스 더 보기"]
+        XCTAssertTrue(bench.waitForExistence(timeout: 5))
+        XCTAssertLessThan(bench.frame.minY, incline.frame.minY)
+        let name = bench.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -60, dy: 0))
+        name.press(forDuration: 1, thenDragTo: name.withOffset(CGVector(dx: 0, dy: 60)))
+        XCTAssertLessThan(incline.frame.minY, bench.frame.minY)
+    }
+
+    func testScrollingFromExerciseNameDoesNotReorder() {
+        let app = launch("workout")
+        let bench = app.buttons["벤치프레스 더 보기"], incline = app.buttons["인클라인 벤치프레스 더 보기"]
+        XCTAssertTrue(bench.waitForExistence(timeout: 5))
+        let before = bench.frame.minY
+        let name = bench.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -60, dy: 0))
+        name.press(forDuration: 0.01, thenDragTo: name.withOffset(CGVector(dx: 0, dy: -100)))
+        XCTAssertLessThan(bench.frame.minY, before)
+        XCTAssertLessThan(bench.frame.minY, incline.frame.minY)
+    }
+
+    func testSwipingSetLeftDeletesOnlyThatSet() {
+        let app = launch("workout")
+        let first = app.buttons["1세트 무게 70"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["2세트 횟수 9"].firstMatch.exists)
+        let row = app.buttons["2세트 횟수 9"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: -150, dy: 0)))
+        let delete = app.buttons["2세트 삭제"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["다음"].exists, "키패드가 열리면 안 된다")
+        delete.tap()
+        XCTAssertTrue(delete.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["2세트 횟수 8"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(first.exists)
+    }
+
+    func testReplacingExerciseSwapsIt() {
+        let app = launch("workout")
+        let menu = app.buttons["인클라인 벤치프레스 더 보기"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        menu.tap()
+        app.buttons["운동 교체"].tap()
+        let option = app.buttons["디클라인 벤치프레스"]
+        XCTAssertTrue(option.waitForExistence(timeout: 5))
+        option.tap()
+        app.buttons["운동 교체하기"].tap()
+        XCTAssertTrue(app.buttons["디클라인 벤치프레스 더 보기"].waitForExistence(timeout: 5))
+        XCTAssertFalse(menu.exists)
+    }
+
+    func testKeypadEntersNumbersAndMovesOn() {
+        let app = launch("workout")
+        let cell = app.buttons["2세트 무게 70"].firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 5))
+        cell.tap()
+        for key in ["8", "2", ".", "5", "다음", "1", "2", "+1"] { app.buttons[key].firstMatch.tap() }
+        XCTAssertTrue(app.buttons["2세트 무게 82.5"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["2세트 횟수 13"].exists)
+        app.buttons["키패드 닫기"].tap()
+        XCTAssertTrue(app.buttons["운동 종료"].waitForExistence(timeout: 5))
+    }
+
+    func testFinishingShowsSummaryAndQuits() {
+        let app = launch("workout")
+        app.buttons["운동 종료"].tap()
+        XCTAssertTrue(app.staticTexts["오늘 운동 요약"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["백업 후 끝내기"].exists)
+        app.buttons["프로그램 끝내기"].tap()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+    }
+
+    func testClosingSummaryShowsCalendar() {
+        let app = launch("workout")
+        app.buttons["운동 종료"].tap()
+        app.buttons["요약 닫기"].tap()
+        assertSelected("캘린더", in: app)
+    }
+
+    func testSavingWeightShowsItInStats() {
+        let app = launch("weight")
+        let input = app.textFields["체중"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        input.typeText("71.4")
+        app.buttons["저장"].tap()
+        XCTAssertTrue(app.staticTexts["71.4kg"].waitForExistence(timeout: 5))
+        app.buttons["닫기"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "71.4kg")).firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testEdgeSwipeKeepsStartedWorkout() {
+        let app = launch("workout")
+        XCTAssertTrue(app.buttons["뒤로"].waitForExistence(timeout: 5))
+        swipeFromLeftEdge(app)
+        let resume = app.buttons["진행 중인 운동으로 돌아가기 · 가슴 · 삼두"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 5),
+                      "보이는 버튼: " + app.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " | "))
+        XCTAssertTrue(app.buttons["뒤로"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["운동 종료"].exists)
+        resume.tap()
+        XCTAssertTrue(app.buttons["뒤로"].waitForExistence(timeout: 5))
+    }
+
+    private func planBench(_ app: XCUIApplication) {
+        app.buttons["+ 운동 계획하기"].tap()
+        let search = app.textFields["운동 검색"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("벤치")
+        app.buttons["벤치프레스"].tap()
+        app.buttons["운동 1개 추가하기"].tap()
+    }
+
+    /// 캘린더 → 계획 → 시작 → 종료까지의 흐름. 운동 화면에서는 메뉴가 보이지 않는다.
+    func testPlanningAndStartingHidesMenus() {
+        let app = launch("home")
+        planBench(app)
+        let start = app.buttons["운동 시작"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["벤치프레스 더 보기"].exists)
+        start.tap()
+        XCTAssertTrue(app.buttons["운동 종료"].waitForExistence(timeout: 5))
+        for tab in ["캘린더", "루틴", "분석", "설정"] { XCTAssertFalse(app.buttons[tab].exists, tab) }
+    }
+
+    func testPickingRoutineWhilePlanningSelectsItsExercises() {
+        let app = launch("home")
+        app.buttons["+ 운동 계획하기"].tap()
+        let routine = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "등 · 이두")).firstMatch
+        XCTAssertTrue(routine.waitForExistence(timeout: 5))
+        routine.tap()
+        app.buttons["운동 4개 추가하기"].tap()
+        XCTAssertTrue(app.buttons["운동 시작"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["등 · 이두"].exists)
+        XCTAssertTrue(app.buttons["데드리프트 더 보기"].exists)
+    }
+
+    func testLoadingRoutineOpensPlan() {
+        let app = launch("home")
+        app.buttons["루틴 불러오기"].tap()
+        let routine = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "등 · 이두")).firstMatch
+        XCTAssertTrue(routine.waitForExistence(timeout: 5))
+        routine.tap()
+        XCTAssertTrue(app.buttons["운동 시작"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["데드리프트 더 보기"].exists)
+    }
+
+    func testEdgeSwipeCancelsUnstartedWorkout() {
+        let app = launch("home")
+        planBench(app)
+        XCTAssertTrue(app.buttons["운동 시작"].waitForExistence(timeout: 5))
+        swipeFromLeftEdge(app)
+        XCTAssertTrue(app.buttons["운동 시작"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["+ 운동 계획하기"].exists)
+        assertSelected("캘린더", in: app)
+    }
+
+    func testSwipingLeftDuringWorkoutStaysOnWorkout() {
+        let app = launch("workout")
+        let menu = app.buttons["벤치프레스 더 보기"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        let name = menu.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        name.press(forDuration: 0.05, thenDragTo: name.withOffset(CGVector(dx: -250, dy: 0)))
+        XCTAssertTrue(menu.isHittable)
+        XCTAssertFalse(app.buttons["루틴"].exists)
+        app.buttons["뒤로"].tap()
+        assertSelected("캘린더", in: app)
+    }
+}
