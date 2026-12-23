@@ -96,12 +96,6 @@ struct RootView: View {
         .alert("확인해 주세요", isPresented: Binding(get: { store.problem != nil }, set: { if !$0 { store.problem = nil } })) {
             Button("확인") {}
         } message: { Text(store.problem ?? "") }
-        .alert("운동 계획을 취소할까요?", isPresented: $store.isConfirmingCancel) {
-            Button("계획 취소", role: .destructive) {
-                withAnimation(.easeOut(duration: 0.25)) { store.discard() }
-            }
-            Button("계속 계획하기", role: .cancel) {}
-        } message: { Text("아직 운동을 시작하지 않아서, 뒤로 가면 지금 계획이 사라집니다.") }
         .onReceive(ticker) { _ in store.checkIdle() }
         .onChange(of: store.isRestOpen) { _, open in if open { field = nil } }
         .onChange(of: isWorkoutVisible) { field = nil }
