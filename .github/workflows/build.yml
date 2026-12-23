@@ -1,11 +1,15 @@
 name: 아이폰 앱 빌드
-# 비공개 저장소는 macOS 사용 시간이 10배로 계산되므로 필요할 때만 직접 실행한다.
+# 필요할 때만 직접 실행한다. macos-latest 서버가 밀려 배정되지 않으면 대기열이 다른 macos-26-intel을 쓴다.
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac 서버 (macos-latest, macos-26-intel)
+        default: macos-latest
 permissions:
   contents: read
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-${{ inputs.runner }}
   cancel-in-progress: true
 jobs:
   test:
@@ -16,7 +20,7 @@ jobs:
       - run: swift test --package-path Core
   build:
     needs: test
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
