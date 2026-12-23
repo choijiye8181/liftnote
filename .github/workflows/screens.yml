@@ -67,4 +67,4 @@ jobs:
           set -o pipefail
           NAME=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')
           xcodebuild test -project LiftNote.xcodeproj -scheme LiftNote -destination "platform=iOS Simulator,name=$NAME" \
-            -test-iterations ${{ inputs.iterations }} CODE_SIGNING_ALLOWED=NO | grep -E 'error:|Test Case|Executed|TEST'
+            ${{ inputs.iterations != '1' && format('-test-iterations {0}', inputs.iterations) || '' }} CODE_SIGNING_ALLOWED=NO | grep -E 'error:|Test Case|Executed|TEST'
