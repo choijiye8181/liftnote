@@ -188,6 +188,26 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["데드리프트 더 보기"].exists)
     }
 
+    /// 다음 달 15일에 계획을 저장하고, 고치고, 지운다.
+    func testPlanningAnotherDaySavesPlan() {
+        let app = launch("home")
+        app.buttons["다음 달"].tap()
+        app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "월 15일")).firstMatch.tap()
+        planBench(app)
+        let save = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "월 15일 계획 저장")).firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["운동 시작"].exists)
+        save.tap()
+        XCTAssertTrue(app.buttons["계획 수정"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "월 15일, 계획 있음")).firstMatch.exists)
+        app.buttons["계획 수정"].tap()
+        XCTAssertTrue(app.buttons["벤치프레스 더 보기"].waitForExistence(timeout: 5))
+        app.buttons["뒤로"].tap()
+        XCTAssertTrue(app.buttons["계획 수정"].waitForExistence(timeout: 5), "저장한 계획은 뒤로 가도 남아야 한다")
+        app.buttons["계획 삭제"].tap()
+        XCTAssertTrue(app.buttons["+ 운동 계획하기"].waitForExistence(timeout: 5))
+    }
+
     func testLoadingRoutineOpensPlan() {
         let app = launch("home")
         app.buttons["루틴 불러오기"].tap()

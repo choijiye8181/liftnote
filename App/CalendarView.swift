@@ -17,6 +17,7 @@ struct CalendarView: View {
     var body: some View {
         let stats = Stats(store.library)
         let logs = stats.logs(on: day)
+        let plan = store.library.plan(on: day)
         let monthLogs = stats.logs(inMonthOf: month)
         Page {
             HStack {
@@ -51,11 +52,13 @@ struct CalendarView: View {
             if let workout = store.workout {
                 Button("진행 중인 운동으로 돌아가기 · \(workout.name)") { animate { store.returnToWorkout() } }
                     .buttonStyle(FilledButton.primary)
-            } else if isToday {
+            } else if let plan {
+                planCard(plan)
+            } else if isToday || isAhead {
                 Button("+ 운동 계획하기") { isPicking = true }.buttonStyle(FilledButton.primary)
                 Button("루틴 불러오기") { isLoading = true }.buttonStyle(FilledButton.secondary)
             }
-            if logs.isEmpty, !isToday {
+            if logs.isEmpty, plan == nil, !isToday, !isAhead {
                 Text("이 날은 운동 기록이 없습니다.").font(.subheadline).foregroundStyle(Color.muted)
             }
             ForEach(logs) { log in
@@ -87,12 +90,12 @@ struct CalendarView: View {
         }
         .sheet(isPresented: $isPicking) {
             ExercisePicker(showsRoutines: true) { names in
-                animate { store.prepare(name: store.library.planName(for: names), exercises: names) }
+                animate { store.prepare(name: store.library.planName(for: names), exercises: names, for: isAhead ? day : nil) }
             }
         }
         .sheet(isPresented: $isLoading) {
             RoutinePicker { routine in
-                animate { store.prepare(name: routine.name, exercises: routine.exercises) }
+                animate { store.prepare(name: routine.name, exercises: routine.exercises, for: isAhead ? day : nil) }
             }
         }
         .onChange(of: phase) { _, new in
@@ -110,6 +113,31 @@ struct CalendarView: View {
 
     private var isToday: Bool { calendar.isDateInToday(day) }
 
+    /// 고른 날이 아직 오지 않았는지
+    private var isAhead: Bool { calendar.startOfDay(for: day) > calendar.startOfDay(for: Date()) }
+
+    private func planCard(_ plan: WorkoutPlan) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(isToday || isAhead ? "운동 계획" : "하지 않은 계획").font(.footnote).foregroundStyle(Color.accentText)
+                    Text(plan.name).font(.headline)
+                }
+                Spacer()
+                Button("삭제") { store.updateLibrary { $0.removePlan(on: plan.date) } }
+                    .font(.footnote.weight(.bold)).foregroundStyle(Color.dangerText)
+                    .frame(minWidth: 44, minHeight: 44).buttonStyle(.plain)
+                    .accessibilityLabel("계획 삭제")
+            }
+            ForEach(Array(plan.exercises.enumerated()), id: \.offset) { _, exercise in
+                Text("\(exercise.name)  \(exercise.sets.summary)").font(.footnote)
+            }
+            Button(isAhead ? "계획 수정" : "이 계획으로 운동하기") { animate { store.open(plan) } }
+                .buttonStyle(isAhead ? FilledButton.secondary : FilledButton.primary)
+        }
+        .card()
+    }
+
     private func showToday() {
         day = Date()
         month = Date()
@@ -121,16 +149,22 @@ struct CalendarView: View {
 
     private func dayCell(_ date: Date, hasLog: Bool) -> some View {
         let selected = calendar.isDate(date, inSameDayAs: day)
+        let hasPlan = store.library.plan(on: date) != nil
         return Button { day = date } label: {
             Text("\(calendar.component(.day, from: date))")
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(hasLog ? .white : calendar.isDateInToday(date) ? Color.accentText : Color.ink)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(hasLog ? Color.accentBlue : Color.card, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(alignment: .bottom) {
+                    if hasPlan {
+                        Circle().fill(hasLog ? Color.white : Color.accentText).frame(width: 5, height: 5).padding(.bottom, 5)
+                    }
+                }
                 .overlay { RoundedRectangle(cornerRadius: 12).stroke(selected ? Color.ink : .clear, lineWidth: 2) }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(korean(date, "M월 d일") + (hasLog ? ", 운동함" : ""))
+        .accessibilityLabel(korean(date, "M월 d일") + (hasLog ? ", 운동함" : "") + (hasPlan ? ", 계획 있음" : ""))
     }
 
     private func arrow(_ icon: String, _ label: String, _ step: Int) -> some View {

@@ -5,7 +5,7 @@ on:
     inputs:
       screens:
         description: 찍을 화면
-        default: home plan workout keypad rest remind picker routines editor settings backup stats weight report summary
+        default: home plan ahead workout keypad rest remind picker routines editor settings backup stats weight report summary
       appearance:
         description: 화면 모드 (light, dark)
         default: light
@@ -55,7 +55,7 @@ jobs:
           echo "IMG icon $(base64 -i icon.jpg | tr -d '\n')"
   swipes:
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen && xcodegen generate

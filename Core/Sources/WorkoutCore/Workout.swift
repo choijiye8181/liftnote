@@ -41,6 +41,8 @@ public struct Workout: Codable, Equatable {
 
     public var name: String
     public var exercises: [Exercise]
+    /// 캘린더에서 날짜를 정해 짠 계획이면 그 날짜
+    public var plannedFor: Date?
     /// ‘운동 시작’을 누른 시각. 준비 중이면 nil.
     public private(set) var startedAt: Date?
     public private(set) var restStartedAt: Date?

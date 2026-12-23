@@ -67,6 +67,8 @@ public struct Library: Codable, Equatable {
     public var memos: [String: String]?
     /// 체중 기록. 메모와 같은 이유로 선택 항목이다.
     public var bodyWeights: [BodyWeight]?
+    /// 날짜별로 미리 짜 둔 계획. 메모와 같은 이유로 선택 항목이다.
+    public var plans: [WorkoutPlan]?
 
     public init() {
         routines = [

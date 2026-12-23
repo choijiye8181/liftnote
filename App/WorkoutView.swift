@@ -27,7 +27,7 @@ struct WorkoutView: View {
                 ZStack(alignment: .leading) {
                     VStack(spacing: 2) {
                         Text(workout.name).font(.title3.weight(.black)).lineLimit(1).minimumScaleFactor(0.7)
-                        Text(workout.isStarted ? "완료 \(workout.completedSets)세트 · \(formatVolume(workout.volume))" : "운동 계획")
+                        Text(workout.isStarted ? "완료 \(workout.completedSets)세트 · \(formatVolume(workout.volume))" : workout.plannedFor.map { korean($0, "M월 d일 운동 계획") } ?? "운동 계획")
                             .font(.footnote).foregroundStyle(Color.muted)
                     }
                     .padding(.horizontal, 48)
@@ -265,6 +265,7 @@ struct WorkoutView: View {
                     .background(isDone ? Color.accentBlue : Color.control, in: RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(.plain)
+            .disabled(workout.isAhead(of: Date()))
             .accessibilityLabel("\(position.set + 1)세트 완료")
             .accessibilityAddTraits(isDone ? .isSelected : [])
         }
@@ -304,6 +305,28 @@ struct WorkoutBar: View {
     private static let buttonWidth: CGFloat = 104
 
     var body: some View {
+        Group {
+            if let day = workout.plannedFor, workout.isAhead(of: Date()) {
+                Button(korean(day, "M월 d일 계획 저장")) {
+                    withAnimation(.easeOut(duration: 0.25)) { store.savePlan() }
+                }
+                .buttonStyle(FilledButton(height: 60))
+                .disabled(workout.exercises.isEmpty)
+                .opacity(workout.exercises.isEmpty ? 0.4 : 1)
+            } else {
+                clocksAndButton
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .overlay(alignment: .top) { Color.control.frame(height: 1) }
+        .alert("완료한 세트가 없습니다", isPresented: $isConfirmingEmpty) {
+            Button("저장하지 않고 종료", role: .destructive) { store.discard() }
+            Button("계속하기", role: .cancel) {}
+        }
+    }
+
+    private var clocksAndButton: some View {
         HStack(spacing: 8) {
           HStack(spacing: 0) {
             Button {
@@ -339,13 +362,6 @@ struct WorkoutBar: View {
             }
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .overlay(alignment: .top) { Color.control.frame(height: 1) }
-        .alert("완료한 세트가 없습니다", isPresented: $isConfirmingEmpty) {
-            Button("저장하지 않고 종료", role: .destructive) { store.discard() }
-            Button("계속하기", role: .cancel) {}
-        }
     }
 
     private func tile(_ title: String, color: Color, @ViewBuilder value: () -> some View) -> some View {

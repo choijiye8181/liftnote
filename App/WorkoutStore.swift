@@ -48,11 +48,30 @@ final class WorkoutStore: ObservableObject {
 
     // MARK: 운동 진행
 
-    func prepare(name: String, exercises: [String]) {
-        if workout == nil { workout = library.newWorkout(name: name, exercises: exercises) }
+    /// 운동을 준비한다. 날짜를 주면 그날의 계획으로 짠다.
+    func prepare(name: String, exercises: [String], for day: Date? = nil) {
+        if workout == nil {
+            workout = library.newWorkout(name: name, exercises: exercises)
+            workout?.plannedFor = day
+        }
         tab = .calendar
         showsWorkout = true
         changed()
+    }
+
+    /// 미리 짜 둔 계획을 연다.
+    func open(_ plan: WorkoutPlan) {
+        if workout == nil { workout = library.newWorkout(from: plan) }
+        tab = .calendar
+        showsWorkout = true
+        changed()
+    }
+
+    /// 짜고 있던 계획을 정한 날짜에 저장하고 캘린더로 돌아간다.
+    func savePlan() {
+        guard let workout, let day = workout.plannedFor, !workout.exercises.isEmpty else { return }
+        updateLibrary { $0.setPlan(workout, on: day) }
+        discard()
     }
 
     /// 지난 기록 그대로 운동을 준비한다.
@@ -63,9 +82,15 @@ final class WorkoutStore: ObservableObject {
         changed()
     }
 
-    /// 캘린더로 돌아간다. 시작 전이면 묻지 않고 계획을 없애고, 시작했으면 운동은 그대로 둔다.
+    /// 캘린더로 돌아간다. 시작했으면 운동은 그대로 둔다.
+    /// 시작 전이면 묻지 않고 계획을 없앤다. 이미 저장해 둔 계획이면 고친 내용을 저장한다.
     func goBack() {
-        if workout?.isStarted == true { showsWorkout = false } else { discard() }
+        if workout?.isStarted == true {
+            showsWorkout = false
+        } else {
+            if let day = workout?.plannedFor, library.plan(on: day) != nil { savePlan() }
+            discard()
+        }
     }
 
     func returnToWorkout() {
@@ -141,7 +166,11 @@ final class WorkoutStore: ObservableObject {
 
     func finish(useLastActivity: Bool = false) {
         if let log = workout?.log(at: Date(), useLastActivity: useLastActivity) {
-            updateLibrary { $0.logs.append(log) }
+            let planned = workout?.plannedFor
+            updateLibrary {
+                $0.logs.append(log)
+                if let planned { $0.removePlan(on: planned) }
+            }
             summary = log
             tab = .calendar
         }
@@ -391,6 +420,11 @@ extension WorkoutStore {
             w.complete(.init(exercise: 0, set: 0), at: Date())
             if screen != "rest" { w.skipRest() }
             workout = w
+        }
+        if ["home", "ahead"].contains(screen) {
+            let day = Calendar.current.date(byAdding: .day, value: 2, to: Date())!
+            library.setPlan(library.newWorkout(name: "등 · 이두", exercises: library.routines[1].exercises), on: day)
+            if screen == "ahead" { workout = library.newWorkout(from: library.plan(on: day)!) }
         }
         if screen == "plan" { workout = library.newWorkout(name: "가슴 · 삼두", exercises: library.routines[0].exercises) }
         isRestOpen = screen == "rest"

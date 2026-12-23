@@ -417,3 +417,44 @@ final class MonthReportTests: XCTestCase {
         for bad in ["", "abc", "0", "725", "nan"] { XCTAssertNil(parseWeight(bad), bad) }
     }
 }
+
+final class PlanTests: XCTestCase {
+    private let calendar = Calendar.current
+    private func day(_ day: Int, hour: Int = 9) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))!
+    }
+
+    func testPlanIsKeptPerDayAndReplaced() {
+        var library = Library()
+        library.setPlan(library.newWorkout(name: "등", exercises: ["데드리프트"]), on: day(24))
+        library.setPlan(library.newWorkout(name: "가슴", exercises: ["벤치프레스"]), on: day(24, hour: 20))
+        library.setPlan(library.newWorkout(name: "하체", exercises: ["스쿼트"]), on: day(25))
+        XCTAssertEqual(library.plan(on: day(24))?.name, "가슴")
+        XCTAssertNil(library.plan(on: day(23)))
+        library.removePlan(on: day(24))
+        XCTAssertNil(library.plan(on: day(24)))
+        XCTAssertEqual(library.plan(on: day(25))?.name, "하체")
+    }
+
+    func testOpeningPlanKeepsSetsAndDate() {
+        var library = Library()
+        var workout = library.newWorkout(name: "가슴", exercises: ["벤치프레스"])
+        workout.exercises[0].sets = [WorkoutSet(kg: 62.5, reps: 8), WorkoutSet(kg: 60, reps: 10)]
+        library.setPlan(workout, on: day(24))
+        var opened = library.newWorkout(from: library.plan(on: day(24))!)
+        XCTAssertEqual(opened.exercises[0].sets, workout.exercises[0].sets)
+        XCTAssertTrue(opened.isAhead(of: day(23, hour: 23)))
+        XCTAssertFalse(opened.isAhead(of: day(24, hour: 0)))
+        XCTAssertFalse(opened.isAhead(of: day(26)))
+        opened.run(at: day(24))
+        XCTAssertFalse(opened.isAhead(of: day(23)))
+        XCTAssertFalse(library.newWorkout(name: "오늘", exercises: []).isAhead(of: day(23)))
+    }
+
+    func testPlansSurviveBackupAndOldBackupsStillOpen() throws {
+        var library = Library()
+        XCTAssertNil(try Library.decoded(from: library.encoded()).plans)
+        library.setPlan(library.newWorkout(name: "등", exercises: ["데드리프트"]), on: day(24))
+        XCTAssertEqual(try Library.decoded(from: library.encoded()).plans, library.plans)
+    }
+}
