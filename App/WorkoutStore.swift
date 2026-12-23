@@ -20,6 +20,8 @@ final class WorkoutStore: ObservableObject {
     @Published var tab = Tab.calendar
     /// 운동 화면을 메뉴 위에 전체로 보일지. 운동은 두고 캘린더로 나가 있으면 false
     @Published private(set) var showsWorkout = true
+    /// 시작하지 않은 계획을 취소할지 묻는 중인지
+    @Published var isConfirmingCancel = false
     @Published var isRestOpen = false
     @Published var isReminding = false
     @Published var summary: WorkoutLog?
@@ -63,9 +65,15 @@ final class WorkoutStore: ObservableObject {
         changed()
     }
 
-    /// 캘린더로 돌아간다. 시작 전이면 준비한 운동을 없애고, 시작했으면 운동은 그대로 둔다.
+    /// 캘린더로 돌아간다. 시작했으면 운동은 그대로 두고, 시작 전이면 계획이 사라진다고 먼저 묻는다.
     func goBack() {
-        if workout?.isStarted == true { showsWorkout = false } else { discard() }
+        if workout?.isStarted == true {
+            showsWorkout = false
+        } else if workout?.exercises.isEmpty == false {
+            isConfirmingCancel = true
+        } else {
+            discard()
+        }
     }
 
     func returnToWorkout() {

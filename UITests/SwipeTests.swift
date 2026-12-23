@@ -200,6 +200,13 @@ final class SwipeTests: XCTestCase {
         planBench(app)
         XCTAssertTrue(app.buttons["운동 시작"].waitForExistence(timeout: 5))
         swipeFromLeftEdge(app)
+        let keep = app.buttons["계속 계획하기"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 5))
+        keep.tap()
+        XCTAssertTrue(app.buttons["벤치프레스 더 보기"].isHittable, "계획이 남아 있어야 한다")
+        app.buttons["뒤로"].tap()
+        XCTAssertTrue(app.buttons["계획 취소"].waitForExistence(timeout: 5))
+        app.buttons["계획 취소"].tap()
         XCTAssertTrue(app.buttons["운동 시작"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["+ 운동 계획하기"].exists)
         assertSelected("캘린더", in: app)

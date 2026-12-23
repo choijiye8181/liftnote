@@ -9,6 +9,9 @@ on:
       appearance:
         description: 화면 모드 (light, dark)
         default: light
+      size:
+        description: 글자 크기 (large가 기본, extra-extra-large 등)
+        default: large
       iterations:
         description: 밀기 시험 반복 횟수
         default: "1"
@@ -36,6 +39,7 @@ jobs:
           xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/LiftNote.app
           xcrun simctl ui "$ID" appearance ${{ inputs.appearance }}
+          xcrun simctl ui "$ID" content_size ${{ inputs.size }}
           for S in ${{ inputs.screens }}; do
             xcrun simctl terminate "$ID" com.liftnote.app 2>/dev/null || true
             xcrun simctl launch "$ID" com.liftnote.app -demo $S -AppleLanguages '(ko)' -AppleLocale ko_KR

@@ -300,6 +300,8 @@ struct WorkoutBar: View {
     @EnvironmentObject private var store: WorkoutStore
     let workout: Workout
     @State private var isConfirmingEmpty = false
+    /// 글자를 키워도 시간이 잘리지 않도록 버튼 폭을 정해 두고 나머지를 시간에 준다.
+    private static let buttonWidth: CGFloat = 104
 
     var body: some View {
         HStack(spacing: 8) {
@@ -330,9 +332,10 @@ struct WorkoutBar: View {
                 Button("운동 종료") {
                     if workout.completedSets == 0 { isConfirmingEmpty = true } else { store.requestFinish() }
                 }
-                .buttonStyle(FilledButton(height: 60))
+                .buttonStyle(FilledButton(height: 60)).frame(width: Self.buttonWidth)
             } else {
-                Button("운동 시작") { store.start() }.buttonStyle(FilledButton(height: 60))
+                Button("운동 시작") { store.start() }
+                    .buttonStyle(FilledButton(height: 60)).frame(width: Self.buttonWidth)
             }
         }
         .buttonStyle(.plain)
@@ -351,6 +354,8 @@ struct WorkoutBar: View {
             Text(title).font(.caption2).foregroundStyle(Color.muted)
         }
         .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .padding(.horizontal, 6)
         .frame(maxWidth: .infinity, minHeight: 60)
         .contentShape(Rectangle())
     }
