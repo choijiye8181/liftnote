@@ -129,3 +129,8 @@ func korean(_ date: Date, _ format: String) -> String {
     formatter.dateFormat = format
     return formatter.string(from: date)
 }
+
+/// 다른 화면을 열거나 닫기 전에 키보드를 먼저 내린다.
+@MainActor func hideKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+}

@@ -5,13 +5,16 @@ on:
     inputs:
       screens:
         description: 찍을 화면
-        default: home plan ahead workout keypad rest remind picker routines editor settings backup stats weight report summary
+        default: home plan ahead workout keypad rest remind picker maker routines editor settings backup stats weight report summary
       appearance:
         description: 화면 모드 (light, dark)
         default: light
       size:
         description: 글자 크기 (large가 기본, extra-extra-large 등)
         default: large
+      runner:
+        description: Mac 서버 (macos-latest, macos-26-intel)
+        default: macos-latest
       iterations:
         description: 밀기 시험 반복 횟수
         default: "1"
@@ -19,8 +22,8 @@ permissions:
   contents: read
 jobs:
   screens:
-    runs-on: macos-latest
-    timeout-minutes: 20
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen && xcodegen generate
@@ -54,7 +57,7 @@ jobs:
           sips -Z 700 -s format jpeg -s formatOptions 45 icon.png --out icon.jpg >/dev/null
           echo "IMG icon $(base64 -i icon.jpg | tr -d '\n')"
   swipes:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4

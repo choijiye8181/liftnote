@@ -413,7 +413,7 @@ extension WorkoutStore {
         for (i, kg) in [74.2, 73.8, 73.9, 73.1, 72.6].enumerated() {
             library.setWeight(kg, on: Calendar.current.date(byAdding: .day, value: -32 + i * 8, to: Date())!)
         }
-        if ["workout", "keypad", "rest", "remind", "main", "picker", "swiped", "reorder"].contains(screen) {
+        if ["workout", "keypad", "rest", "remind", "main", "picker", "maker", "swiped", "reorder"].contains(screen) {
             showsWorkout = screen != "main"
             var w = library.newWorkout(name: "가슴 · 삼두", exercises: library.routines[0].exercises)
             w.run(at: Date(timeIntervalSinceNow: -2535))

@@ -57,6 +57,53 @@ final class SwipeTests: XCTestCase {
         XCTAssertLessThan(incline.frame.minY, bench.frame.minY)
     }
 
+    /// 루틴 수정: 오른쪽 손잡이를 끌면 기다리지 않고 순서가 바뀌고, 왼쪽으로 밀면 삭제된다.
+    func testRoutineHandleReordersAndSwipeRemoves() {
+        let app = launch("editor")
+        func handle(_ name: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name + " 순서 바꾸기")).firstMatch
+        }
+        let bench = handle("벤치프레스"), incline = handle("인클라인 벤치프레스")
+        XCTAssertTrue(bench.waitForExistence(timeout: 5))
+        XCTAssertLessThan(bench.frame.minY, incline.frame.minY)
+        let grip = bench.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        grip.press(forDuration: 0.05, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: 70)))
+        XCTAssertLessThan(incline.frame.minY, bench.frame.minY)
+
+        let row = bench.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: -80, dy: 0))
+        row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: -150, dy: 0)))
+        let delete = app.buttons["벤치프레스 빼기"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
+        XCTAssertTrue(bench.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(incline.exists)
+    }
+
+    /// 내 운동을 만들어 추가한 뒤 바로 숫자 키패드로 무게를 넣는다.
+    func testMakingExerciseThenKeypadWorks() {
+        let app = launch("picker")
+        let search = app.textFields["운동 검색"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("테스트")
+        app.buttons["+ 내 운동 만들기"].tap()
+        let create = app.buttons["만들고 선택하기"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(create.isHittable, "키보드에 버튼이 가려지면 안 된다")
+        XCTAssertLessThan(create.frame.maxY, app.keyboards.firstMatch.frame.minY)
+        app.typeText("운동")
+        create.tap()
+        app.buttons["운동 1개 추가하기"].tap()
+        let cell = app.buttons["1세트 무게 0"]
+        XCTAssertTrue(cell.waitForExistence(timeout: 5))
+        for _ in 0..<8 where !cell.isHittable { app.swipeUp() }
+        cell.tap()
+        for key in ["4", "2", ".", "5"] { app.buttons[key].firstMatch.tap() }
+        XCTAssertTrue(app.buttons["1세트 무게 42.5"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["테스트운동 더 보기"].exists)
+    }
+
     func testScrollingFromExerciseNameDoesNotReorder() {
         let app = launch("workout")
         let bench = app.buttons["벤치프레스 더 보기"], incline = app.buttons["인클라인 벤치프레스 더 보기"]

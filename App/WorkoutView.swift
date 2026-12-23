@@ -8,7 +8,7 @@ struct WorkoutView: View {
     @Binding var field: SetField?
     let back: () -> Void
 
-    @State private var isPicking = UserDefaults.standard.string(forKey: "demo") == "picker"
+    @State private var isPicking = ["picker", "maker"].contains(UserDefaults.standard.string(forKey: "demo"))
     @State private var restSetting: Exercise?
     /// 왼쪽으로 밀어 삭제 버튼이 보이는 세트
     @State private var openRow = UserDefaults.standard.string(forKey: "demo") == "swiped"

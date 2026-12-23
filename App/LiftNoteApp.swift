@@ -92,6 +92,8 @@ struct RootView: View {
         .background(Color.page.ignoresSafeArea())
         .overlay { if store.isRestOpen, let workout = store.workout { RestTimerView(workout: workout) } }
         .overlay { if store.isReminding, let workout = store.workout { ReminderView(workout: workout) } }
+        // 이 화면에는 글자 입력칸이 없다. 위에 뜬 화면의 키보드 때문에 숫자 키패드가 밀려 눌리지 않는 일을 막는다.
+        .ignoresSafeArea(.keyboard)
         .fullScreenCover(item: $store.summary) { SummaryView(log: $0) }
         .alert("확인해 주세요", isPresented: Binding(get: { store.problem != nil }, set: { if !$0 { store.problem = nil } })) {
             Button("확인") {}

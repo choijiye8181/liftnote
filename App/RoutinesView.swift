@@ -54,6 +54,8 @@ struct RoutineEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var routine: Routine
     @State private var isPicking = false
+    /// 왼쪽으로 밀어 삭제 버튼이 보이는 종목
+    @State private var openRow: Int?
 
     private var isNew: Bool { !store.library.routines.contains { $0.id == routine.id } }
     private var name: String { routine.name.trimmingCharacters(in: .whitespaces) }
@@ -61,7 +63,7 @@ struct RoutineEditor: View {
 
     var body: some View {
         VStack(spacing: 0) {
-          Reorderable(names: routine.exercises, onMove: { routine.exercises.moveItem(from: $0, to: $1) }) { handle in
+          Reorderable(names: routine.exercises, onMove: { move($0, to: $1) }) { handle in
             Page {
                 SheetTitle(isNew ? "새 루틴 만들기" : "루틴 수정") { dismiss() }
                 TextField("루틴 이름 (예: 가슴 · 삼두)", text: $routine.name)
@@ -69,23 +71,35 @@ struct RoutineEditor: View {
                     .frame(minHeight: 48)
                     .background(Color.card, in: RoundedRectangle(cornerRadius: 14))
                 if routine.exercises.count > 1 {
-                    Text("종목을 꾹 누른 채 끌면 순서를 바꿀 수 있어요.").font(.caption).foregroundStyle(Color.muted)
+                    Text("오른쪽 =를 끌면 순서가 바뀌고, 왼쪽으로 밀면 삭제돼요.").font(.caption).foregroundStyle(Color.muted)
                 }
                 ForEach(Array(routine.exercises.enumerated()), id: \.element) { index, exercise in
-                    HStack(spacing: 6) {
+                    SwipeToDelete(
+                        isOpen: Binding(get: { openRow == index }, set: { openRow = $0 ? index : nil }),
+                        label: "\(exercise) 빼기", onDelete: { remove(index) }
+                    ) {
                         HStack(spacing: 10) {
                             Text("\(index + 1)").font(.footnote).foregroundStyle(Color.muted).frame(width: 20)
                             FigureView(exercise: exercise, size: 48, isAnimated: true)
                             Text(exercise).font(.callout.weight(.bold))
                             Spacer(minLength: 0)
+                            Image(systemName: "equal").font(.title3.weight(.bold)).foregroundStyle(Color.muted)
+                                .frame(width: 52, height: 52)
+                                .modifier(handle(index).immediate)
+                                .accessibilityLabel("\(exercise) 순서 바꾸기")
+                                .accessibilityAction(named: "빼기") { remove(index) }
                         }
-                        .modifier(handle(index))
-                        icon("xmark", "\(exercise) 빼기") { routine.exercises.remove(at: index) }
-                            .foregroundStyle(Color.dangerText)
+                        .padding(.leading, 10)
+                        .padding(.vertical, 8)
                     }
-                    .card(padding: 10)
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
                 }
-                Button("+ 운동 추가") { isPicking = true }.buttonStyle(FilledButton.secondary)
+                Button("+ 운동 추가") {
+                    hideKeyboard()
+                    openRow = nil
+                    isPicking = true
+                }
+                .buttonStyle(FilledButton.secondary)
             }
           }
             Button("저장", action: save)
@@ -104,13 +118,16 @@ struct RoutineEditor: View {
         }
     }
 
-    private func icon(_ name: String, _ label: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: name).font(.footnote.weight(.bold)).frame(width: 40, height: 44)
-                .background(Color.control, in: RoundedRectangle(cornerRadius: 10))
+    private func move(_ index: Int, to target: Int) {
+        openRow = nil
+        routine.exercises.moveItem(from: index, to: target)
+    }
+
+    private func remove(_ index: Int) {
+        withAnimation(.easeOut(duration: 0.2)) {
+            openRow = nil
+            _ = routine.exercises.remove(at: index)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
     }
 
     private func save() {

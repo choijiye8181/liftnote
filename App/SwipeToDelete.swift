@@ -46,7 +46,8 @@ struct SwipeToDelete<Content: View>: View {
 }
 
 /// 닫힌 줄에서는 왼쪽, 열린 줄에서는 양쪽으로 밀 때만 반응한다. 그 밖의 방향은 세로 스크롤과 메뉴 넘기기에 넘긴다.
-private struct HorizontalPan: UIGestureRecognizerRepresentable {
+struct HorizontalPan: UIGestureRecognizerRepresentable {
+    static let name = "swipeToDelete"
     let isOpen: Bool
     let onChange: (UIGestureRecognizer.State, CGFloat) -> Void
 
@@ -70,6 +71,7 @@ private struct HorizontalPan: UIGestureRecognizerRepresentable {
 
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
         let pan = UIPanGestureRecognizer()
+        pan.name = Self.name
         pan.maximumNumberOfTouches = 1
         pan.delegate = context.coordinator
         context.coordinator.isOpen = isOpen

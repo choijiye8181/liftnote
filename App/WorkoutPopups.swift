@@ -241,10 +241,7 @@ struct ExercisePicker: View {
     @State private var picked: [String] = []
     @State private var query = ""
     @State private var filter: BodyPart?
-    @State private var isMaking = false
-    @State private var newName = ""
-    @State private var newPart = BodyPart.chest
-    @State private var error: String?
+    @State private var isMaking = UserDefaults.standard.string(forKey: "demo") == "maker"
 
     private var options: [CatalogExercise] {
         let query = query.trimmingCharacters(in: .whitespaces)
@@ -286,13 +283,12 @@ struct ExercisePicker: View {
             .padding(.bottom, 8)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    Button(isMaking ? "만들기 닫기" : "+ 내 운동 만들기") {
-                        isMaking.toggle()
-                        error = nil
+                    Button("+ 내 운동 만들기") {
+                        hideKeyboard()
+                        isMaking = true
                     }
                     .font(.callout.weight(.bold)).foregroundStyle(Color.accentText)
                     .frame(minHeight: 44).buttonStyle(.plain)
-                    if isMaking { maker.padding(.bottom, 8) }
                     if options.isEmpty {
                         Text("찾는 운동이 없습니다. ‘내 운동 만들기’로 추가하세요.")
                             .font(.subheadline).foregroundStyle(Color.muted).padding(.vertical, 12)
@@ -308,7 +304,9 @@ struct ExercisePicker: View {
                 }
                 .padding(.horizontal, 20)
             }
+            .scrollDismissesKeyboard(.immediately)
             Button(replacing != nil ? "운동 교체하기" : picked.isEmpty ? "운동을 선택하세요" : "운동 \(picked.count)개 추가하기") {
+                hideKeyboard()
                 onPick(picked)
                 dismiss()
             }
@@ -321,6 +319,15 @@ struct ExercisePicker: View {
         .foregroundStyle(Color.ink)
         .presentationBackground(Color.page)
         .presentationDragIndicator(.visible)
+        .sheet(isPresented: $isMaking) { ExerciseMaker(name: query, onMake: pick) }
+    }
+
+    /// 방금 만든 운동이 고른 상태로 보이게 한다.
+    private func pick(_ name: String) {
+        if replacing != nil { picked = [] }
+        picked.append(name)
+        filter = nil
+        query = name
     }
 
     private func routineRow(_ routine: Routine) -> some View {
@@ -371,36 +378,52 @@ struct ExercisePicker: View {
             picked = replacing == nil ? picked + [name] : [name]
         }
     }
+}
 
-    private var maker: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TextField("운동 이름 (예: 케이블 킥백)", text: $newName)
+/// 내 운동 만들기. 키보드가 올라와도 입력칸과 버튼이 가려지지 않도록 따로 띄우고 위쪽에 모아 둔다.
+struct ExerciseMaker: View {
+    @EnvironmentObject private var store: WorkoutStore
+    @Environment(\.dismiss) private var dismiss
+    @State var name: String
+    let onMake: (String) -> Void
+    @State private var part = BodyPart.chest
+    @State private var error: String?
+    @FocusState private var isTyping: Bool
+
+    var body: some View {
+        Page {
+            SheetTitle("내 운동 만들기") { dismiss() }
+            TextField("운동 이름 (예: 케이블 킥백)", text: $name)
+                .focused($isTyping)
+                .submitLabel(.done)
                 .padding(.horizontal, 14)
-                .frame(minHeight: 48)
-                .background(Color.page, in: RoundedRectangle(cornerRadius: 12))
-            Chips(values: BodyPart.allCases, selection: $newPart, title: \.rawValue)
-            Button("만들고 선택하기", action: create).buttonStyle(FilledButton.primary)
+                .frame(minHeight: 50)
+                .background(Color.card, in: RoundedRectangle(cornerRadius: 12))
+            Chips(values: BodyPart.allCases, selection: $part, title: \.rawValue)
             if let error { Text(error).font(.footnote).foregroundStyle(Color.dangerText) }
+            Button("만들고 선택하기", action: create).buttonStyle(FilledButton.primary)
         }
-        .card()
+        .foregroundStyle(Color.ink)
+        .presentationBackground(Color.page)
+        .presentationDragIndicator(.visible)
+        .task {
+            // 화면이 다 올라온 뒤에 키보드를 연다.
+            try? await Task.sleep(for: .seconds(0.4))
+            isTyping = true
+        }
     }
 
     private func create() {
-        let name = newName.trimmingCharacters(in: .whitespaces)
+        let name = name.trimmingCharacters(in: .whitespaces)
         if name.isEmpty {
             error = "운동 이름을 입력하세요."
         } else if store.library.catalog.contains(where: { $0.name == name }) {
-            error = "이미 있는 운동입니다. 위에서 검색하세요."
+            error = "이미 있는 운동입니다. 목록에서 검색하세요."
         } else {
-            store.updateLibrary { $0.customExercises.append(CatalogExercise(name: name, part: newPart)) }
-            if replacing != nil { picked = [] }
-            picked.append(name)
-            // 방금 만든 운동이 고른 상태로 보이게 한다.
-            filter = nil
-            query = name
-            newName = ""
-            isMaking = false
-            error = nil
+            isTyping = false
+            store.updateLibrary { $0.customExercises.append(CatalogExercise(name: name, part: part)) }
+            onMake(name)
+            dismiss()
         }
     }
 }
