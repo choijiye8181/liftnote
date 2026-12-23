@@ -151,6 +151,9 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["뒤로"].waitForExistence(timeout: 5))
     }
 
+    /// 가려진 메뉴는 목록에 남아 있더라도 누를 수 없어야 한다.
+    private func isUsable(_ button: XCUIElement) -> Bool { button.exists && button.isEnabled && button.isHittable }
+
     private func planBench(_ app: XCUIApplication) {
         app.buttons["+ 운동 계획하기"].tap()
         let search = app.textFields["운동 검색"]
@@ -170,7 +173,7 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["벤치프레스 더 보기"].exists)
         start.tap()
         XCTAssertTrue(app.buttons["운동 종료"].waitForExistence(timeout: 5))
-        for tab in ["캘린더", "루틴", "분석", "설정"] { XCTAssertFalse(app.buttons[tab].exists, tab) }
+        for tab in ["캘린더", "루틴", "분석", "설정"] { XCTAssertFalse(isUsable(app.buttons[tab]), tab) }
     }
 
     func testPickingRoutineWhilePlanningSelectsItsExercises() {
@@ -219,7 +222,7 @@ final class SwipeTests: XCTestCase {
         let name = menu.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
         name.press(forDuration: 0.05, thenDragTo: name.withOffset(CGVector(dx: -250, dy: 0)))
         XCTAssertTrue(menu.isHittable)
-        XCTAssertFalse(app.buttons["루틴"].exists)
+        XCTAssertFalse(isUsable(app.buttons["루틴"]))
         app.buttons["뒤로"].tap()
         assertSelected("캘린더", in: app)
     }

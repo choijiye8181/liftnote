@@ -70,7 +70,8 @@ struct RootView: View {
     var body: some View {
         // 메뉴 위에 운동 화면을 겹친다. 운동하는 동안에는 운동 화면만 보이고 메뉴와 좌우 넘기기가 가려진다.
         ZStack {
-            menus.accessibilityHidden(isWorkoutVisible)
+            // 가려진 메뉴는 VoiceOver에서도 읽거나 누를 수 없어야 한다. 바깥 묶음에 걸면 안쪽 버튼이 남아서 각각에 건다.
+            menus.disabled(isWorkoutVisible)
             if store.showsWorkout, let workout = store.workout {
                 VStack(spacing: 0) {
                     WorkoutView(workout: workout, field: $field, back: goBack)
@@ -119,6 +120,7 @@ struct RootView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(maxHeight: .infinity)
+            .accessibilityHidden(isWorkoutVisible)
             if let workout = store.workout, !isWorkoutVisible { WorkoutBar(workout: workout) }
             tabs
         }
@@ -154,6 +156,7 @@ struct RootView: View {
                         .contentShape(Rectangle())
                 }
                 .accessibilityAddTraits(store.tab == tab ? .isSelected : [])
+                .accessibilityHidden(isWorkoutVisible)
             }
         }
         .buttonStyle(.plain)
