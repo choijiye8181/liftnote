@@ -215,7 +215,7 @@ struct SummaryView: View {
         }
         .foregroundStyle(Color.ink)
         .background(Color.page.ignoresSafeArea())
-        .overwriteAlert($larger, localCount: store.library.logs.count) { backUpAndQuit(overwrite: true) }
+        .overwriteAlert($larger, local: store.library) { backUpAndQuit(overwrite: true) }
     }
 
     @ViewBuilder private var autoBackup: some View {

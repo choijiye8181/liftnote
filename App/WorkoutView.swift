@@ -221,7 +221,7 @@ struct WorkoutView: View {
             TextField("루틴 이름", text: $routineName)
             Button("저장") {
                 let name = routineName.trimmingCharacters(in: .whitespaces)
-                let routine = Routine(name: name.isEmpty ? workout.name : name, exercises: workout.exercises.map(\.name))
+                let routine = Routine(name: name.isEmpty ? workout.name : name, exercises: workout.exercises.map(\.name).withoutRepeats)
                 store.updateLibrary { $0.routines.append(routine) }
             }
             Button("취소", role: .cancel) {}

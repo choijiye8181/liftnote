@@ -22,7 +22,8 @@ public struct Weeks {
 
     /// 그 주에 한 운동의 합계
     public func totals(_ logs: [WorkoutLog], in index: Int) -> Totals {
-        Totals(logs.filter { self.index(of: $0.date) == index })
+        let start = days(in: index)[0], end = days(in: index + 1)[0]
+        return Totals(logs.filter { $0.date >= start && $0.date < end })
     }
 
     /// 요일은 그대로 두고 주만 옮긴 날

@@ -241,6 +241,7 @@ struct BodyStats: View {
 private struct BodyHistory: View {
     @EnvironmentObject private var store: WorkoutStore
     @Environment(\.dismiss) private var dismiss
+    @State private var deleting: BodyRecord?
 
     var body: some View {
         Page {
@@ -255,6 +256,11 @@ private struct BodyHistory: View {
                 ForEach(store.library.bodies.reversed(), content: row)
             }
         }
+        .alert("이 기록을 삭제할까요?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+               presenting: deleting) { record in
+            Button("삭제", role: .destructive) { store.updateLibrary { $0.removeBody(record) } }
+            Button("취소", role: .cancel) {}
+        } message: { Text("\(korean($0.date, "M월 d일")) \(formatKg($0.kg))kg 기록은 되돌릴 수 없습니다.") }
         .foregroundStyle(Color.ink)
         .presentationBackground(Color.page)
         .presentationDragIndicator(.visible)
@@ -275,7 +281,7 @@ private struct BodyHistory: View {
                     Text(details.joined(separator: " · ")).font(.caption).foregroundStyle(Color.muted)
                 }
             }
-            Button("삭제") { store.updateLibrary { $0.removeBody(record) } }
+            Button("삭제") { deleting = record }
                 .font(.footnote.weight(.bold)).foregroundStyle(Color.dangerText)
                 .frame(minWidth: 44, minHeight: 44).buttonStyle(.plain)
                 .accessibilityLabel("\(korean(record.date, "M월 d일")) 기록 삭제")

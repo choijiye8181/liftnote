@@ -146,8 +146,10 @@ extension Library {
     @discardableResult
     public mutating func add(_ edited: Workout, on day: Date, seconds: TimeInterval, calendar: Calendar = .current) -> Bool {
         let exercises = Self.logged(edited)
-        guard !exercises.isEmpty, let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day) else { return false }
-        logs.append(WorkoutLog(date: noon, name: edited.name, seconds: seconds, exercises: exercises))
+        guard !exercises.isEmpty, var date = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day) else { return false }
+        // 그래프는 시각으로 점을 구분하므로 같은 날에 또 넣으면 1분씩 늦춘다.
+        while logs.contains(where: { $0.date == date }) { date += 60 }
+        logs.append(WorkoutLog(date: date, name: edited.name, seconds: seconds, exercises: exercises))
         removePlan(on: day, calendar: calendar)
         return true
     }

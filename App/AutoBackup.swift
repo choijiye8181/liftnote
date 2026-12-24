@@ -23,7 +23,7 @@ final class AutoBackup: ObservableObject {
         set { defaults.set(newValue, forKey: "autoBackupPending") }
     }
     /// 이 폰에서 지운 기록. 드라이브에만 남아 있어도 덮어써도 된다.
-    private var deleted: Set<UUID> {
+    private(set) var deleted: Set<UUID> {
         get { Set((defaults.stringArray(forKey: "deletedLogs") ?? []).compactMap(UUID.init(uuidString:))) }
         set { defaults.set(newValue.map(\.uuidString), forKey: "deletedLogs") }
     }
@@ -79,6 +79,13 @@ final class AutoBackup: ObservableObject {
             defaults.removeObject(forKey: Self.problemKey)
             status = isOn ? .done : .idle
         }
+    }
+
+    /// 백업을 불러왔을 때. 멈춰 있던 까닭이 없어졌을 수 있으니 다시 해 본다.
+    func libraryReplaced() {
+        isPending = true
+        defaults.removeObject(forKey: Self.problemKey)
+        start()
     }
 
     /// 직접 백업했을 때. 밀린 것과 실패 표시를 지운다.

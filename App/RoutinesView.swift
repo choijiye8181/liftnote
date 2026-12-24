@@ -106,8 +106,8 @@ struct RoutinesView: View {
                 .accessibilityLabel("\(routine.name) 시작")
             }
             HStack(spacing: 5) {
-                // 월요일부터 일요일까지
-                ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { weekday in
+                // 캘린더와 같이 일요일부터
+                ForEach(1...7, id: \.self) { weekday in
                     let name = ["일", "월", "화", "수", "목", "금", "토"][weekday - 1]
                     let isOn = routine.weekdays?.contains(weekday) == true
                     Button { store.updateLibrary { $0.toggleWeekday(weekday, for: routine.id) } } label: {

@@ -290,6 +290,31 @@ final class MeasureTests: XCTestCase {
         XCTAssertEqual(phone.missingLogs(from: drive, deleted: [drive.logs[1].id]), 0)
     }
 
+    func testPausingStopsHoldSoClockStaysPaused() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        var workout = Library().newWorkout(name: "복근", exercises: ["플랭크"])
+        workout.run(at: start)
+        workout.startHold(at: start + 10)
+        workout.pause(at: start + 20)
+        workout.finishHold(at: start + 500)
+        XCTAssertFalse(workout.isRunning)
+        XCTAssertEqual(workout.completedSets, 0)
+        XCTAssertEqual(workout.elapsed(at: start + 500), 20)
+    }
+
+    func testAddingTwiceOnOneDayKeepsTimesApart() {
+        var library = Library()
+        let workout = library.newWorkout(name: "하체", exercises: ["스쿼트"])
+        library.add(workout, on: now, seconds: 60)
+        library.add(workout, on: now, seconds: 60)
+        XCTAssertEqual(Set(library.logs.map(\.date)).count, 2)
+        XCTAssertEqual(Stats(library).logs(on: now).count, 2)
+    }
+
+    func testRoutineKeepsEachExerciseOnce() {
+        XCTAssertEqual(["스쿼트", "레그 컬", "스쿼트"].withoutRepeats, ["스쿼트", "레그 컬"])
+    }
+
     func testFrequentExercisesAndLastBests() {
         var library = Library()
         let set = { WorkoutSet(kg: $0, reps: 8, done: true) }

@@ -97,7 +97,7 @@ public struct Library: Codable, Equatable {
     }
 
     public func part(of name: String) -> BodyPart {
-        catalog.first { $0.name == name }?.part ?? .other
+        CatalogExercise.builtInParts[name] ?? customExercises.first { $0.name == name }?.part ?? .other
     }
 
     public func isCustom(_ name: String) -> Bool { customExercises.contains { $0.name == name } }

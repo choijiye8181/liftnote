@@ -67,20 +67,19 @@ public struct PartStatus: Equatable, Identifiable {
 extension Stats {
     /// 오늘을 포함한 최근 7일. 세트가 많은 부위부터, 같으면 최근에 한 부위부터. ‘기타’는 한 적이 있을 때만 넣는다.
     public func partStatus(at now: Date) -> [PartStatus] {
+        // 기록이 몇 년 쌓여도 느려지지 않게, 날짜는 그대로 견주고 달력 계산은 부위마다 한 번만 한다.
         let today = calendar.startOfDay(for: now)
+        let week = calendar.date(byAdding: .day, value: -6, to: today)!, tomorrow = calendar.date(byAdding: .day, value: 1, to: today)!
         var sets: [BodyPart: Int] = [:]
-        var last: [BodyPart: Int] = [:]
-        var parts: [String: BodyPart] = [:]
-        for log in library.logs {
-            guard let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: log.date), to: today).day,
-                  days >= 0 else { continue }
+        var latest: [BodyPart: Date] = [:]
+        for log in library.logs where log.date < tomorrow {
             for exercise in log.exercises where !exercise.sets.isEmpty {
-                let part = parts[exercise.name] ?? library.part(of: exercise.name)
-                parts[exercise.name] = part
-                if days < 7 { sets[part, default: 0] += exercise.sets.count }
-                last[part] = min(last[part] ?? days, days)
+                let part = library.part(of: exercise.name)
+                if log.date >= week { sets[part, default: 0] += exercise.sets.count }
+                if latest[part].map({ $0 < log.date }) ?? true { latest[part] = log.date }
             }
         }
+        let last = latest.compactMapValues { calendar.dateComponents([.day], from: calendar.startOfDay(for: $0), to: today).day }
         return BodyPart.allCases.enumerated()
             .filter { $0.element != .other || last[.other] != nil }
             .map { (order: $0.offset, status: PartStatus(part: $0.element, sets: sets[$0.element] ?? 0, days: last[$0.element])) }
@@ -97,26 +96,36 @@ extension Stats {
 
     /// 닷새 이상 쉰 부위 가운데 이 종목들로 채울 수 있는 부위
     public func overdueParts(in exercises: [String], at now: Date) -> [BodyPart] {
+        overdueParts(in: exercises, rested: restedParts(at: now))
+    }
+
+    private func overdueParts(in exercises: [String], rested: [PartStatus]) -> [BodyPart] {
         let parts = Set(exercises.map(library.part))
-        return restedParts(at: now).filter { $0.days! >= 5 && parts.contains($0.part) }.map(\.part)
+        return rested.filter { $0.days! >= 5 && parts.contains($0.part) }.map(\.part)
     }
 
     /// 오늘 권할 루틴과 그 이유. 오래 쉰 부위를 채우는 루틴이 먼저이고, 없으면 가장 오래 하지 않은 루틴이다.
     public func recommendation(at now: Date) -> (routine: Routine, reason: String)? {
-        let days = { calendar.dateComponents([.day], from: calendar.startOfDay(for: $0), to: calendar.startOfDay(for: now)).day ?? 0 }
-        if let routine = suggestedRoutine(at: now), let part = restedParts(at: now).first(where: { overdueParts(in: routine.exercises, at: now).contains($0.part) }) {
+        let rested = restedParts(at: now)
+        if let routine = suggestedRoutine(rested: rested), let first = overdueParts(in: routine.exercises, rested: rested).first,
+           let part = rested.first(where: { $0.part == first }) {
             return (routine, "\(part.part.rawValue) \(part.days!)일 쉼")
         }
         let last = library.routines.filter { !$0.exercises.isEmpty }.map { routine in
             (routine: routine, date: library.logs.filter { $0.name == routine.name && $0.date <= now }.map(\.date).max())
         }
         if let new = last.first(where: { $0.date == nil }) { return (new.routine, "아직 안 해 본 루틴") }
-        return last.min { $0.date! < $1.date! }.map { ($0.routine, days($0.date!) == 1 ? "어제 함" : "\(days($0.date!))일 전에 함") }
+        return last.min { $0.date! < $1.date! }.map { oldest in
+            let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: oldest.date!), to: calendar.startOfDay(for: now)).day ?? 0
+            return (oldest.routine, days == 0 ? "오늘 함" : days == 1 ? "어제 함" : "\(days)일 전에 함")
+        }
     }
 
     /// 오래 쉰 부위를 가장 많이 채우는 루틴
-    public func suggestedRoutine(at now: Date) -> Routine? {
-        library.routines.map { ($0, overdueParts(in: $0.exercises, at: now).count) }
+    public func suggestedRoutine(at now: Date) -> Routine? { suggestedRoutine(rested: restedParts(at: now)) }
+
+    private func suggestedRoutine(rested: [PartStatus]) -> Routine? {
+        library.routines.map { ($0, overdueParts(in: $0.exercises, rested: rested).count) }
             .filter { $0.1 > 0 }
             .reduce(nil as (Routine, Int)?) { best, item in best.map { $0.1 >= item.1 } == true ? best : item }?.0
     }

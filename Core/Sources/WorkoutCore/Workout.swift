@@ -113,7 +113,9 @@ public struct Workout: Codable, Equatable {
         markActive(at: now)
     }
 
+    /// 운동 시간을 멈춘다. 재던 버티기도 그만 재서, 시간이 다 되며 운동 시간이 저절로 다시 흐르는 일이 없게 한다.
     public mutating func pause(at now: Date) {
+        stopHold()
         accumulated = elapsed(at: now)
         runningSince = nil
     }

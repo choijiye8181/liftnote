@@ -198,12 +198,18 @@ func daysAgo(_ date: Date) -> String {
     return daysAgo(calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: Date())).day ?? 0)
 }
 
-func korean(_ date: Date, _ format: String) -> String {
+@MainActor func korean(_ date: Date, _ format: String) -> String {
+    if let formatter = formatters[format] { return formatter.string(from: date) }
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "ko_KR")
+    formatter.timeZone = .autoupdatingCurrent
     formatter.dateFormat = format
+    formatters[format] = formatter
     return formatter.string(from: date)
 }
+
+/// 만드는 데 시간이 걸려 형식마다 하나씩 두고 다시 쓴다.
+@MainActor private var formatters: [String: DateFormatter] = [:]
 
 /// 다른 화면을 열거나 닫기 전에 키보드를 먼저 내린다.
 @MainActor func hideKeyboard() {

@@ -577,6 +577,25 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["기록 고치기"].waitForExistence(timeout: 5))
     }
 
+    /// 인바디 기록은 묻고 나서 지운다.
+    func testDeletingBodyRecordAsksFirst() {
+        let app = launch("body")
+        let history = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "측정 알림")).firstMatch
+        XCTAssertTrue(app.buttons["인바디 기록하기"].waitForExistence(timeout: 5))
+        let menu = app.buttons.matching(NSPredicate(format: "label == %@ AND selected == true", "분석")).firstMatch
+        for _ in 0..<6 where !(history.exists && history.frame.maxY < menu.frame.minY - 10) { app.swipeUp() }
+        history.tap()
+        let records = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "기록 삭제"))
+        XCTAssertTrue(records.firstMatch.waitForExistence(timeout: 5))
+        let count = records.count
+        records.firstMatch.tap()
+        XCTAssertTrue(app.alerts["이 기록을 삭제할까요?"].waitForExistence(timeout: 5))
+        XCTAssertEqual(records.count, count)
+        app.alerts.buttons["삭제"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(records.count, count - 1)
+    }
+
     /// 자동 백업은 처음에는 꺼져 있다.
     func testAutoBackupStartsOff() {
         let app = launch("settings")

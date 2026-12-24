@@ -41,7 +41,10 @@ final class BeepPlayer {
 
     func stop() {
         cancelBeeps()
-        silence?.stop()
+        // 숫자를 고칠 때마다 불리므로, 켠 적이 없으면 시간이 걸리는 오디오 정리를 하지 않는다.
+        guard let silence else { return }
+        silence.stop()
+        self.silence = nil
         if let observer { NotificationCenter.default.removeObserver(observer) }
         observer = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

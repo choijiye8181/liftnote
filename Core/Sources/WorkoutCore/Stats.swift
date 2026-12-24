@@ -75,17 +75,20 @@ public struct Stats {
     }
 
     public func logs(weeksAgo: Int, from now: Date) -> [WorkoutLog] {
-        guard let day = calendar.date(byAdding: .weekOfYear, value: -weeksAgo, to: now),
-              let week = calendar.dateInterval(of: .weekOfYear, for: day) else { return [] }
-        return library.logs.filter { $0.date >= week.start && $0.date < week.end }
+        logs(in: calendar.date(byAdding: .weekOfYear, value: -weeksAgo, to: now).flatMap { calendar.dateInterval(of: .weekOfYear, for: $0) })
+    }
+
+    private func logs(in interval: DateInterval?) -> [WorkoutLog] {
+        guard let interval else { return [] }
+        return library.logs.filter { $0.date >= interval.start && $0.date < interval.end }
     }
 
     public func logs(inMonthOf date: Date) -> [WorkoutLog] {
-        library.logs.filter { calendar.isDate($0.date, equalTo: date, toGranularity: .month) }
+        logs(in: calendar.dateInterval(of: .month, for: date))
     }
 
     public func logs(on day: Date) -> [WorkoutLog] {
-        library.logs.filter { calendar.isDate($0.date, inSameDayAs: day) }.sorted { $0.date < $1.date }
+        logs(in: calendar.dateInterval(of: .day, for: day)).sorted { $0.date < $1.date }
     }
 
     /// 운동한 날마다의 예상 1RM. 오래된 것부터.

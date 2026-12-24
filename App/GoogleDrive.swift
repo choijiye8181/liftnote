@@ -73,13 +73,13 @@ final class GoogleDrive: ObservableObject {
 
     // MARK: 백업
 
-    /// 드라이브에 백업한다. 드라이브 쪽 기록이 더 많으면 올리지 않고 그 백업을 돌려준다.
-    /// 새 폰이나 재설치 직후에 빈 기록으로 백업을 덮어쓰지 않게 한다.
+    /// 드라이브에 백업한다. 드라이브에 이 폰에 없는 기록이 있으면 올리지 않고 그 백업을 돌려준다.
+    /// 새 폰이나 재설치 직후에 옛 기록이 든 백업을 말없이 덮어쓰지 않게 한다.
     func backUp(_ library: Library, overwrite: Bool, using session: WebAuthenticationSession) async throws -> Library? {
         if !isConnected { try await connect(using: session) }
         let file = try await findBackup()
         if !overwrite, let file, let remote = try? Library.decoded(from: await download(file)),
-           remote.logs.count > library.logs.count {
+           library.missingLogs(from: remote, deleted: AutoBackup.shared.deleted) > 0 {
             return remote
         }
         try await upload(library.encoded(), replacing: file)

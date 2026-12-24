@@ -3,6 +3,7 @@ extension CatalogExercise {
         items.map { CatalogExercise(name: $0.name, part: part) }
     }
 
+    static let builtInParts = Dictionary(builtIn.map { ($0.name, $0.part) }) { first, _ in first }
     static let builtInNames = Set(builtIn.map(\.name))
 
     /// 종목 이름 → 그림 이름

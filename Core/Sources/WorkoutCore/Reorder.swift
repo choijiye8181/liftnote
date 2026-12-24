@@ -1,3 +1,11 @@
+extension Array where Element: Hashable {
+    /// 처음 나온 순서대로 한 번씩만. 루틴에는 같은 종목을 한 번만 넣는다.
+    public var withoutRepeats: [Element] {
+        var seen = Set<Element>()
+        return filter { seen.insert($0).inserted }
+    }
+}
+
 extension Array {
     /// 한 항목을 빼서 `target` 자리에 넣는다. 범위를 벗어나면 그대로 둔다.
     public mutating func moveItem(from index: Int, to target: Int) {

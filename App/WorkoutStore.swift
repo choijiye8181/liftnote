@@ -144,7 +144,9 @@ final class WorkoutStore: ObservableObject {
         if w.exercises[position.exercise].sets[position.set].done {
             edit { $0.undo(position) }
         } else {
+            let isFirst = !w.isStarted
             edit { $0.complete(position, at: Date()) }
+            if isFirst { Task { await askForNotifications() } }
             isRestOpen = workout?.restEndsAt != nil
         }
     }
