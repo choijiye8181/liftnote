@@ -79,6 +79,7 @@ private struct LockScreenDemo: View {
 
 struct RootView: View {
     @EnvironmentObject private var store: WorkoutStore
+    @ObservedObject private var menu = WorkoutStore.shared.menu
     /// 바꾸면 다른 메뉴도 새 색으로 다시 그린다.
     @AppStorage(DarkAccent.key) private var accent = DarkAccent.blue
     @AppStorage("bigWorkout") private var isBig = false
@@ -137,9 +138,9 @@ struct RootView: View {
 
     private var menus: some View {
         // 좌우로 밀어 메뉴를 넘길 수 있는 페이지
-        TabView(selection: $store.tab) {
+        TabView(selection: $menu.tab) {
             CalendarView().id(accent).tag(WorkoutStore.Tab.calendar)
-            RoutinesView().id(accent).environment(\.isCovered, isWorkoutVisible || store.tab != .routines).tag(WorkoutStore.Tab.routines)
+            RoutinesView().id(accent).environment(\.isCovered, isWorkoutVisible || menu.tab != .routines).tag(WorkoutStore.Tab.routines)
             StatsView().id(accent).tag(WorkoutStore.Tab.stats)
             SettingsView().tag(WorkoutStore.Tab.settings)
         }
@@ -178,19 +179,19 @@ struct RootView: View {
     private var tabs: some View {
         HStack(spacing: 0) {
             ForEach(WorkoutStore.Tab.allCases, id: \.self) { tab in
-                Button { withAnimation { store.tab = tab } } label: {
+                Button { withAnimation { menu.tab = tab } } label: {
                     VStack(spacing: 4) {
-                        Image(systemName: tab.icon).font(.system(size: 20, weight: store.tab == tab ? .bold : .regular))
+                        Image(systemName: tab.icon).font(.system(size: 20, weight: menu.tab == tab ? .bold : .regular))
                             .frame(height: 24)
-                        Text(tab.rawValue).font(.caption2.weight(store.tab == tab ? .bold : .medium))
+                        Text(tab.rawValue).font(.caption2.weight(menu.tab == tab ? .bold : .medium))
                     }
-                    .foregroundStyle(store.tab == tab ? Color.link : Color.muted)
+                    .foregroundStyle(menu.tab == tab ? Color.link : Color.muted)
                     .frame(maxWidth: .infinity, minHeight: 56)
-                    .background(store.tab == tab ? Color.ink.opacity(0.1) : .clear, in: Capsule())
+                    .background(menu.tab == tab ? Color.ink.opacity(0.1) : .clear, in: Capsule())
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel(tab.rawValue)
-                .accessibilityAddTraits(store.tab == tab ? .isSelected : [])
+                .accessibilityAddTraits(menu.tab == tab ? .isSelected : [])
                 .accessibilityHidden(isWorkoutVisible)
             }
         }

@@ -4,6 +4,12 @@ import UIKit
 import UserNotifications
 import WorkoutCore
 
+/// 지금 보고 있는 메뉴. 메뉴를 옮길 때마다 모든 화면이 기록을 다시 계산하지 않도록 따로 둔다.
+@MainActor
+final class MenuSelection: ObservableObject {
+    @Published var tab = WorkoutStore.Tab.calendar
+}
+
 /// 앱 화면과 잠금화면 버튼이 함께 쓰는 유일한 상태. 바뀔 때마다 저장하고 잠금화면·소리·알림에 반영한다.
 @MainActor
 final class WorkoutStore: ObservableObject {
@@ -26,7 +32,11 @@ final class WorkoutStore: ObservableObject {
 
     @Published private(set) var workout: Workout?
     @Published private(set) var library = Library()
-    @Published var tab = Tab.calendar
+    let menu = MenuSelection()
+    var tab: Tab {
+        get { menu.tab }
+        set { if menu.tab != newValue { menu.tab = newValue } }
+    }
     /// 운동 화면을 메뉴 위에 전체로 보일지. 운동은 두고 캘린더로 나가 있으면 false
     @Published private(set) var showsWorkout = true
     @Published var isRestOpen = false

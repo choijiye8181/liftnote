@@ -479,11 +479,17 @@ final class SwipeTests: XCTestCase {
         let app = launch("maker")
         let cable = app.buttons["케이블 아이콘"]
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        // 새 시뮬레이터는 키보드를 처음 열 때 사용법 안내가 덮여 글자가 들어가지 않는다.
+        let tip = app.buttons["Continue"]
+        if tip.waitForExistence(timeout: 3) { tip.tap() }
         app.typeText("테스트\n")
+        let name = app.textFields.matching(NSPredicate(format: "value == %@", "테스트")).firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "이름이 입력되지 않음")
         for _ in 0..<4 where !(cable.exists && cable.isHittable) { app.swipeUp() }
         cable.tap()
         XCTAssertTrue(cable.isSelected)
         app.buttons["만들고 선택하기"].tap()
+        XCTAssertTrue(app.buttons["운동 1개 추가하기"].waitForExistence(timeout: 10))
         app.buttons["운동 1개 추가하기"].tap()
         let menu = app.buttons["테스트 더 보기"]
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
