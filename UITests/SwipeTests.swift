@@ -92,7 +92,7 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(create.isHittable, "키보드에 버튼이 가려지면 안 된다")
         XCTAssertLessThan(create.frame.maxY, app.keyboards.firstMatch.frame.minY)
-        app.textFields.matching(NSPredicate(format: "value == %@", "테스트")).firstMatch.typeText("운동")
+        app.textFields.matching(NSPredicate(format: "placeholderValue BEGINSWITH %@", "운동 이름")).firstMatch.typeText("운동")
         create.tap()
         app.buttons["운동 1개 추가하기"].tap()
         let cell = app.buttons["1세트 무게 0"]
@@ -532,7 +532,9 @@ final class SwipeTests: XCTestCase {
         let app = launch("home")
         let last = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "어제 · ")).firstMatch
         XCTAssertTrue(app.buttons["직접 고르기"].waitForExistence(timeout: 5))
-        for _ in 0..<5 where !(last.exists && last.isHittable) { app.swipeUp() }
+        // 아래 메뉴에 가려진 채로 누르지 않도록 메뉴 위까지 올린다.
+        let menu = app.buttons.matching(NSPredicate(format: "label == %@ AND selected == true", "캘린더")).firstMatch
+        for _ in 0..<5 where !(last.exists && last.frame.maxY < menu.frame.minY - 10) { app.swipeUp() }
         last.tap()
         let edit = app.buttons["기록 고치기"]
         XCTAssertTrue(edit.waitForExistence(timeout: 5))

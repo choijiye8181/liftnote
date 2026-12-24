@@ -28,6 +28,9 @@ on:
         description: 밀기 시험도 할지
         type: boolean
         default: true
+      only:
+        description: 밀기 시험 중 이것만 (빈칸으로 구분, 비우면 모두)
+        default: ""
       iterations:
         description: 밀기 시험 반복 횟수
         default: "1"
@@ -80,5 +83,6 @@ jobs:
         run: |
           set -o pipefail
           NAME=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')
-          xcodebuild test -project LiftNote.xcodeproj -scheme LiftNote -destination "platform=iOS Simulator,name=$NAME" \
+          ONLY=""; for T in ${{ inputs.only }}; do ONLY="$ONLY -only-testing:LiftNoteUITests/SwipeTests/$T"; done
+          xcodebuild test $ONLY -project LiftNote.xcodeproj -scheme LiftNote -destination "platform=iOS Simulator,name=$NAME" \
             ${{ inputs.iterations != '1' && format('-test-iterations {0}', inputs.iterations) || '' }} CODE_SIGNING_ALLOWED=NO | grep -E 'error:|Test Case|Executed|TEST'
