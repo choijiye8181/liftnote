@@ -66,7 +66,7 @@ jobs:
   swipes:
     if: inputs.swipes
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen && xcodegen generate
