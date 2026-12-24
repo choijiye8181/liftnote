@@ -476,28 +476,35 @@ final class SwipeTests: XCTestCase {
 
     /// 디스플레이 확대를 켠 폰의 크게 보기에서도 세트 완료 버튼이 아래 바에 가려지지 않는다.
     func testBigCompleteButtonStaysAboveBarOnNarrowScreen() {
-        checkCompleteButton(launch("big", ["-narrow", "YES"]))
+        checkCompleteButton(launch("big", ["-narrow", "YES"]), "스쿼트")
         // 이름이 길고 메모까지 있는 종목
         let app = launch("resting", ["-narrow", "YES", "-bigWorkout", "YES"])
         let next = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "다음 종목")).firstMatch
         // 좁은 화면으로 바뀐 뒤, 아래 바에 걸친 카드를 끌어 올려서 누른다.
-        checkCompleteButton(app)
+        checkCompleteButton(app, "벤치프레스")
         app.swipeUp()
         next.tap()
         let memo = app.buttons["인클라인 벤치프레스 메모 의자 3번"]
         XCTAssertTrue(memo.waitForExistence(timeout: 10), app.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " | "))
         app.swipeDown()
-        checkCompleteButton(app)
+        checkCompleteButton(app, "인클라인 벤치프레스")
     }
 
-    private func checkCompleteButton(_ app: XCUIApplication) {
+    private func checkCompleteButton(_ app: XCUIApplication, _ name: String) {
         let complete = app.buttons["세트 완료"]
         let bar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "휴식")).firstMatch
         XCTAssertTrue(complete.waitForExistence(timeout: 10))
         XCTAssertTrue(bar.exists)
-        let fits = expectation(for: NSPredicate { _, _ in bar.frame.maxX <= 320 && complete.frame.maxY <= bar.frame.minY }, evaluatedWith: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [fits], timeout: 20), .completed, "\(complete.frame) \(bar.frame)")
-        print("Test Case 확인용 버튼 \(complete.frame) 바 \(bar.frame)")
+        // 느린 서버에서는 한 번 재는 데도 오래 걸려서 넉넉히 기다린다.
+        let limit = Date(timeIntervalSinceNow: 90)
+        var fits = false, button = CGRect.zero, edge = CGRect.zero
+        repeat {
+            button = complete.frame
+            edge = bar.frame
+            fits = edge.maxX <= 320 && button.maxY <= edge.minY
+        } while !fits && Date() < limit
+        XCTAssertTrue(fits, "\(name) \(button) \(edge)")
+        print("Test Case 확인용 \(name) 버튼 \(button) 바 \(edge)")
     }
 
     /// 내 운동을 만들 때 고른 기구 아이콘이 남는다.
