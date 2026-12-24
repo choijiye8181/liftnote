@@ -15,6 +15,7 @@
 - `App` 앱 화면과 상태, 소리, 알림
 - `Widget` 잠금화면 표시
 - `Tools/pictures.py` 운동 그림을 앱용으로 바꾼다
+- `Tools/icons.py` 직접 만든 종목에 고르는 기구 아이콘을 앱용으로 바꾼다
 - `Shared` 앱과 위젯이 함께 쓰는 코드
 - `project.yml` XcodeGen 설정. Xcode 프로젝트는 빌드할 때 만든다
 - `.github/workflows/screens.yml` 시뮬레이터에서 화면을 찍고 `UITests`의 밀기 동작을 시험한다 (직접 실행)
@@ -22,3 +23,5 @@
 ## 그림 출처
 
 `App/Assets.xcassets/Exercises`의 그림은 [Open Exercise Illustrations](https://github.com/hitmanrepo/open-exercise-illustrations)(CC0)를 잘라 밝힌 것이다. AI로 만든 그림이라 참고용이다.
+
+`App/Assets.xcassets/Equipment`의 기구 아이콘은 [UIX Icons](https://github.com/mdrakibshekh/uix-icons)(MIT, `App/UIX-Icons-LICENSE.txt`)이다.

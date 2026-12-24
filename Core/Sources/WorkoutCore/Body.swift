@@ -103,6 +103,14 @@ extension Library {
         return (last, values.dropLast().last.map { ((last - $0) * 10).rounded() / 10 })
     }
 
+    /// 골격근량과 체지방률을 함께 잰 가장 최근 기록으로 나눈 몸 구성(kg)
+    public var composition: (muscle: Double, fat: Double, rest: Double)? {
+        guard let record = bodies.last(where: { $0.muscle != nil && $0.fatPercent != nil }),
+              let muscle = record.muscle, let fat = BodyMetric.fatMass.value(in: record) else { return nil }
+        let rest = ((record.kg - muscle - fat) * 10).rounded() / 10
+        return rest >= 0 ? (muscle, fat, rest) : nil
+    }
+
     // MARK: 측정 주기
 
     /// 인바디를 다시 잴 간격(일). 0이면 알리지 않는다.

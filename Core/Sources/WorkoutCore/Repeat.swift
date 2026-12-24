@@ -1,0 +1,110 @@
+import Foundation
+
+/// 그날 할 운동. 날짜를 정해 짠 계획이거나, 매주 그 요일에 하기로 한 루틴이다.
+public struct ScheduledWorkout: Equatable {
+    public var plan: WorkoutPlan
+    public var isRepeat: Bool
+}
+
+extension Library {
+    /// 요일(1 = 일요일 … 7 = 토요일)에 루틴을 매주 반복하거나 그만둔다. 한 요일에는 루틴을 하나만 둔다.
+    public mutating func toggleWeekday(_ weekday: Int, for routine: UUID) {
+        for index in routines.indices {
+            var days = Set(routines[index].weekdays ?? [])
+            if routines[index].id == routine, !days.contains(weekday) {
+                days.insert(weekday)
+            } else {
+                days.remove(weekday)
+            }
+            routines[index].weekdays = days.isEmpty ? nil : days.sorted()
+        }
+    }
+
+    /// 직접 짠 계획이 먼저다. 반복 루틴은 오늘부터 보이고, 그날 이미 운동했거나 쉬기로 했으면 보이지 않는다.
+    public func scheduled(on day: Date, now: Date, calendar: Calendar = .current) -> ScheduledWorkout? {
+        if let plan = plan(on: day, calendar: calendar) { return ScheduledWorkout(plan: plan, isRepeat: false) }
+        let weekday = calendar.component(.weekday, from: day)
+        guard calendar.startOfDay(for: day) >= calendar.startOfDay(for: now),
+              let routine = routines.first(where: { $0.weekdays?.contains(weekday) == true && !$0.exercises.isEmpty }),
+              skippedDays?.contains(where: { calendar.isDate($0, inSameDayAs: day) }) != true,
+              !logs.contains(where: { calendar.isDate($0.date, inSameDayAs: day) }) else { return nil }
+        let exercises = routine.exercises.map { LoggedExercise(name: $0, sets: newExercise($0).sets) }
+        return ScheduledWorkout(plan: WorkoutPlan(date: calendar.startOfDay(for: day), name: routine.name, exercises: exercises),
+                                isRepeat: true)
+    }
+
+    /// 그날만 반복 루틴을 쉰다. 지난 날짜는 더 쓰지 않으므로 함께 정리한다.
+    public mutating func skipRepeat(on day: Date, now: Date, calendar: Calendar = .current) {
+        let today = calendar.startOfDay(for: now)
+        skippedDays = (skippedDays ?? []).filter { $0 >= today && !calendar.isDate($0, inSameDayAs: day) }
+            + [calendar.startOfDay(for: day)]
+    }
+
+    /// 캘린더 날짜 밑에 적을 짧은 이름. 가장 많이 들어간 부위, 네 부위 이상이면 "전신"
+    public func shortName(for exercises: [String]) -> String {
+        var counts: [(part: BodyPart, count: Int)] = []
+        for part in exercises.map(part) {
+            if let index = counts.firstIndex(where: { $0.part == part }) { counts[index].count += 1 } else { counts.append((part, 1)) }
+        }
+        if counts.count > 3 { return "전신" }
+        let most = counts.map(\.count).max()
+        return counts.first { $0.count == most }?.part.rawValue ?? ""
+    }
+}
+
+/// 한 부위를 최근 7일 동안 얼마나 했고 며칠 쉬었는지
+public struct PartStatus: Equatable, Identifiable {
+    public var part: BodyPart
+    public var sets: Int
+    /// 마지막으로 한 뒤 지난 날. 한 적이 없으면 nil
+    public var days: Int?
+    public var id: BodyPart { part }
+
+    /// 일주일 넘게 쉰 부위
+    public var isOverdue: Bool { (days ?? 0) >= 7 }
+}
+
+extension Stats {
+    /// 오늘을 포함한 최근 7일. 세트가 많은 부위부터, 같으면 최근에 한 부위부터. ‘기타’는 한 적이 있을 때만 넣는다.
+    public func partStatus(at now: Date) -> [PartStatus] {
+        let today = calendar.startOfDay(for: now)
+        var sets: [BodyPart: Int] = [:]
+        var last: [BodyPart: Int] = [:]
+        var parts: [String: BodyPart] = [:]
+        for log in library.logs {
+            guard let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: log.date), to: today).day,
+                  days >= 0 else { continue }
+            for exercise in log.exercises where !exercise.sets.isEmpty {
+                let part = parts[exercise.name] ?? library.part(of: exercise.name)
+                parts[exercise.name] = part
+                if days < 7 { sets[part, default: 0] += exercise.sets.count }
+                last[part] = min(last[part] ?? days, days)
+            }
+        }
+        return BodyPart.allCases.enumerated()
+            .filter { $0.element != .other || last[.other] != nil }
+            .map { (order: $0.offset, status: PartStatus(part: $0.element, sets: sets[$0.element] ?? 0, days: last[$0.element])) }
+            .sorted {
+                ($1.status.sets, $0.status.days ?? .max, $0.order) < ($0.status.sets, $1.status.days ?? .max, $1.order)
+            }
+            .map(\.status)
+    }
+
+    /// 사흘 이상 쉰 부위를 오래된 것부터. 한 적 없는 부위는 뺀다.
+    public func restedParts(at now: Date) -> [PartStatus] {
+        partStatus(at: now).filter { $0.part != .other && ($0.days ?? 0) >= 3 }.sorted { $0.days! > $1.days! }
+    }
+
+    /// 닷새 이상 쉰 부위 가운데 이 종목들로 채울 수 있는 부위
+    public func overdueParts(in exercises: [String], at now: Date) -> [BodyPart] {
+        let parts = Set(exercises.map(library.part))
+        return restedParts(at: now).filter { $0.days! >= 5 && parts.contains($0.part) }.map(\.part)
+    }
+
+    /// 오래 쉰 부위를 가장 많이 채우는 루틴
+    public func suggestedRoutine(at now: Date) -> Routine? {
+        library.routines.map { ($0, overdueParts(in: $0.exercises, at: now).count) }
+            .filter { $0.1 > 0 }
+            .reduce(nil as (Routine, Int)?) { best, item in best.map { $0.1 >= item.1 } == true ? best : item }?.0
+    }
+}

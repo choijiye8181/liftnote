@@ -5,7 +5,7 @@ on:
     inputs:
       screens:
         description: 찍을 화면
-        default: home month plan ahead workout keypad rest remind picker maker routines editor settings backup stats body report summary
+        default: home repeat month plan ahead workout resting big done keypad rest remind picker maker routines editor settings backup stats strength body record report summary
       appearance:
         description: 화면 모드 (light, dark)
         default: light
@@ -30,7 +30,7 @@ permissions:
 jobs:
   screens:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen && xcodegen generate

@@ -3,6 +3,7 @@ import WorkoutCore
 
 /// 종목의 동작 그림. `isAnimated`면 시작과 끝 자세가 한 칸에서 번갈아 보인다.
 struct FigureView: View {
+    @EnvironmentObject private var store: WorkoutStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let exercise: String
     var size: CGFloat = 72
@@ -28,10 +29,12 @@ struct FigureView: View {
                     Image(picture.end).resizable()
                 }
             } else {
-                Image(systemName: "dumbbell.fill")
-                    .foregroundStyle(Color.muted)
+                EquipmentIcon.image(store.library.icon(for: exercise))
+                    .resizable().scaledToFit()
+                    .padding(size * 0.16)
+                    .foregroundStyle(Color.ink)
                     .frame(width: size, height: size)
-                    .background(Color.page)
+                    .background(Color.control)
             }
         }
         .frame(width: size, height: size)

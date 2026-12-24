@@ -33,6 +33,8 @@ public struct Routine: Codable, Equatable, Identifiable {
     public var id = UUID()
     public var name: String
     public var exercises: [String]
+    /// 매주 하는 요일(1 = 일요일 … 7 = 토요일). 요일이 없던 예전 파일도 읽을 수 있게 선택 항목으로 둔다.
+    public var weekdays: [Int]?
 
     public init(name: String, exercises: [String]) {
         self.name = name
@@ -47,10 +49,13 @@ public enum BodyPart: String, Codable, CaseIterable {
 public struct CatalogExercise: Codable, Equatable {
     public var name: String
     public var part: BodyPart
+    /// 직접 만든 종목에 고른 기구 아이콘. 아이콘이 없던 예전 파일도 읽을 수 있게 선택 항목으로 둔다.
+    public var icon: String?
 
-    public init(name: String, part: BodyPart) {
+    public init(name: String, part: BodyPart, icon: String? = nil) {
         self.name = name
         self.part = part
+        self.icon = icon
     }
 }
 
@@ -68,6 +73,8 @@ public struct Library: Codable, Equatable {
     /// 체중·인바디 기록. 메모와 같은 이유로 선택 항목이고, 체중만 적던 때의 이름을 그대로 쓴다.
     public var bodyWeights: [BodyRecord]?
     public var bodyCheckDays: Int?
+    /// 반복 루틴을 쉬기로 한 날
+    public var skippedDays: [Date]?
     /// 키(cm)
     public var height: Double?
     /// 날짜별로 미리 짜 둔 계획. 메모와 같은 이유로 선택 항목이다.
@@ -88,6 +95,14 @@ public struct Library: Codable, Equatable {
 
     public func part(of name: String) -> BodyPart {
         catalog.first { $0.name == name }?.part ?? .other
+    }
+
+    public func isCustom(_ name: String) -> Bool { customExercises.contains { $0.name == name } }
+
+    public func icon(for name: String) -> String? { customExercises.first { $0.name == name }?.icon }
+
+    public mutating func setIcon(_ icon: String, for name: String) {
+        for index in customExercises.indices where customExercises[index].name == name { customExercises[index].icon = icon }
     }
 
     public func rest(for name: String) -> Int { restSeconds[name] ?? 90 }

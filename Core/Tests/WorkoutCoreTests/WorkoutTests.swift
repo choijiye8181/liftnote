@@ -550,3 +550,114 @@ final class BodyTests: XCTestCase {
         XCTAssertEqual(groups[1].records.map(\.value), [90])
     }
 }
+
+final class RepeatTests: XCTestCase {
+    private let calendar = Calendar.current
+    /// 2026년 12월 24일은 목요일
+    private func day(_ day: Int, hour: Int = 9) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))!
+    }
+    private func log(_ day: Int, _ exercises: [String: Int]) -> WorkoutLog {
+        WorkoutLog(date: self.day(day), name: "운동", seconds: 60, exercises: exercises.sorted { $0.key < $1.key }.map {
+            LoggedExercise(name: $0.key, sets: Array(repeating: WorkoutSet(kg: 50, reps: 10, done: true), count: $0.value))
+        })
+    }
+
+    func testWeekdayBelongsToOneRoutine() {
+        var library = Library()
+        let (chest, back) = (library.routines[0].id, library.routines[1].id)
+        library.toggleWeekday(5, for: chest)
+        library.toggleWeekday(2, for: chest)
+        XCTAssertEqual(library.routines[0].weekdays, [2, 5])
+        library.toggleWeekday(5, for: back)
+        XCTAssertEqual(library.routines[0].weekdays, [2])
+        XCTAssertEqual(library.routines[1].weekdays, [5])
+        library.toggleWeekday(5, for: back)
+        XCTAssertNil(library.routines[1].weekdays)
+    }
+
+    func testRepeatShowsFromTodayWithLastWeights() {
+        var library = Library()
+        library.logs = [log(17, ["스쿼트": 3])]
+        library.toggleWeekday(5, for: library.routines[2].id)
+        let today = library.scheduled(on: day(24), now: day(24, hour: 20))
+        XCTAssertEqual(today?.plan.name, "하체 · 어깨")
+        XCTAssertEqual(today?.isRepeat, true)
+        XCTAssertEqual(today?.plan.exercises[0].sets, Array(repeating: WorkoutSet(kg: 50, reps: 10), count: 3))
+        XCTAssertNotNil(library.scheduled(on: day(31), now: day(24)))
+        XCTAssertNil(library.scheduled(on: day(25), now: day(24)))
+        XCTAssertNil(library.scheduled(on: day(10), now: day(24)), "지난 날에는 보이지 않는다")
+    }
+
+    func testPlanWorkoutAndSkipComeBeforeRepeat() {
+        var library = Library()
+        library.toggleWeekday(5, for: library.routines[2].id)
+        library.setPlan(library.newWorkout(name: "등", exercises: ["데드리프트"]), on: day(24))
+        XCTAssertEqual(library.scheduled(on: day(24), now: day(24))?.plan.name, "등")
+        library.removePlan(on: day(24))
+        library.skipRepeat(on: day(24, hour: 15), now: day(24))
+        XCTAssertNil(library.scheduled(on: day(24), now: day(24)))
+        XCTAssertNotNil(library.scheduled(on: day(31), now: day(24)), "다음 주에는 다시 보인다")
+        library.skipRepeat(on: day(31), now: day(27))
+        XCTAssertEqual(library.skippedDays, [day(31, hour: 0)])
+        library.skippedDays = nil
+        library.logs = [log(24, ["스쿼트": 1])]
+        XCTAssertNil(library.scheduled(on: day(24), now: day(24)), "운동한 날에는 다시 권하지 않는다")
+    }
+
+    func testShortNames() {
+        let library = Library()
+        XCTAssertEqual(library.shortName(for: library.routines[2].exercises), "하체")
+        XCTAssertEqual(library.shortName(for: ["스쿼트", "벤치프레스", "바벨 로우", "바벨 컬"]), "전신")
+        XCTAssertEqual(library.shortName(for: []), "")
+    }
+
+    func testPartStatusCountsSevenDaysIncludingToday() {
+        var library = Library()
+        library.logs = [log(18, ["벤치프레스": 3]), log(17, ["스쿼트": 4]), log(23, ["바벨 로우": 5]), log(24, ["벤치프레스": 1])]
+        let stats = Stats(library)
+        let status = stats.partStatus(at: day(24, hour: 1))
+        XCTAssertEqual(status.map(\.part), [.back, .chest, .legs, .shoulders, .arms, .core])
+        XCTAssertEqual(status.map(\.sets), [5, 4, 0, 0, 0, 0])
+        XCTAssertEqual(status.map(\.days), [1, 0, 7, nil, nil, nil])
+        XCTAssertEqual(status.filter(\.isOverdue).map(\.part), [.legs])
+        XCTAssertEqual(stats.restedParts(at: day(24)).map(\.part), [.legs])
+        XCTAssertEqual(stats.suggestedRoutine(at: day(24))?.name, "하체 · 어깨")
+        XCTAssertNil(Stats(Library()).suggestedRoutine(at: day(24)))
+    }
+
+    func testRepeatSurvivesBackupAndOldBackupsStillOpen() throws {
+        var library = Library()
+        XCTAssertFalse(String(decoding: try library.encoded(), as: UTF8.self).contains("weekdays"))
+        library.toggleWeekday(5, for: library.routines[0].id)
+        library.skipRepeat(on: day(24), now: day(24))
+        XCTAssertEqual(try Library.decoded(from: library.encoded()), library)
+    }
+
+    func testCustomExerciseIcon() throws {
+        var library = Library()
+        library.customExercises = [CatalogExercise(name: "킥백", part: .legs), CatalogExercise(name: "로프", part: .arms, icon: "rope")]
+        XCTAssertNil(library.icon(for: "킥백"))
+        XCTAssertFalse(library.isCustom("벤치프레스"))
+        library.setIcon("cable", for: "킥백")
+        XCTAssertEqual(try Library.decoded(from: library.encoded()).customExercises.map(\.icon), ["cable", "rope"])
+        let old = #"{"name":"킥백","part":"하체"}"#
+        XCTAssertNil(try JSONDecoder().decode(CatalogExercise.self, from: Data(old.utf8)).icon)
+    }
+
+    func testStepStopsAtZero() {
+        var workout = Workout(name: "", exercises: [Exercise(name: "스쿼트", sets: [WorkoutSet(kg: 2, reps: 1)])])
+        let position = Workout.Position(exercise: 0, set: 0)
+        workout.step(SetField(position, .kg), by: -2.5)
+        workout.step(SetField(position, .reps), by: 1)
+        XCTAssertEqual(workout.exercises[0].sets[0], WorkoutSet(kg: 0, reps: 2))
+    }
+
+    func testComposition() {
+        var library = Library()
+        library.setBody(BodyRecord(date: day(1), kg: 72.6, muscle: 34, fatPercent: 18.6))
+        library.setBody(BodyRecord(date: day(2), kg: 72))
+        XCTAssertEqual(library.composition?.fat, 13.5)
+        XCTAssertEqual(library.composition?.rest, 25.1)
+    }
+}

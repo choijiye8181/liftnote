@@ -9,6 +9,15 @@ import WorkoutCore
 final class WorkoutStore: ObservableObject {
     enum Tab: String, CaseIterable {
         case calendar = "캘린더", routines = "루틴", stats = "분석", settings = "설정"
+
+        var icon: String {
+            switch self {
+            case .calendar: "calendar"
+            case .routines: "list.bullet"
+            case .stats: "chart.bar"
+            case .settings: "slider.horizontal.3"
+            }
+        }
     }
 
     static let shared = WorkoutStore()
@@ -65,6 +74,12 @@ final class WorkoutStore: ObservableObject {
         tab = .calendar
         showsWorkout = true
         changed()
+    }
+
+    /// 계획을 열고 바로 시작한다.
+    func start(_ plan: WorkoutPlan) {
+        open(plan)
+        start()
     }
 
     /// 짜고 있던 계획을 정한 날짜에 저장하고 캘린더로 돌아간다.
@@ -359,6 +374,7 @@ final class WorkoutStore: ObservableObject {
     // MARK: 알림
 
     func askForNotifications() async {
+        guard savesToDisk else { return }
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
         scheduleReminder()
         scheduleBodyCheck()
@@ -436,12 +452,31 @@ extension WorkoutStore {
         library.height = 175
         // 종목이 넷보다 많은 루틴
         library.routines.append(Routine(name: "전신", exercises: ["스쿼트", "벤치프레스", "바벨 로우", "딥스", "푸시업", "바벨 컬"]))
-        if ["workout", "keypad", "rest", "remind", "main", "picker", "maker", "swiped", "reorder"].contains(screen) {
+        library.setMemo("발 어깨너비, 벨트 4번째 칸", for: "스쿼트")
+        library.setMemo("의자 3번", for: "인클라인 벤치프레스")
+        library.customExercises = [CatalogExercise(name: "케이블 킥백", part: .legs, icon: "cable")]
+        if ["repeat", "routines", "stats"].contains(screen) {
+            let today = Calendar.current.component(.weekday, from: Date())
+            library.toggleWeekday(today, for: library.routines[2].id)
+            library.toggleWeekday((today + 1) % 7 + 1, for: library.routines[0].id)
+        }
+        if screen == "big" {
+            UserDefaults.standard.register(defaults: ["bigWorkout": true])
+            workout = library.newWorkout(name: "하체 · 어깨", exercises: library.routines[2].exercises)
+            workout?.run(at: Date(timeIntervalSinceNow: -504))
+            for set in 0..<2 { workout?.complete(.init(exercise: 0, set: set), at: Date()) }
+        }
+        if screen == "done" {
+            workout = library.newWorkout(name: "등", exercises: ["데드리프트", "케이블 킥백"])
+            workout?.run(at: Date(timeIntervalSinceNow: -1504))
+            while let next = workout?.next { workout?.complete(next, at: Date()) }
+        }
+        if ["workout", "keypad", "rest", "remind", "main", "picker", "maker", "swiped", "reorder", "resting"].contains(screen) {
             showsWorkout = screen != "main"
             var w = library.newWorkout(name: "가슴 · 삼두", exercises: library.routines[0].exercises)
             w.run(at: Date(timeIntervalSinceNow: -2535))
             w.complete(.init(exercise: 0, set: 0), at: Date())
-            if screen != "rest" { w.skipRest() }
+            if !["rest", "resting"].contains(screen) { w.skipRest() }
             workout = w
         }
         if ["home", "ahead"].contains(screen) {
@@ -453,7 +488,7 @@ extension WorkoutStore {
         isRestOpen = screen == "rest"
         isReminding = screen == "remind"
         if screen == "summary" { summary = library.logs.last }
-        tab = ["backup": .settings, "settings": .settings, "stats": .stats, "body": .stats, "report": .stats, "routines": .routines, "editor": .routines][screen] ?? .calendar
+        tab = ["backup": .settings, "settings": .settings, "stats": .stats, "strength": .stats, "body": .stats, "record": .stats, "report": .stats, "routines": .routines, "editor": .routines][screen] ?? .calendar
     }
 }
 #endif

@@ -297,7 +297,7 @@ struct ExercisePicker: View {
                         Text("전체 운동").font(.headline).padding(.top, 20)
                     }
                     ForEach(options, id: \.name) { optionRow($0) }
-                    Text("그림은 AI로 만든 참고용입니다 (Open Exercise Illustrations, CC0). 정확한 자세는 전문가에게 확인하세요.")
+                    Text("그림은 AI로 만든 참고용입니다 (Open Exercise Illustrations, CC0). 정확한 자세는 전문가에게 확인하세요. 기구 아이콘: UIX Icons (MIT)")
                         .font(.caption).foregroundStyle(Color.muted).padding(.vertical, 14)
                 }
                 .padding(.horizontal, 20)
@@ -385,6 +385,7 @@ struct ExerciseMaker: View {
     @State var name: String
     let onMake: (String) -> Void
     @State private var part = BodyPart.chest
+    @State private var icon = EquipmentIcon.standard
     @State private var error: String?
     @FocusState private var isTyping: Bool
 
@@ -400,10 +401,13 @@ struct ExerciseMaker: View {
             Chips(values: BodyPart.allCases, selection: $part, title: \.rawValue)
             if let error { Text(error).font(.footnote).foregroundStyle(Color.dangerText) }
             Button("만들고 선택하기", action: create).buttonStyle(FilledButton.primary)
+            Text("아이콘").font(.headline).padding(.top, 6)
+            IconGrid(selection: $icon)
         }
         .foregroundStyle(Color.ink)
         .presentationBackground(Color.page)
         .presentationDragIndicator(.visible)
+        .scrollDismissesKeyboard(.interactively)
         .task {
             // 화면이 다 올라온 뒤에 키보드를 연다.
             try? await Task.sleep(for: .seconds(0.4))
@@ -419,7 +423,7 @@ struct ExerciseMaker: View {
             error = "이미 있는 운동입니다. 목록에서 검색하세요."
         } else {
             isTyping = false
-            store.updateLibrary { $0.customExercises.append(CatalogExercise(name: name, part: part)) }
+            store.updateLibrary { $0.customExercises.append(CatalogExercise(name: name, part: part, icon: icon)) }
             onMake(name)
             dismiss()
         }

@@ -49,11 +49,11 @@ final class SwipeTests: XCTestCase {
     /// 종목 순서를 더 보기 버튼의 위아래 위치로 확인한다.
     func testLongPressDragReordersExercises() {
         let app = launch("workout")
-        let bench = app.buttons["벤치프레스 더 보기"], incline = app.buttons["인클라인 벤치프레스 더 보기"]
+        let bench = app.buttons["벤치프레스 더 보기"], incline = app.buttons["인클라인 벤치프레스 펼치기"]
         XCTAssertTrue(bench.waitForExistence(timeout: 5))
         XCTAssertLessThan(bench.frame.minY, incline.frame.minY)
         let name = bench.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -60, dy: 0))
-        name.press(forDuration: 1, thenDragTo: name.withOffset(CGVector(dx: 0, dy: 60)))
+        name.press(forDuration: 1, thenDragTo: name.withOffset(CGVector(dx: 0, dy: 80)))
         XCTAssertLessThan(incline.frame.minY, bench.frame.minY)
     }
 
@@ -106,7 +106,7 @@ final class SwipeTests: XCTestCase {
 
     func testScrollingFromExerciseNameDoesNotReorder() {
         let app = launch("workout")
-        let bench = app.buttons["벤치프레스 더 보기"], incline = app.buttons["인클라인 벤치프레스 더 보기"]
+        let bench = app.buttons["벤치프레스 더 보기"], incline = app.buttons["인클라인 벤치프레스 펼치기"]
         XCTAssertTrue(bench.waitForExistence(timeout: 5))
         let before = bench.frame.minY
         let name = bench.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -60, dy: 0))
@@ -133,6 +133,10 @@ final class SwipeTests: XCTestCase {
 
     func testReplacingExerciseSwapsIt() {
         let app = launch("workout")
+        let closed = app.buttons["인클라인 벤치프레스 펼치기"]
+        XCTAssertTrue(closed.waitForExistence(timeout: 5))
+        // 이름을 눌러도 펼쳐진다.
+        closed.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -100, dy: 0)).tap()
         let menu = app.buttons["인클라인 벤치프레스 더 보기"]
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
         menu.tap()
@@ -174,29 +178,27 @@ final class SwipeTests: XCTestCase {
     }
 
     func testSavingWeightShowsItInStats() {
-        let app = launch("body")
+        let app = launch("record")
         let input = app.textFields["체중"]
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         input.tap()
         input.typeText("71.4")
         app.buttons["저장"].tap()
-        XCTAssertTrue(app.staticTexts["71.4kg"].waitForExistence(timeout: 5))
-        app.buttons["닫기"].tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "71.4kg")).firstMatch.waitForExistence(timeout: 5))
     }
 
     /// 인바디 항목을 넣으면 분석에 보인다. 키보드가 떠 있어도 저장 버튼을 누를 수 있어야 한다.
     func testSavingBodyMeasurementsShowsThemInStats() {
-        let app = launch("body")
+        let app = launch("record")
         XCTAssertTrue(app.textFields["체중"].waitForExistence(timeout: 5))
-        for (name, value) in [("키", "180"), ("체중", "70.8"), ("골격근량", "35.6"), ("체지방률", "16.3")] {
+        for (name, value) in [("체중", "70.8"), ("골격근량", "35.6"), ("체지방률", "16.3")] {
             app.textFields[name].tap()
             app.textFields[name].typeText(value)
         }
         XCTAssertTrue(app.buttons["저장"].isHittable)
         app.buttons["저장"].tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "21.9")).firstMatch.waitForExistence(timeout: 5), "BMI")
-        app.buttons["닫기"].tap()
+        XCTAssertTrue(app.staticTexts["BMI 23.1 · 키 175cm"].waitForExistence(timeout: 5))
+        app.buttons["요약"].tap()
         let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "35.6kg", "16.3%")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5))
     }
@@ -311,6 +313,7 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["벤치프레스 더 보기"].waitForExistence(timeout: 5))
         app.buttons["뒤로"].tap()
         XCTAssertTrue(app.buttons["계획 수정"].waitForExistence(timeout: 5), "저장한 계획은 뒤로 가도 남아야 한다")
+        app.buttons["계획 더 보기"].tap()
         app.buttons["계획 삭제"].tap()
         XCTAssertTrue(app.buttons["+ 운동 계획하기"].waitForExistence(timeout: 5))
     }
@@ -345,5 +348,109 @@ final class SwipeTests: XCTestCase {
         XCTAssertFalse(isUsable(app.buttons["루틴"]))
         app.buttons["뒤로"].tap()
         assertSelected("캘린더", in: app)
+    }
+
+    /// 요일을 누르면 오늘 계획으로 들어가고, 누르자마자 시작할 수 있다. 하루만 쉬면 사라진다.
+    func testRepeatingRoutineShowsTodayAndStarts() {
+        let app = launch("home")
+        assertSelected("캘린더", in: app)
+        app.buttons["루틴"].tap()
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ko_KR")
+        formatter.dateFormat = "EEEE"
+        let weekday = app.buttons["등 · 이두 매주 " + formatter.string(from: Date())]
+        XCTAssertTrue(weekday.waitForExistence(timeout: 5))
+        weekday.tap()
+        XCTAssertTrue(weekday.isSelected)
+        app.buttons["캘린더"].tap()
+        let more = app.buttons["계획 더 보기"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["오늘 · 매주 " + formatter.string(from: Date())].exists)
+        app.buttons["운동 시작"].tap()
+        XCTAssertTrue(app.buttons["운동 종료"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["데드리프트 더 보기"].exists)
+        for _ in 0..<5 where !app.buttons["운동 취소"].isHittable { app.swipeUp() }
+        app.buttons["운동 취소"].tap()
+        app.alerts.buttons["운동 취소"].tap()
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+        app.buttons["이 날만 쉬기"].tap()
+        XCTAssertTrue(app.buttons["+ 운동 계획하기"].waitForExistence(timeout: 5))
+    }
+
+    /// 완료하면 휴식 팝업이 뜨고, 닫아도 아래에서 계속 쉬는 중이며, 누르면 다시 열린다.
+    func testRestPopupClosesToBarAndReopens() {
+        let app = launch("workout")
+        let done = app.buttons["2세트 완료"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 5))
+        app.buttons["닫기"].tap()
+        XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForNonExistence(timeout: 5))
+        let bar = app.buttons["휴식 중, 누르면 크게 보기"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        bar.tap()
+        XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 5))
+        app.buttons["건너뛰기"].tap()
+        XCTAssertTrue(app.buttons["휴식 시작"].waitForExistence(timeout: 5))
+    }
+
+    /// 한 종목을 마치면 다음 종목이 펼쳐진다.
+    func testFinishingExerciseOpensNext() {
+        let app = launch("workout")
+        for set in 2...3 {
+            let done = app.buttons["\(set)세트 완료"].firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout: 5))
+            done.tap()
+            XCTAssertTrue(app.buttons["건너뛰기"].waitForExistence(timeout: 5))
+            app.buttons["건너뛰기"].tap()
+        }
+        XCTAssertTrue(app.buttons["인클라인 벤치프레스 더 보기"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["벤치프레스 펼치기"].exists)
+    }
+
+    /// 설정에서 크게 보기를 켜면 한 세트씩 보이고, 목록으로 갔다가 돌아올 수 있다.
+    func testBigWorkoutView() {
+        let app = launch("big")
+        let kg = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "3세트 무게 ")).firstMatch
+        XCTAssertTrue(kg.waitForExistence(timeout: 5))
+        let before = Double(kg.label.split(separator: " ").last!)!
+        app.buttons["무게 2.5 더하기"].tap()
+        XCTAssertEqual(Double(kg.label.split(separator: " ").last!)!, before + 2.5)
+        kg.tap()
+        for key in ["9", "5"] { app.buttons[key].firstMatch.tap() }
+        XCTAssertTrue(app.buttons["3세트 무게 95"].waitForExistence(timeout: 5))
+        app.buttons["키패드 닫기"].tap()
+        app.buttons["세트 완료"].tap()
+        XCTAssertTrue(app.buttons["건너뛰기"].waitForExistence(timeout: 5))
+        app.buttons["건너뛰기"].tap()
+        XCTAssertTrue(app.staticTexts["레그프레스"].waitForExistence(timeout: 5))
+        for _ in 0..<4 where !app.buttons["전체 목록 보기"].isHittable { app.swipeUp() }
+        app.buttons["전체 목록 보기"].tap()
+        XCTAssertTrue(app.buttons["레그프레스 더 보기"].waitForExistence(timeout: 5))
+        app.buttons["크게 보기"].tap()
+        XCTAssertTrue(app.buttons["세트 완료"].waitForExistence(timeout: 5))
+    }
+
+    /// 내 운동을 만들 때 고른 기구 아이콘이 남는다.
+    func testPickingIconForOwnExercise() {
+        let app = launch("maker")
+        let cable = app.buttons["케이블 아이콘"]
+        XCTAssertTrue(cable.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText("테스트\n")
+        for _ in 0..<4 where !cable.isHittable { app.swipeUp() }
+        cable.tap()
+        XCTAssertTrue(cable.isSelected)
+        for _ in 0..<4 where !app.buttons["만들고 선택하기"].isHittable { app.swipeDown() }
+        app.buttons["만들고 선택하기"].tap()
+        app.buttons["운동 1개 추가하기"].tap()
+        let menu = app.buttons["테스트 더 보기"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        for _ in 0..<5 where !menu.isHittable { app.swipeUp() }
+        menu.tap()
+        app.buttons["아이콘 바꾸기"].tap()
+        XCTAssertTrue(cable.waitForExistence(timeout: 5))
+        XCTAssertTrue(cable.isSelected)
     }
 }

@@ -74,7 +74,7 @@ struct RootView: View {
             menus.disabled(isWorkoutVisible)
             if store.showsWorkout, let workout = store.workout {
                 VStack(spacing: 0) {
-                    WorkoutView(workout: workout, field: $field, back: goBack)
+                    WorkoutScreen(workout: workout, field: $field, back: goBack)
                         .overlay(alignment: .leading) { backEdge }
                     if let field, workout.contains(field.position) {
                         KeypadView(workout: workout, field: field, move: { self.field = $0 })
@@ -117,7 +117,7 @@ struct RootView: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(maxHeight: .infinity)
             .accessibilityHidden(isWorkoutVisible)
-            if let workout = store.workout, !isWorkoutVisible { WorkoutBar(workout: workout) }
+            if let workout = store.workout, !isWorkoutVisible { WorkoutBar(workout: workout, showsClock: true) }
             tabs
         }
     }
@@ -145,17 +145,22 @@ struct RootView: View {
         HStack(spacing: 0) {
             ForEach(WorkoutStore.Tab.allCases, id: \.self) { tab in
                 Button { withAnimation { store.tab = tab } } label: {
-                    Text(tab.rawValue)
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(store.tab == tab ? Color.accentText : Color.muted)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .contentShape(Rectangle())
+                    VStack(spacing: 4) {
+                        Image(systemName: tab.icon).font(.system(size: 20, weight: store.tab == tab ? .bold : .regular))
+                            .frame(height: 24)
+                        Text(tab.rawValue).font(.caption2.weight(store.tab == tab ? .bold : .medium))
+                    }
+                    .foregroundStyle(store.tab == tab ? Color.accentText : Color.muted)
+                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .contentShape(Rectangle())
                 }
+                .accessibilityLabel(tab.rawValue)
                 .accessibilityAddTraits(store.tab == tab ? .isSelected : [])
                 .accessibilityHidden(isWorkoutVisible)
             }
         }
         .buttonStyle(.plain)
+        .background(Color.card.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Color.control.frame(height: 1) }
     }
 }

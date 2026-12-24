@@ -5,47 +5,107 @@ struct SettingsView: View {
     @EnvironmentObject private var store: WorkoutStore
     @AppStorage("appearance") private var appearance = Appearance.system
     @AppStorage("lastBackup") private var lastBackup = ""
+    @AppStorage("bigWorkout") private var isBig = false
     @State private var isBackupOpen = UserDefaults.standard.string(forKey: "demo") == "backup"
 
     var body: some View {
         Page {
             Text("설정").font(.title.weight(.black))
-            Button { isBackupOpen = true } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("백업 · 복원").font(.headline)
-                        Text("마지막 백업: \(lastBackup.isEmpty ? "없음" : lastBackup)").font(.footnote).foregroundStyle(Color.muted)
+            section("운동 화면") {
+                VStack(spacing: 12) {
+                    Toggle(isOn: $isBig) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("운동 중 크게 보기").font(.callout.weight(.bold))
+                            Text("한 세트씩 큰 숫자와 큰 버튼으로 보여줘요").font(.caption).foregroundStyle(Color.muted)
+                        }
                     }
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Color.muted)
-                }
-                .card()
-            }
-            .buttonStyle(.plain)
-            HStack {
-                Text("화면 모드").font(.subheadline)
-                Spacer()
-                Picker("화면 모드", selection: $appearance) {
-                    ForEach(Appearance.allCases, id: \.self) { Text($0.rawValue) }
-                }
-            }
-            .card(padding: 10)
-            HStack {
-                Text("종료 깜빡함 알림").font(.subheadline)
-                Spacer()
-                Picker("종료 깜빡함 알림", selection: Binding(
-                    get: { store.library.reminderMinutes },
-                    set: { minutes in
-                        store.updateLibrary { $0.reminderMinutes = minutes }
-                        store.resume()
+                    .tint(Color.accentBlue)
+                    HStack(spacing: 12) {
+                        preview("목록", isOn: !isBig, heights: [10, 10, 10, 10, 10]) { isBig = false }
+                        preview("크게", isOn: isBig, heights: [28, 22, 20]) { isBig = true }
                     }
-                )) {
-                    ForEach([30, 45, 60], id: \.self) { Text("\($0)분").tag($0) }
+                }
+                .padding(.vertical, 12)
+            }
+            section("알림") {
+                setting("인바디 측정", detail: store.library.bodyCheckDay().map { "다음 \(korean($0, "M월 d일"))" }) { BodyIntervalPicker() }
+                Color.control.frame(height: 1)
+                setting("종료 깜빡함", detail: "마지막 세트 뒤 알려줘요") {
+                    Picker("종료 깜빡함 알림", selection: Binding(
+                        get: { store.library.reminderMinutes },
+                        set: { minutes in
+                            store.updateLibrary { $0.reminderMinutes = minutes }
+                            store.resume()
+                        }
+                    )) {
+                        ForEach([30, 45, 60], id: \.self) { Text("\($0)분").tag($0) }
+                    }
                 }
             }
-            .card(padding: 10)
-            Text("마지막 세트 후 이 시간이 지나도록 운동을 종료하지 않으면 알려줍니다.").font(.caption).foregroundStyle(Color.muted)
+            section("일반") {
+                setting("화면 모드", detail: nil) {
+                    Picker("화면 모드", selection: $appearance) {
+                        ForEach(Appearance.allCases, id: \.self) { Text($0.rawValue) }
+                    }
+                }
+                Color.control.frame(height: 1)
+                Button { isBackupOpen = true } label: {
+                    setting("백업 · 복원", detail: "마지막 백업 \(lastBackup.isEmpty ? "없음" : lastBackup)") {
+                        Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Color.muted)
+                            .padding(.trailing, 6)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
         .sheet(isPresented: $isBackupOpen) { BackupView() }
+    }
+
+    private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.footnote.weight(.bold)).foregroundStyle(Color.muted).padding(.leading, 4)
+            VStack(spacing: 0, content: content)
+                .padding(.horizontal, 14)
+                .background(Color.card, in: RoundedRectangle(cornerRadius: 18))
+        }
+    }
+
+    private func setting(_ title: String, detail: String?, @ViewBuilder control: () -> some View) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.callout.weight(.bold))
+                if let detail { Text(detail).font(.caption).foregroundStyle(Color.muted) }
+            }
+            Spacer()
+            control()
+        }
+        .frame(minHeight: 60)
+    }
+
+    /// 두 화면이 어떻게 다른지 보여주는 작은 그림
+    private func preview(_ title: String, isOn: Bool, heights: [CGFloat], action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                VStack(spacing: 5) {
+                    ForEach(heights.indices, id: \.self) { index in
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(index == heights.count - 1 ? Color.accentBlue : Color.muted.opacity(0.35))
+                            .frame(height: heights[index])
+                    }
+                }
+                .padding(8)
+                .frame(width: 76, height: 92)
+                .background(Color.card, in: RoundedRectangle(cornerRadius: 10))
+                Text(title).font(.footnote.weight(.bold)).foregroundStyle(isOn ? Color.accentText : Color.muted)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(isOn ? Color.soft : Color.page, in: RoundedRectangle(cornerRadius: 14))
+            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(isOn ? Color.accentText : .clear, lineWidth: 2) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("운동 화면 \(title)")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

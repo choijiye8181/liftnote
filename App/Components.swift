@@ -60,6 +60,7 @@ struct FilledButton: ButtonStyle {
     var background = Color.accentBlue
     var foreground = Color.white
     var height: CGFloat = 52
+    var font = Font.callout
 
     static let primary = FilledButton()
     static let secondary = FilledButton(background: .control, foreground: .ink, height: 48)
@@ -68,7 +69,7 @@ struct FilledButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.callout.weight(.bold))
+            .font(font.weight(.bold))
             .foregroundStyle(foreground)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -76,6 +77,51 @@ struct FilledButton: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: height)
             .background(background, in: RoundedRectangle(cornerRadius: 14))
             .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// 화면을 두세 개로 나누는 단추
+struct Segments<Value: Hashable>: View {
+    let values: [Value]
+    @Binding var selection: Value
+    let title: (Value) -> String
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(values, id: \.self) { value in
+                Button { selection = value } label: {
+                    Text(title(value)).font(.subheadline.weight(.bold))
+                        .foregroundStyle(selection == value ? Color.ink : Color.muted)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(selection == value ? Color.card : .clear, in: RoundedRectangle(cornerRadius: 12))
+                        .contentShape(Rectangle())
+                }
+                .accessibilityAddTraits(selection == value ? .isSelected : [])
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(2)
+        .background(Color.control, in: RoundedRectangle(cornerRadius: 14))
+    }
+}
+
+/// 설명 두 줄과 오른쪽 화살표가 있는 카드
+struct LinkCard: View {
+    let title: String
+    let value: String
+    var titleFirst = true
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                if titleFirst { Text(title).font(.caption).foregroundStyle(Color.muted) }
+                Text(value).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                if !titleFirst { Text(title).font(.caption).foregroundStyle(Color.muted) }
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Color.muted)
+        }
+        .card(padding: 14)
     }
 }
 
@@ -134,6 +180,16 @@ extension View {
 
 extension Array where Element == WorkoutSet {
     var summary: String { map { "\(formatKg($0.kg))×\($0.reps)" }.joined(separator: ", ") }
+}
+
+/// "오늘", "어제", "3일 전"
+func daysAgo(_ days: Int) -> String {
+    days == 0 ? "오늘" : days == 1 ? "어제" : "\(days)일 전"
+}
+
+func daysAgo(_ date: Date) -> String {
+    let calendar = Calendar.current
+    return daysAgo(calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: Date())).day ?? 0)
 }
 
 func korean(_ date: Date, _ format: String) -> String {

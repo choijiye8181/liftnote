@@ -1,24 +1,31 @@
 import SwiftUI
 import WorkoutCore
 
-/// 루틴 이름과 앞쪽 종목의 그림. 나머지 종목은 …으로 줄인다.
+/// 앞쪽 네 종목의 그림. 나머지 종목은 …으로 줄인다.
+struct RoutineFigures: View {
+    let exercises: [String]
+    var size: CGFloat = 52
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(Array(exercises.prefix(4).enumerated()), id: \.offset) { _, exercise in
+                FigureView(exercise: exercise, size: size)
+            }
+            if exercises.count > 4 { Image(systemName: "ellipsis").font(.footnote.weight(.bold)).foregroundStyle(Color.muted) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(exercises.joined(separator: ", "))
+    }
+}
+
+/// 루틴 이름과 종목 그림
 struct RoutineLabel: View {
     let routine: Routine
-    private static let shown = 4
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(routine.name).font(.headline).multilineTextAlignment(.leading)
-            HStack(spacing: 8) {
-                ForEach(Array(routine.exercises.prefix(Self.shown).enumerated()), id: \.offset) { _, exercise in
-                    FigureView(exercise: exercise, size: 52)
-                }
-                if routine.exercises.count > Self.shown {
-                    Image(systemName: "ellipsis").font(.headline).foregroundStyle(Color.muted)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(routine.exercises.joined(separator: ", "))
+            RoutineFigures(exercises: routine.exercises)
         }
     }
 }
@@ -31,23 +38,22 @@ struct RoutinesView: View {
 
     var body: some View {
         Page {
-            Text("내 루틴").font(.title.weight(.black))
-            Button("+ 새 루틴 만들기") { editing = Routine(name: "", exercises: []) }.buttonStyle(FilledButton.primary)
-            Text("운동 중에 ‘루틴으로 저장’을 눌러도 여기에 추가됩니다.").font(.footnote).foregroundStyle(Color.muted)
-            ForEach(store.library.routines) { routine in
-                VStack(alignment: .leading, spacing: 12) {
-                    RoutineLabel(routine: routine)
-                    HStack(spacing: 8) {
-                        Button("시작") { withAnimation(.easeOut(duration: 0.25)) { store.prepare(name: routine.name, exercises: routine.exercises) } }
-                            .buttonStyle(FilledButton(height: 44))
-                            .disabled(store.workout != nil)
-                            .opacity(store.workout == nil ? 1 : 0.4)
-                        Button("수정") { editing = routine }.buttonStyle(FilledButton(background: .control, foreground: .ink, height: 44))
-                        Button("삭제") { deleting = routine }.buttonStyle(FilledButton.removal)
-                    }
+            HStack {
+                Text("루틴").font(.title.weight(.black))
+                Spacer()
+                Button { editing = Routine(name: "", exercises: []) } label: {
+                    Image(systemName: "plus").font(.title3.weight(.bold)).foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(Color.accentBlue, in: RoundedRectangle(cornerRadius: 14))
                 }
-                .card()
+                .buttonStyle(.plain)
+                .accessibilityLabel("새 루틴 만들기")
             }
+            Text("요일을 누르면 매주 그날 계획으로 들어가요.").font(.footnote).foregroundStyle(Color.muted)
+            if store.library.routines.isEmpty {
+                Text("오른쪽 위 +를 눌러 루틴을 만들어 보세요.").font(.subheadline).foregroundStyle(Color.muted)
+            }
+            ForEach(store.library.routines, content: card)
         }
         .sheet(item: $editing) { RoutineEditor(routine: $0) }
         .alert("루틴을 삭제할까요?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
@@ -55,6 +61,55 @@ struct RoutinesView: View {
             Button("삭제", role: .destructive) { store.updateLibrary { $0.routines.removeAll { $0.id == routine.id } } }
             Button("취소", role: .cancel) {}
         } message: { Text($0.name) }
+    }
+
+    private func card(_ routine: Routine) -> some View {
+        let last = store.library.logs.filter { $0.name == routine.name }.map(\.date).max()
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(routine.name).font(.headline)
+                    Text("\(routine.exercises.count)종목 · " + (last.map(daysAgo) ?? "아직 안 함")).font(.caption).foregroundStyle(Color.muted)
+                }
+                Spacer(minLength: 0)
+                Menu {
+                    Button("수정", systemImage: "pencil") { editing = routine }
+                    Button("삭제", systemImage: "trash", role: .destructive) { deleting = routine }
+                } label: {
+                    Image(systemName: "ellipsis").font(.headline).foregroundStyle(Color.muted)
+                        .frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle())
+                }
+                .accessibilityLabel("\(routine.name) 더 보기")
+            }
+            HStack(spacing: 6) {
+                RoutineFigures(exercises: routine.exercises, size: 50)
+                Spacer(minLength: 0)
+                Button("시작") {
+                    withAnimation(.easeOut(duration: 0.25)) { store.prepare(name: routine.name, exercises: routine.exercises) }
+                }
+                .buttonStyle(FilledButton(background: .soft, foreground: .accentText, height: 44))
+                .frame(width: 58)
+                .disabled(store.workout != nil)
+                .opacity(store.workout == nil ? 1 : 0.4)
+                .accessibilityLabel("\(routine.name) 시작")
+            }
+            HStack(spacing: 5) {
+                // 월요일부터 일요일까지
+                ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { weekday in
+                    let name = ["일", "월", "화", "수", "목", "금", "토"][weekday - 1]
+                    let isOn = routine.weekdays?.contains(weekday) == true
+                    Button { store.updateLibrary { $0.toggleWeekday(weekday, for: routine.id) } } label: {
+                        Text(name).font(.footnote.weight(.bold)).foregroundStyle(isOn ? Color.white : Color.muted)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(isOn ? Color.accentBlue : Color.page, in: RoundedRectangle(cornerRadius: 11))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(routine.name) 매주 \(name)요일")
+                    .accessibilityAddTraits(isOn ? .isSelected : [])
+                }
+            }
+        }
+        .card(padding: 14)
     }
 }
 

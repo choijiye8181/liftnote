@@ -78,6 +78,11 @@ extension Workout {
         return field.kind == .kg ? set.kg : Double(set.reps)
     }
 
+    /// 크게 보기의 −·＋ 버튼. 0 아래로는 내려가지 않는다.
+    public mutating func step(_ field: SetField, by amount: Double) {
+        setValue(max(0, value(of: field) + amount), of: field)
+    }
+
     public mutating func setValue(_ value: Double, of field: SetField) {
         guard contains(field.position) else { return }
         switch field.kind {
