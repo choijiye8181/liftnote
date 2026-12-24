@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 import WorkoutCore
 
@@ -116,6 +117,18 @@ struct RestCountdown: View {
         } else {
             Text("0:00").monospacedDigit()
         }
+    }
+}
+
+extension View {
+    /// 날짜 그래프의 가로축. 양 끝을 띄워 첫 날짜와 마지막 날짜가 잘리지 않게 한다.
+    func dateAxis() -> some View {
+        chartXScale(range: .plotDimension(startPadding: 16, endPadding: 32))
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: 4)) {
+                    AxisValueLabel(format: .dateTime.month(.defaultDigits).day())
+                }
+            }
     }
 }
 

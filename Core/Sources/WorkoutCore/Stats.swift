@@ -21,6 +21,18 @@ public struct PersonalRecord: Equatable {
     public var value: Double
 }
 
+extension Array where Element == PersonalRecord {
+    /// 처음 나온 순서대로 종목마다 묶고, 묶음 안에서는 최고 무게를 먼저 둔다.
+    public var byExercise: [(exercise: String, records: [PersonalRecord])] {
+        var names: [String] = []
+        for record in self where !names.contains(record.exercise) { names.append(record.exercise) }
+        return names.map { name in
+            let own = filter { $0.exercise == name }
+            return (name, own.filter { $0.kind == .weight } + own.filter { $0.kind == .oneRepMax })
+        }
+    }
+}
+
 extension Library {
     /// 그 운동 이전의 기록보다 높아진 최고 무게와 예상 1RM. 처음 한 종목은 비교 대상이 없어 뺀다.
     public func records(in log: WorkoutLog) -> [PersonalRecord] {

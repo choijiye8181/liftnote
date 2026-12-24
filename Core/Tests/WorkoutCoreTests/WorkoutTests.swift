@@ -529,4 +529,15 @@ final class BodyTests: XCTestCase {
         let old = calendar.date(from: DateComponents(year: 2001, month: 1, day: 6))!
         XCTAssertEqual(weeks.index(of: old), -1)
     }
+
+    func testRecordsAreGroupedByExercise() {
+        let groups = [
+            PersonalRecord(exercise: "스쿼트", kind: .oneRepMax, value: 120),
+            PersonalRecord(exercise: "벤치프레스", kind: .oneRepMax, value: 90),
+            PersonalRecord(exercise: "스쿼트", kind: .weight, value: 100),
+        ].byExercise
+        XCTAssertEqual(groups.map(\.exercise), ["스쿼트", "벤치프레스"])
+        XCTAssertEqual(groups[0].records.map(\.value), [100, 120])
+        XCTAssertEqual(groups[1].records.map(\.value), [90])
+    }
 }

@@ -210,9 +210,7 @@ struct SummaryView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Label("최고 기록을 세웠어요", systemImage: "trophy.fill")
                     .font(.headline).foregroundStyle(Color.accentText)
-                ForEach(Array(records.enumerated()), id: \.offset) { _, record in
-                    RecordRow(record: record)
-                }
+                RecordRows(records: records)
             }
             .card(padding: 14)
         }

@@ -44,7 +44,7 @@ struct StatsView: View {
                             .foregroundStyle(Color.accentText)
                     }
                     .chartYScale(domain: .automatic(includesZero: false))
-                    .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { AxisValueLabel(format: .dateTime.month(.defaultDigits).day()) } }
+                    .dateAxis()
                     .frame(height: 130)
                 }
             }

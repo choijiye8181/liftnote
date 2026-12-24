@@ -130,7 +130,7 @@ struct BodyView: View {
                     PointMark(x: .value("날짜", $0.date), y: .value(metric.rawValue, $0.value)).foregroundStyle(Color.accentText)
                 }
                 .chartYScale(domain: .automatic(includesZero: false))
-                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { AxisValueLabel(format: .dateTime.month(.defaultDigits).day()) } }
+                .dateAxis()
                 .frame(height: 160)
             } else {
                 Text("두 번 이상 기록하면 변화 그래프가 나옵니다.").font(.footnote).foregroundStyle(Color.muted)

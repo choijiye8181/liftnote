@@ -67,7 +67,7 @@ struct MonthReportView: View {
     private func records(_ records: [PersonalRecord]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Label("이 달의 최고 기록", systemImage: "trophy.fill").font(.headline).foregroundStyle(Color.accentText)
-            ForEach(Array(records.enumerated()), id: \.offset) { _, record in RecordRow(record: record) }
+            RecordRows(records: records)
         }
         .card(padding: 14)
     }
@@ -102,16 +102,23 @@ struct MonthReportView: View {
     }
 }
 
-struct RecordRow: View {
-    let record: PersonalRecord
+/// 최고 기록을 종목마다 한 번씩, 그 종목의 기록을 한 묶음으로 보여준다.
+struct RecordRows: View {
+    let records: [PersonalRecord]
 
     var body: some View {
-        HStack {
-            Text(record.exercise).font(.subheadline.weight(.bold))
-            Spacer()
-            Text(record.kind == .weight ? "최고 무게 \(formatKg(record.value))kg"
-                                        : "예상 1RM \(String(format: "%.1f", record.value))kg")
-                .font(.subheadline)
+        ForEach(records.byExercise, id: \.exercise) { exercise, records in
+            VStack(alignment: .leading, spacing: 2) {
+                Text(exercise).font(.subheadline.weight(.bold))
+                Text(records.map(text).joined(separator: " · ")).font(.footnote).foregroundStyle(Color.muted)
+            }
+            .padding(.vertical, 2)
+            .accessibilityElement(children: .combine)
         }
+    }
+
+    private func text(_ record: PersonalRecord) -> String {
+        record.kind == .weight ? "최고 무게 \(formatKg(record.value))kg"
+                               : "예상 1RM \(String(format: "%.1f", record.value))kg"
     }
 }
