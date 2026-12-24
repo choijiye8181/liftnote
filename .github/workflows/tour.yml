@@ -1,0 +1,44 @@
+name: 화면 둘러보기
+# 시뮬레이터에서 쓰는 순서대로 눌러 가며 찍은 사진을 로그에 남긴다. 필요할 때만 직접 실행한다.
+on:
+  workflow_dispatch:
+    inputs:
+      appearance:
+        description: 화면 모드 (밝게, 어둡게)
+        default: 어둡게
+      accent:
+        description: 다크 모드 강조색 (blue, amber)
+        default: blue
+      narrow:
+        description: 디스플레이 확대를 켠 좁은 화면인지 (YES, NO)
+        default: "YES"
+      runner:
+        description: Mac 서버
+        default: macos-26-intel
+permissions:
+  contents: read
+jobs:
+  tour:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && Tools/equipment.sh && xcodegen generate
+      - name: 둘러보기
+        env:
+          TEST_RUNNER_TOUR_APPEARANCE: ${{ inputs.appearance }}
+          TEST_RUNNER_TOUR_ACCENT: ${{ inputs.accent }}
+          TEST_RUNNER_TOUR_NARROW: ${{ inputs.narrow }}
+        run: |
+          set -o pipefail
+          NAME=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')
+          xcodebuild test -only-testing:LiftNoteUITests/TourTests -project LiftNote.xcodeproj -scheme LiftNote \
+            -destination "platform=iOS Simulator,name=$NAME" CODE_SIGNING_ALLOWED=NO | grep -E 'error:|Test Case|Executed|TOUR'
+      - name: 사진 남기기
+        if: always()
+        run: |
+          for F in /tmp/tour/*.png; do
+            S=$(basename "$F" .png)
+            sips -Z 900 -s format jpeg -s formatOptions 55 "$F" --out "$S.jpg" >/dev/null
+            echo "IMG $S $(base64 -i "$S.jpg" | tr -d '\n')"
+          done
