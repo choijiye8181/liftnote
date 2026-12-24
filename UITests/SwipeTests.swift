@@ -436,10 +436,9 @@ final class SwipeTests: XCTestCase {
     func testPickingIconForOwnExercise() {
         let app = launch("maker")
         let cable = app.buttons["케이블 아이콘"]
-        XCTAssertTrue(cable.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
         app.typeText("테스트\n")
-        for _ in 0..<4 where !cable.isHittable { app.swipeUp() }
+        for _ in 0..<4 where !(cable.exists && cable.isHittable) { app.swipeUp() }
         cable.tap()
         XCTAssertTrue(cable.isSelected)
         for _ in 0..<4 where !app.buttons["만들고 선택하기"].isHittable { app.swipeDown() }

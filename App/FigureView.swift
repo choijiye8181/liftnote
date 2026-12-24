@@ -29,12 +29,7 @@ struct FigureView: View {
                     Image(picture.end).resizable()
                 }
             } else {
-                EquipmentIcon.image(store.library.icon(for: exercise))
-                    .resizable().scaledToFit()
-                    .padding(size * 0.16)
-                    .foregroundStyle(Color.ink)
-                    .frame(width: size, height: size)
-                    .background(Color.control)
+                EquipmentTile(key: store.library.icon(for: exercise), size: size)
             }
         }
         .frame(width: size, height: size)

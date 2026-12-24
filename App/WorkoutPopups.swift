@@ -297,7 +297,7 @@ struct ExercisePicker: View {
                         Text("전체 운동").font(.headline).padding(.top, 20)
                     }
                     ForEach(options, id: \.name) { optionRow($0) }
-                    Text("그림은 AI로 만든 참고용입니다 (Open Exercise Illustrations, CC0). 정확한 자세는 전문가에게 확인하세요. 기구 아이콘: UIX Icons (MIT)")
+                    Text("그림은 AI로 만든 참고용입니다 (Open Exercise Illustrations, CC0). 정확한 자세는 전문가에게 확인하세요.")
                         .font(.caption).foregroundStyle(Color.muted).padding(.vertical, 14)
                 }
                 .padding(.horizontal, 20)

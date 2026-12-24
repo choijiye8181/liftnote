@@ -33,7 +33,7 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
-      - run: brew install xcodegen && xcodegen generate
+      - run: brew install xcodegen && Tools/equipment.sh && xcodegen generate
       - name: 빌드
         run: |
           set -o pipefail
@@ -69,7 +69,7 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
-      - run: brew install xcodegen && xcodegen generate
+      - run: brew install xcodegen && Tools/equipment.sh && xcodegen generate
       - name: 밀기 동작 시험
         run: |
           set -o pipefail

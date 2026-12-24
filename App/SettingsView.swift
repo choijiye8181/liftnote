@@ -58,6 +58,12 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.plain)
             }
+            // RepDB 그림을 무료로 쓰는 조건이라 지우면 안 된다.
+            VStack(alignment: .leading, spacing: 4) {
+                Link("기구 그림: Exercise data by RepDB (repdb.co)", destination: URL(string: "https://repdb.co")!)
+                Text("동작 그림: Open Exercise Illustrations (CC0)")
+            }
+            .font(.caption).tint(Color.muted).foregroundStyle(Color.muted).padding(.leading, 4)
         }
         .sheet(isPresented: $isBackupOpen) { BackupView() }
     }
