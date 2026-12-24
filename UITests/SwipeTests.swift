@@ -476,7 +476,17 @@ final class SwipeTests: XCTestCase {
 
     /// 디스플레이 확대를 켠 폰의 크게 보기에서도 세트 완료 버튼이 아래 바에 가려지지 않는다.
     func testBigCompleteButtonStaysAboveBarOnNarrowScreen() {
-        let app = launch("big", ["-narrow", "YES"])
+        checkCompleteButton(launch("big", ["-narrow", "YES"]))
+        // 이름이 길고 메모까지 있는 종목
+        let app = launch("resting", ["-narrow", "YES", "-bigWorkout", "YES"])
+        let next = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "다음 종목")).firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        next.tap()
+        XCTAssertTrue(app.staticTexts["의자 3번"].waitForExistence(timeout: 10) || app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "의자 3번")).firstMatch.exists)
+        checkCompleteButton(app)
+    }
+
+    private func checkCompleteButton(_ app: XCUIApplication) {
         let complete = app.buttons["세트 완료"]
         let bar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "휴식")).firstMatch
         XCTAssertTrue(complete.waitForExistence(timeout: 10))

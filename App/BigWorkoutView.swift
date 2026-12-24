@@ -60,7 +60,7 @@ struct BigWorkoutView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(exercise.name) 지난 기록")
             VStack(alignment: .leading, spacing: 4) {
-                Text(exercise.name).font(.title2.weight(.black)).lineLimit(2).minimumScaleFactor(0.7)
+                Text(exercise.name).font((isCompact ? Font.headline : .title2).weight(.black)).lineLimit(2).minimumScaleFactor(0.7)
                 Text("\(exercise.sets.count)세트 중 \(position.set + 1)번째").font(.headline).foregroundStyle(Color.accentText)
                 if let last, last.indices.contains(position.set) {
                     Text("지난번 \(last[position.set].longText)")
@@ -91,7 +91,7 @@ struct BigWorkoutView: View {
             field = nil
             if isNext { store.advance() } else { store.toggle(position) }
         }
-        .buttonStyle(FilledButton(background: isDone ? .control : .accentFill, foreground: isDone ? .ink : .onAccent, height: isCompact ? 60 : 72, font: .title3))
+        .buttonStyle(FilledButton(background: isDone ? .control : .accentFill, foreground: isDone ? .ink : .onAccent, height: isCompact ? 56 : 72, font: .title3))
         if let upcoming = upcoming(after: position) { nextCard(upcoming) }
     }
 
