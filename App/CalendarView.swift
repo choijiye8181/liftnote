@@ -241,10 +241,14 @@ struct CalendarView: View {
         let now = weeks.totals(store.library.logs, in: index), before = weeks.totals(store.library.logs, in: index - 1)
         return VStack(alignment: .leading, spacing: 8) {
             Text("이번 주").font(.subheadline.weight(.bold))
-            HStack(alignment: .top, spacing: 8) {
+            // 긴 시간과 세트가 붙어 보이지 않게 글자 길이만큼 자리를 나눈다.
+            HStack(alignment: .top, spacing: 0) {
                 weekTile("운동", "\(now.workouts)회", "\(before.workouts)회")
+                Spacer(minLength: 14)
                 weekTile("시간", formatDuration(now.seconds), formatDuration(before.seconds))
+                Spacer(minLength: 14)
                 weekTile("세트", "\(now.sets)세트", "\(before.sets)세트")
+                Spacer(minLength: 0)
             }
         }
         .card()
@@ -257,7 +261,6 @@ struct CalendarView: View {
             Text("지난주 \(before)").font(.caption2).foregroundStyle(Color.muted)
         }
         .lineLimit(1).minimumScaleFactor(0.6)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 

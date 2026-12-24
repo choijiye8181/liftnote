@@ -80,7 +80,7 @@ final class TourTests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "하이 로우 머신")).firstMatch
         for _ in 0..<12 where !(row.exists && row.isHittable) { app.swipeUp() }
         shoot("exercises_row")
-        for _ in 0..<12 where !app.buttons["운동 목록"].isHittable { app.swipeDown() }
+        for _ in 0..<12 where !app.buttons["케이블 킥백 수정"].exists { app.swipeDown() }
         tap("케이블 킥백 수정")
         shoot("edit_exercise")
         tap("닫기")
@@ -127,6 +127,7 @@ final class TourTests: XCTestCase {
         shoot("report")
         app.swipeUp()
         shoot("report_end")
+        for _ in 0..<5 where !app.buttons["닫기"].firstMatch.isHittable { app.swipeDown(velocity: .slow) }
         tap("닫기")
         tap("몸")
         tap("체중 변화")

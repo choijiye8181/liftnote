@@ -92,9 +92,12 @@ struct ExerciseMaker: View {
         } message: { _ in Text("루틴과 계획에서도 빠집니다. 지난 기록은 남습니다.") }
         .task {
             guard original == nil else { return }
-            // 화면이 다 올라온 뒤에 키보드를 연다.
-            try? await Task.sleep(for: .seconds(0.4))
-            isTyping = true
+            // 화면이 다 올라온 뒤에 키보드를 연다. 늦게 올라오면 한 번에 안 열리므로 몇 번 더 해 본다.
+            for _ in 0..<5 {
+                try? await Task.sleep(for: .seconds(0.4))
+                if isTyping || Task.isCancelled { return }
+                isTyping = true
+            }
         }
     }
 
