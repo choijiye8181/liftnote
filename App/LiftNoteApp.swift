@@ -6,13 +6,15 @@ struct LiftNoteApp: App {
     @Environment(\.scenePhase) private var phase
     @StateObject private var store = WorkoutStore.shared
     @AppStorage("appearance") private var appearance = Appearance.system
+    @AppStorage(DarkAccent.key) private var accent = DarkAccent.blue
 
     var body: some Scene {
         WindowGroup {
             root
                 .environmentObject(store)
                 .preferredColorScheme(appearance.scheme)
-                .tint(.accentText)
+                .tint(Color.link)
+                .onChange(of: accent) { store.resume() }
                 .onChange(of: phase) { _, new in
                     if new == .active { store.resume() }
                 }
@@ -40,6 +42,8 @@ private struct LockScreenDemo: View {
                       restEndsAt: now + 90, finished: false, clockStart: now - 2535, pausedClock: ""))
             box(.init(exercise: "사이드 레터럴 레이즈 머신 원암", detail: "1 / 3세트 · 72.5kg × 10회", finished: false,
                       clockStart: now - 4000, pausedClock: ""))
+            box(.init(exercise: "스쿼트", detail: "3 / 3세트 · 82.5kg × 8회", restStartedAt: now, restEndsAt: now + 72, finished: false,
+                      clockStart: now - 504, pausedClock: "", accent: "amber"))
             box(.init(exercise: "모든 세트 완료", detail: "앱에서 운동을 종료해 주세요", finished: true,
                       clockStart: nil, pausedClock: "42:15"))
         }
@@ -50,7 +54,7 @@ private struct LockScreenDemo: View {
     private func box(_ state: WorkoutAttributes.ContentState) -> some View {
         VStack(spacing: 2) {
             LockScreenView(workoutName: "가슴 · 삼두", state: state, isStale: false)
-                .background(Color.card, in: RoundedRectangle(cornerRadius: 24))
+                .background(Color.card.opacity(0.65), in: RoundedRectangle(cornerRadius: 24))
                 .background(GeometryReader { size in
                     Text("높이 \(Int(size.size.height))").font(.caption).offset(y: -16)
                 })
@@ -62,6 +66,10 @@ private struct LockScreenDemo: View {
 
 struct RootView: View {
     @EnvironmentObject private var store: WorkoutStore
+    /// 바꾸면 다른 메뉴도 새 색으로 다시 그린다.
+    @AppStorage(DarkAccent.key) private var accent = DarkAccent.blue
+    @State private var barHeight: CGFloat = 0
+    @State private var menuHeight: CGFloat = 0
     @State private var field = UserDefaults.standard.string(forKey: "demo") == "keypad"
         ? SetField(.init(exercise: 0, set: 1), .kg) : nil
     @GestureState(resetTransaction: Transaction(animation: .easeOut(duration: 0.25))) private var swipe: CGFloat = 0
@@ -75,14 +83,14 @@ struct RootView: View {
             if store.showsWorkout, let workout = store.workout {
                 VStack(spacing: 0) {
                     WorkoutScreen(workout: workout, field: $field, back: goBack)
+                        .environment(\.barHeight, isTyping ? 0 : barHeight)
                         .overlay(alignment: .leading) { backEdge }
-                    if let field, workout.contains(field.position) {
+                    if isTyping, let field {
                         KeypadView(workout: workout, field: field, move: { self.field = $0 })
                             .id("\(field.position.exercise)-\(field.position.set)-\(field.kind)")
-                    } else {
-                        WorkoutBar(workout: workout)
                     }
                 }
+                .floatingBar { if !isTyping { WorkoutBar(workout: workout).modifier(measured) } }
                 .background(Color.page.ignoresSafeArea())
                 .offset(x: swipe)
                 .transition(.move(edge: .trailing))
@@ -103,22 +111,30 @@ struct RootView: View {
         .onChange(of: isWorkoutVisible) { field = nil }
     }
 
+    /// 숫자 키패드가 떠 있는 동안에는 아래 바를 감춘다.
+    private var isTyping: Bool { field.map { store.workout?.contains($0.position) == true } ?? false }
+    private var measured: BarMeasure { BarMeasure(height: $barHeight) }
+
     private var isWorkoutVisible: Bool { store.showsWorkout && store.workout != nil }
 
     private var menus: some View {
-        VStack(spacing: 0) {
-            // 좌우로 밀어 메뉴를 넘길 수 있는 페이지
-            TabView(selection: $store.tab) {
-                CalendarView().tag(WorkoutStore.Tab.calendar)
-                RoutinesView().tag(WorkoutStore.Tab.routines)
-                StatsView().tag(WorkoutStore.Tab.stats)
-                SettingsView().tag(WorkoutStore.Tab.settings)
+        // 좌우로 밀어 메뉴를 넘길 수 있는 페이지
+        TabView(selection: $store.tab) {
+            CalendarView().id(accent).tag(WorkoutStore.Tab.calendar)
+            RoutinesView().id(accent).tag(WorkoutStore.Tab.routines)
+            StatsView().id(accent).tag(WorkoutStore.Tab.stats)
+            SettingsView().tag(WorkoutStore.Tab.settings)
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .environment(\.barHeight, menuHeight)
+        .ignoresSafeArea(.container, edges: .bottom)
+        .accessibilityHidden(isWorkoutVisible)
+        .floatingBar {
+            VStack(spacing: 8) {
+                if let workout = store.workout, !isWorkoutVisible { WorkoutBar(workout: workout, showsClock: true).id(accent) }
+                tabs
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(maxHeight: .infinity)
-            .accessibilityHidden(isWorkoutVisible)
-            if let workout = store.workout, !isWorkoutVisible { WorkoutBar(workout: workout, showsClock: true) }
-            tabs
+            .modifier(BarMeasure(height: $menuHeight))
         }
     }
 
@@ -150,8 +166,9 @@ struct RootView: View {
                             .frame(height: 24)
                         Text(tab.rawValue).font(.caption2.weight(store.tab == tab ? .bold : .medium))
                     }
-                    .foregroundStyle(store.tab == tab ? Color.accentText : Color.muted)
-                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .foregroundStyle(store.tab == tab ? Color.link : Color.muted)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background(store.tab == tab ? Color.ink.opacity(0.1) : .clear, in: Capsule())
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel(tab.rawValue)
@@ -160,7 +177,17 @@ struct RootView: View {
             }
         }
         .buttonStyle(.plain)
-        .background(Color.card.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Color.control.frame(height: 1) }
+        .padding(4)
+        .glass(Capsule())
+        .padding(.horizontal, 16)
+    }
+}
+
+/// 떠 있는 바의 높이를 잰다.
+private struct BarMeasure: ViewModifier {
+    @Binding var height: CGFloat
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
     }
 }

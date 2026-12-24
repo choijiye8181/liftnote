@@ -4,6 +4,9 @@ import WorkoutCore
 
 /// 탭 화면의 공통 틀
 struct Page<Content: View>: View {
+    @Environment(\.barHeight) private var barHeight
+    /// 아래에 메뉴나 휴식 바가 떠 있는 화면인지. 위로 올라온 창에는 없다.
+    var hasBar = false
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -11,6 +14,7 @@ struct Page<Content: View>: View {
             VStack(alignment: .leading, spacing: 14) { content }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
+                .padding(.bottom, hasBar ? barHeight : 0)
         }
     }
 }
@@ -45,11 +49,11 @@ extension View {
     func popup(padding: CGFloat = 20) -> some View {
         self.padding(padding)
             .frame(maxWidth: .infinity)
-            .background(Color.card)
-            .clipShape(RoundedRectangle(cornerRadius: 26))
+            .clipShape(RoundedRectangle(cornerRadius: 28))
+            .glass(RoundedRectangle(cornerRadius: 28))
             .padding(20)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.black.opacity(0.55).ignoresSafeArea())
+            .background(Color.black.opacity(0.4).ignoresSafeArea())
             .foregroundStyle(Color.ink)
             .accessibilityAddTraits(.isModal)
     }
@@ -57,14 +61,14 @@ extension View {
 
 /// 가로를 채우는 버튼 모양
 struct FilledButton: ButtonStyle {
-    var background = Color.accentBlue
-    var foreground = Color.white
+    var background = Color.accentFill
+    var foreground = Color.onAccent
     var height: CGFloat = 52
     var font = Font.callout
 
-    static let primary = FilledButton()
+    static var primary: FilledButton { FilledButton() }
     static let secondary = FilledButton(background: .control, foreground: .ink, height: 48)
-    static let danger = FilledButton(background: .danger)
+    static let danger = FilledButton(background: .danger, foreground: .white)
     static let removal = FilledButton(background: .control, foreground: .dangerText, height: 44)
 
     func makeBody(configuration: Configuration) -> some View {

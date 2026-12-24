@@ -420,11 +420,11 @@ extension Workout {
         guard let next else {
             return .init(exercise: exercises.isEmpty ? "운동을 추가해 주세요" : "모든 세트 완료",
                          detail: exercises.isEmpty ? "" : "앱에서 운동을 종료해 주세요",
-                         finished: true, clockStart: clockStart, pausedClock: clock)
+                         finished: true, clockStart: clockStart, pausedClock: clock, accent: DarkAccent.current.rawValue)
         }
         return .init(exercise: exercises[next.exercise].name, detail: detail(next),
                      restStartedAt: restStartedAt, restEndsAt: restEndsAt, finished: false,
-                     clockStart: clockStart, pausedClock: clock)
+                     clockStart: clockStart, pausedClock: clock, accent: DarkAccent.current.rawValue)
     }
 }
 

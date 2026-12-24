@@ -12,10 +12,9 @@ struct WorkoutLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WorkoutAttributes.self) { context in
             LockScreenView(workoutName: context.attributes.workoutName, state: context.state, isStale: context.isStale)
-                // 글자와 바탕이 항상 같은 밝기 모드를 따르도록 바탕도 직접 칠한다.
-                .background(Color.card)
-                .activityBackgroundTint(.card)
-                .activitySystemActionForegroundColor(.accentText)
+                // 배경 사진이 비치는 반투명 바탕. 글자와 같은 밝기 모드를 따르도록 색을 직접 섞는다.
+                .activityBackgroundTint(.card.opacity(0.65))
+                .activitySystemActionForegroundColor(.ink)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.center) {

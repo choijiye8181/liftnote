@@ -42,13 +42,13 @@ struct RestTimerView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
-                    .background(Color.page, in: RoundedRectangle(cornerRadius: 12))
+                    .background(Color.page.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
                 }
                 HStack(spacing: 14) {
                     Button("−10초") { store.adjustRest(by: -10) }
                     Button("+10초") { store.adjustRest(by: 10) }
                 }
-                .buttonStyle(FilledButton(background: .page, foreground: .ink, height: 52))
+                .buttonStyle(FilledButton(background: .page.opacity(0.6), foreground: .ink, height: 52))
             }
             .padding(20)
             Color.control.frame(height: 1)
@@ -148,10 +148,10 @@ struct SummaryView: View {
                     Text("총 운동 시간").font(.footnote)
                     Text(formatDuration(log.seconds)).font(.system(size: 40, weight: .black))
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.onAccent)
                 .frame(maxWidth: .infinity)
                 .padding(20)
-                .background(Color.accentBlue, in: RoundedRectangle(cornerRadius: 18))
+                .background(Color.accentFill, in: RoundedRectangle(cornerRadius: 18))
                 HStack(spacing: 10) {
                     tile("종목", "\(log.exercises.count)종목")
                     tile("완료", "\(log.setCount)세트")
@@ -308,8 +308,8 @@ struct ExercisePicker: View {
                 onPick(picked)
                 dismiss()
             }
-            .buttonStyle(FilledButton(background: picked.isEmpty ? .control : .accentBlue,
-                                      foreground: picked.isEmpty ? .muted : .white, height: 56))
+            .buttonStyle(FilledButton(background: picked.isEmpty ? .control : .accentFill,
+                                      foreground: picked.isEmpty ? .muted : .onAccent, height: 56))
             .disabled(picked.isEmpty)
             .padding(.horizontal, 20)
             .padding(.vertical, 12)

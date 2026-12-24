@@ -37,14 +37,14 @@ struct RoutinesView: View {
         ? Library().routines.first : nil
 
     var body: some View {
-        Page {
+        Page(hasBar: true) {
             HStack {
                 Text("루틴").font(.title.weight(.black))
                 Spacer()
                 Button { editing = Routine(name: "", exercises: []) } label: {
-                    Image(systemName: "plus").font(.title3.weight(.bold)).foregroundStyle(.white)
+                    Image(systemName: "plus").font(.title3.weight(.bold)).foregroundStyle(Color.onAccent)
                         .frame(width: 44, height: 44)
-                        .background(Color.accentBlue, in: RoundedRectangle(cornerRadius: 14))
+                        .background(Color.accentFill, in: RoundedRectangle(cornerRadius: 14))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("새 루틴 만들기")
@@ -101,7 +101,7 @@ struct RoutinesView: View {
                     Button { store.updateLibrary { $0.toggleWeekday(weekday, for: routine.id) } } label: {
                         Text(name).font(.footnote.weight(.bold)).foregroundStyle(isOn ? Color.white : Color.muted)
                             .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(isOn ? Color.accentBlue : Color.page, in: RoundedRectangle(cornerRadius: 11))
+                            .background(isOn ? Color.selected : Color.page, in: RoundedRectangle(cornerRadius: 11))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(routine.name) 매주 \(name)요일")

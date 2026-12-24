@@ -19,7 +19,7 @@ struct StatsView: View {
     @State private var isRecording = UserDefaults.standard.string(forKey: "demo") == "record"
 
     var body: some View {
-        Page {
+        Page(hasBar: true) {
             HStack {
                 Text("분석").font(.title.weight(.black))
                 Spacer()
@@ -92,14 +92,14 @@ private struct PartSetsCard: View {
             HStack {
                 Text("부위별 세트").font(.headline)
                 Spacer()
-                Text("최근 7일 \(parts.reduce(0) { $0 + $1.sets })세트").font(.footnote.weight(.bold)).foregroundStyle(Color.accentText)
+                Text("최근 7일 \(parts.reduce(0) { $0 + $1.sets })세트").font(.footnote.weight(.bold)).foregroundStyle(Color.link)
             }
             ForEach(parts) { status in
                 HStack(spacing: 10) {
                     Text(status.part.rawValue).frame(width: 34, alignment: .leading)
                     GeometryReader { space in
                         Capsule().fill(Color.control)
-                        Capsule().fill(Color.accentBlue).frame(width: space.size.width * CGFloat(status.sets) / CGFloat(most))
+                        Capsule().fill(Color.bar).frame(width: space.size.width * CGFloat(status.sets) / CGFloat(most))
                     }
                     .frame(height: 10)
                     Text("\(status.sets)세트").frame(width: 50, alignment: .trailing)
@@ -145,8 +145,8 @@ private struct StrengthStats: View {
             Text(best.map { String(format: "%.1fkg", $0) } ?? "기록 없음").font(.title.weight(.black))
             if points.count > 1 {
                 Chart(points) {
-                    LineMark(x: .value("날짜", $0.date), y: .value("예상 1RM", $0.oneRepMax)).foregroundStyle(Color.accentText)
-                    PointMark(x: .value("날짜", $0.date), y: .value("예상 1RM", $0.oneRepMax)).foregroundStyle(Color.accentText)
+                    LineMark(x: .value("날짜", $0.date), y: .value("예상 1RM", $0.oneRepMax)).foregroundStyle(Color.link)
+                    PointMark(x: .value("날짜", $0.date), y: .value("예상 1RM", $0.oneRepMax)).foregroundStyle(Color.link)
                 }
                 .chartYScale(domain: .automatic(includesZero: false))
                 .dateAxis()
@@ -177,7 +177,7 @@ private struct StrengthStats: View {
             Text("최근 4주 볼륨").font(.headline)
             Chart(weeks) { week in
                 BarMark(x: .value("주", week.label), y: .value("볼륨", week.volume), width: .ratio(0.7))
-                    .foregroundStyle(Color.accentText)
+                    .foregroundStyle(Color.link)
                     .cornerRadius(6)
                     .annotation { Text(String(format: "%.1ft", week.volume / 1000)).font(.caption2) }
             }

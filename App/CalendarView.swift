@@ -22,7 +22,7 @@ struct CalendarView: View {
         let scheduled = store.library.scheduled(on: day, now: Date())
         let shown = showsMonth ? month : day
         let monthLogs = stats.logs(inMonthOf: shown)
-        Page {
+        Page(hasBar: true) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(korean(shown, isThisYear(shown) ? "M월" : "yyyy년 M월")).font(.title.weight(.black))
@@ -49,7 +49,7 @@ struct CalendarView: View {
                     Text(korean(day, "M월 d일 EEEE")).font(.headline)
                     Spacer()
                     Button("오늘로") { showToday() }
-                        .font(.subheadline.weight(.bold)).foregroundStyle(Color.accentText)
+                        .font(.subheadline.weight(.bold)).foregroundStyle(Color.link)
                         .frame(minWidth: 44, minHeight: 44).buttonStyle(.plain)
                 }
             }
@@ -134,7 +134,7 @@ struct CalendarView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(when + (scheduled.isRepeat ? "매주 \(korean(plan.date, "EEEE"))" : isToday || isAhead ? "운동 계획" : "계획"))
-                        .font(.subheadline.weight(.bold)).foregroundStyle(Color.accentText)
+                        .font(.subheadline.weight(.bold)).foregroundStyle(Color.link)
                     Text(plan.name).font(.title2.weight(.black))
                 }
                 Spacer(minLength: 0)
@@ -171,7 +171,7 @@ struct CalendarView: View {
             }
             if isToday {
                 Button("다른 운동 고르기") { isPicking = true }
-                    .buttonStyle(FilledButton(background: .clear, foreground: .accentText, height: 44))
+                    .buttonStyle(FilledButton(background: .clear, foreground: .link, height: 44))
             }
         }
         .card()
@@ -233,11 +233,11 @@ struct CalendarView: View {
         return Button { day = date } label: {
             Text("\(calendar.component(.day, from: date))")
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(hasLog ? .white : calendar.isDateInToday(date) ? Color.accentText : Color.ink)
+                .foregroundStyle(hasLog ? .white : calendar.isDateInToday(date) ? Color.link : Color.ink)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(hasLog ? Color.accentBlue : Color.card, in: RoundedRectangle(cornerRadius: 12))
+                .background(hasLog ? Color.selected : Color.card, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(alignment: .bottom) {
-                    if hasPlan { Circle().fill(Color.accentText).frame(width: 5, height: 5).padding(.bottom, 5) }
+                    if hasPlan { Circle().fill(Color.link).frame(width: 5, height: 5).padding(.bottom, 5) }
                 }
                 .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(selected ? Color.ink : .clear, lineWidth: 2) }
         }
@@ -255,19 +255,19 @@ struct CalendarView: View {
             VStack(spacing: 5) {
                 Text(korean(date, "E")).font(.caption).opacity(0.8)
                 Text("\(calendar.component(.day, from: date))").font(.title3.weight(.bold))
-                    .foregroundStyle(selected ? .white : calendar.isDateInToday(date) ? Color.accentText : Color.ink)
+                    .foregroundStyle(selected ? .white : calendar.isDateInToday(date) ? Color.link : Color.ink)
                 HStack(spacing: 1) {
                     if !logs.isEmpty { Image(systemName: "checkmark").font(.system(size: 9, weight: .black)) }
                     Text(store.library.shortName(for: names)).font(.caption2.weight(.bold))
                 }
-                .foregroundStyle(selected ? .white : logs.isEmpty ? Color.muted : Color.accentText)
+                .foregroundStyle(selected ? .white : logs.isEmpty ? Color.muted : Color.link)
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(height: 14)
             }
             .foregroundStyle(selected ? .white : Color.ink)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
-            .background(selected ? Color.accentBlue : .clear, in: RoundedRectangle(cornerRadius: 14))
+            .background(selected ? Color.selected : .clear, in: RoundedRectangle(cornerRadius: 14))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -320,7 +320,9 @@ struct CalendarView: View {
         Button(action: action) {
             Image(systemName: icon).frame(width: 44, height: 44)
                 .foregroundStyle(isOn ? Color.white : Color.ink)
-                .background(isOn ? Color.accentBlue : Color.card, in: RoundedRectangle(cornerRadius: 12))
+                .background(isOn ? Color.selected : .clear, in: Circle())
+                .contentShape(Circle())
+                .glass(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

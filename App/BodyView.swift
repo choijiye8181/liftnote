@@ -31,7 +31,7 @@ struct BodySummary: View {
         return VStack(alignment: .leading, spacing: 2) {
             Text(metric.rawValue).font(.caption).foregroundStyle(Color.muted)
             Text(latest.map { formatKg($0.value) + metric.unit } ?? "-").font(.title3.weight(.black))
-            if let change = latest?.change { Text(changeText(change)).font(.caption).foregroundStyle(Color.accentText) }
+            if let change = latest?.change { Text(changeText(change)).font(.caption).foregroundStyle(Color.link) }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.6)
@@ -130,13 +130,13 @@ struct BodyStats: View {
                 Text(metric.rawValue).font(.caption)
                 Text(latest.map { formatKg($0.value) + metric.unit } ?? "-").font(.title3.weight(.black))
                 Text(latest?.change.map(changeText) ?? " ").font(.caption.weight(.bold))
-                    .foregroundStyle(isOn ? Color.white : Color.accentText)
+                    .foregroundStyle(isOn ? Color.white : Color.link)
             }
             .lineLimit(1).minimumScaleFactor(0.6)
             .foregroundStyle(isOn ? Color.white : Color.ink)
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isOn ? Color.accentBlue : Color.card, in: RoundedRectangle(cornerRadius: 16))
+            .background(isOn ? Color.selected : Color.card, in: RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -175,14 +175,14 @@ struct BodyStats: View {
             }
             if points.count > 1, let first = points.first, let last = points.last {
                 Chart(points, id: \.date) {
-                    LineMark(x: .value("날짜", $0.date), y: .value(metric.rawValue, $0.value)).foregroundStyle(Color.accentText)
-                    PointMark(x: .value("날짜", $0.date), y: .value(metric.rawValue, $0.value)).foregroundStyle(Color.accentText)
+                    LineMark(x: .value("날짜", $0.date), y: .value(metric.rawValue, $0.value)).foregroundStyle(Color.link)
+                    PointMark(x: .value("날짜", $0.date), y: .value(metric.rawValue, $0.value)).foregroundStyle(Color.link)
                 }
                 .chartYScale(domain: .automatic(includesZero: false))
                 .dateAxis()
                 .frame(height: 150)
                 Text(changeSentence(from: first.date, by: ((last.value - first.value) * 10).rounded() / 10))
-                    .font(.footnote.weight(.bold)).foregroundStyle(Color.accentText)
+                    .font(.footnote.weight(.bold)).foregroundStyle(Color.link)
             } else {
                 Text(span == .all ? "두 번 이상 기록하면 변화 그래프가 나옵니다." : "이 기간에는 기록이 두 번 이상 없어요. 전체를 눌러 보세요.")
                     .font(.footnote).foregroundStyle(Color.muted)
@@ -208,7 +208,7 @@ struct BodyStats: View {
                 }
             }
             if let parts = library.composition {
-                let items = [("골격근", parts.muscle, Color.accentBlue), ("체지방", parts.fat, Color.fat), ("그 외", parts.rest, Color.muted.opacity(0.45))]
+                let items = [("골격근", parts.muscle, Color.bar), ("체지방", parts.fat, Color.fat), ("그 외", parts.rest, Color.muted.opacity(0.45))]
                 let total = parts.muscle + parts.fat + parts.rest
                 GeometryReader { space in
                     HStack(spacing: 3) {
@@ -353,7 +353,7 @@ struct BodyForm: View {
                 height = store.library.height.map(formatKg) ?? ""
                 isEditingHeight = true
             } label: {
-                result("키", store.library.height.map { formatKg($0) + "cm" } ?? "입력", color: .accentText)
+                result("키", store.library.height.map { formatKg($0) + "cm" } ?? "입력", color: .link)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

@@ -31,7 +31,8 @@ struct WorkoutHeader: View {
                 Button(action: back) {
                     Image(systemName: "chevron.left").font(.headline)
                         .frame(width: 44, height: 44)
-                        .background(Color.card, in: RoundedRectangle(cornerRadius: 14))
+                        .contentShape(Circle())
+                        .glass(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("뒤로")
@@ -58,10 +59,10 @@ struct WorkoutHeader: View {
         HStack(spacing: 3) {
             if total <= 24 {
                 ForEach(0..<total, id: \.self) { index in
-                    Capsule().fill(index < workout.completedSets ? Color.accentBlue : Color.control)
+                    Capsule().fill(index < workout.completedSets ? Color.accentFill : Color.control)
                 }
             } else {
-                ProgressView(value: Double(workout.completedSets), total: Double(total)).tint(Color.accentBlue)
+                ProgressView(value: Double(workout.completedSets), total: Double(total)).tint(Color.accentFill)
             }
         }
         .frame(height: 5)
@@ -142,7 +143,7 @@ struct WorkoutView: View {
     var body: some View {
         ScrollViewReader { proxy in
           Reorderable(names: workout.exercises.map(\.name), onMove: { move($0, to: $1) }) { handle in
-            Page {
+            Page(hasBar: true) {
                 WorkoutHeader(workout: workout, back: back)
                 if let showBig {
                     Button("크게 보기", action: showBig).buttonStyle(FilledButton(background: .soft, foreground: .accentText, height: 44))
@@ -293,7 +294,7 @@ struct WorkoutView: View {
                 openRow = nil
                 store.edit { $0.addSet(to: index) }
             }
-            .buttonStyle(FilledButton(background: .clear, foreground: .accentText, height: 44))
+            .buttonStyle(FilledButton(background: .clear, foreground: .link, height: 44))
         }
         .card(padding: 14)
     }
@@ -335,7 +336,7 @@ struct WorkoutView: View {
                 restSetting = exercise
             } label: {
                 Label(formatClock(exercise.restSeconds), systemImage: "stopwatch")
-                    .foregroundStyle(Color.accentText)
+                    .foregroundStyle(Color.link)
                     .fixedSize()
                     .frame(minWidth: 60, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
@@ -346,7 +347,7 @@ struct WorkoutView: View {
                 Text(formatVolume(volume)).foregroundStyle(Color.muted)
                 if change != 0 {
                     Text((change > 0 ? "+" : "−") + formatVolume(abs(change)))
-                        .foregroundStyle(change > 0 ? Color.accentText : Color.dangerText)
+                        .foregroundStyle(change > 0 ? Color.link : Color.dangerText)
                 }
             }
             .lineLimit(1).minimumScaleFactor(0.6)
@@ -400,9 +401,9 @@ struct WorkoutView: View {
             Button { store.toggle(position) } label: {
                 Image(systemName: isDone ? "checkmark" : "circle")
                     .font(.callout.weight(.bold))
-                    .foregroundStyle(isDone ? .white : Color.muted)
+                    .foregroundStyle(isDone ? .onAccent : Color.muted)
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(isDone ? Color.accentBlue : Color.control, in: RoundedRectangle(cornerRadius: 12))
+                    .background(isDone ? Color.accentFill : Color.control, in: RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(.plain)
             .disabled(workout.isAhead(of: Date()))

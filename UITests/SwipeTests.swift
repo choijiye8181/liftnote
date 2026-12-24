@@ -452,4 +452,19 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(cable.waitForExistence(timeout: 5))
         XCTAssertTrue(cable.isSelected)
     }
+
+    /// 다크 모드 강조색을 고르면 바로 바뀌고 다른 메뉴도 그대로 쓸 수 있다.
+    func testPickingDarkAccent() {
+        let app = launch("settings")
+        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '다크 모드 강조색'")).firstMatch
+        for _ in 0..<4 where !(picker.exists && picker.isHittable) { app.swipeUp() }
+        picker.tap()
+        app.buttons["앰버"].tap()
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        XCTAssertTrue("\(picker.label) \(picker.value ?? "")".contains("앰버"), picker.label)
+        picker.tap()
+        app.buttons["파란색"].tap()
+        app.buttons["분석"].tap()
+        XCTAssertTrue(app.staticTexts["부위별 세트"].waitForExistence(timeout: 5))
+    }
 }

@@ -19,6 +19,7 @@ struct LockScreenView: View {
 
     var body: some View {
         let rest = state.activeRest(isStale: isStale)
+        let accent = DarkAccent(rawValue: state.accent ?? "") ?? .blue
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("근력노트 · \(workoutName)").lineLimit(1)
@@ -26,14 +27,14 @@ struct LockScreenView: View {
                 clock.monospacedDigit().multilineTextAlignment(.trailing).frame(width: 70, alignment: .trailing)
             }
             .font(.caption)
-            .foregroundStyle(Color.muted)
+            .foregroundStyle(Color.ink.opacity(0.75))
 
             Text(state.exercise).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
 
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(state.finished ? "수고하셨습니다" : rest == nil ? "지금 할 세트" : "다음 세트")
-                        .font(.caption).foregroundStyle(Color.muted)
+                        .font(.caption).foregroundStyle(Color.ink.opacity(0.75))
                     Text(state.detail).font(.subheadline)
                 }
                 .lineLimit(1)
@@ -41,7 +42,7 @@ struct LockScreenView: View {
                 if let rest {
                     Text(timerInterval: rest, countsDown: true)
                         .font(.system(size: 32, weight: .heavy).monospacedDigit())
-                        .foregroundStyle(Color.accentText)
+                        .foregroundStyle(accent.text)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 96, alignment: .trailing)
                 }
@@ -55,7 +56,7 @@ struct LockScreenView: View {
                         control("+10초", AdjustRestIntent(seconds: 10)).frame(width: 58)
                         control("건너뛰기", SkipRestIntent()).frame(width: 70)
                     }
-                    control("완료", CompleteSetIntent(), background: .accentBlue, foreground: .white)
+                    control("완료", CompleteSetIntent(), background: accent.fill, foreground: accent.onFill)
                 }
             }
         }
@@ -72,7 +73,7 @@ struct LockScreenView: View {
     }
 
     private func control(_ label: String, _ intent: some LiveActivityIntent,
-                         background: Color = .control, foreground: Color = .ink) -> some View {
+                         background: Color = .ink.opacity(0.14), foreground: Color = .ink) -> some View {
         Button(intent: intent) {
             Text(label)
                 .font(.footnote.bold())

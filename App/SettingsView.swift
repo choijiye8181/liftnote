@@ -4,12 +4,13 @@ import WorkoutCore
 struct SettingsView: View {
     @EnvironmentObject private var store: WorkoutStore
     @AppStorage("appearance") private var appearance = Appearance.system
+    @AppStorage(DarkAccent.key) private var accent = DarkAccent.blue
     @AppStorage("lastBackup") private var lastBackup = ""
     @AppStorage("bigWorkout") private var isBig = false
     @State private var isBackupOpen = UserDefaults.standard.string(forKey: "demo") == "backup"
 
     var body: some View {
-        Page {
+        Page(hasBar: true) {
             Text("설정").font(.title.weight(.black))
             section("운동 화면") {
                 VStack(spacing: 12) {
@@ -19,7 +20,7 @@ struct SettingsView: View {
                             Text("한 세트씩 큰 숫자와 큰 버튼으로 보여줘요").font(.caption).foregroundStyle(Color.muted)
                         }
                     }
-                    .tint(Color.accentBlue)
+                    .tint(Color.accentFill)
                     HStack(spacing: 12) {
                         preview("목록", isOn: !isBig, heights: [10, 10, 10, 10, 10]) { isBig = false }
                         preview("크게", isOn: isBig, heights: [28, 22, 20]) { isBig = true }
@@ -46,6 +47,12 @@ struct SettingsView: View {
                 setting("화면 모드", detail: nil) {
                     Picker("화면 모드", selection: $appearance) {
                         ForEach(Appearance.allCases, id: \.self) { Text($0.rawValue) }
+                    }
+                }
+                Color.control.frame(height: 1)
+                setting("다크 모드 강조색", detail: "어두운 화면에서만 바뀌어요") {
+                    Picker("다크 모드 강조색", selection: $accent) {
+                        ForEach(DarkAccent.allCases, id: \.self) { Text($0.name) }
                     }
                 }
                 Color.control.frame(height: 1)
@@ -96,7 +103,7 @@ struct SettingsView: View {
                 VStack(spacing: 5) {
                     ForEach(heights.indices, id: \.self) { index in
                         RoundedRectangle(cornerRadius: 4)
-                            .fill(index == heights.count - 1 ? Color.accentBlue : Color.muted.opacity(0.35))
+                            .fill(index == heights.count - 1 ? Color.accentFill : Color.muted.opacity(0.35))
                             .frame(height: heights[index])
                     }
                 }

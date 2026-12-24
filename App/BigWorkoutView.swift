@@ -15,7 +15,7 @@ struct BigWorkoutView: View {
     private var position: Workout.Position? { picked.flatMap { workout.contains($0) ? $0 : nil } ?? workout.next }
 
     var body: some View {
-        Page {
+        Page(hasBar: true) {
             WorkoutHeader(workout: workout, back: back)
             if let position {
                 set(position)
@@ -31,7 +31,7 @@ struct BigWorkoutView: View {
                 field = nil
                 showList()
             }
-            .buttonStyle(FilledButton(background: .clear, foreground: .accentText, height: 44))
+            .buttonStyle(FilledButton(background: .clear, foreground: .link, height: 44))
         }
         .onChange(of: field) { _, new in if let new { picked = new.position } }
         .onChange(of: workout.completedSets) { old, new in if new > old { picked = nil } }
@@ -74,7 +74,7 @@ struct BigWorkoutView: View {
             field = nil
             store.toggle(position)
         }
-        .buttonStyle(FilledButton(background: isDone ? .control : .accentBlue, foreground: isDone ? .ink : .white, height: 72, font: .title3))
+        .buttonStyle(FilledButton(background: isDone ? .control : .accentFill, foreground: isDone ? .ink : .onAccent, height: 72, font: .title3))
         if let upcoming = upcoming(after: position) { nextCard(upcoming) }
     }
 

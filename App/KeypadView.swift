@@ -52,7 +52,7 @@ struct KeypadView: View {
                     HStack(spacing: 7) { key("−5", .add(-5)); key("+5", .add(5)) }
                     Button("이전") { move(workout.field(from: field, by: -1)) }
                     Button("다음") { move(workout.field(from: field, by: 1)) }
-                        .buttonStyle(KeyButton(background: .accentBlue, foreground: .white))
+                        .buttonStyle(KeyButton(background: .accentFill, foreground: .onAccent))
                 }
             }
             .buttonStyle(KeyButton())

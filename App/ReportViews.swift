@@ -59,7 +59,7 @@ struct MonthReportView: View {
             Spacer()
             Text("\(formatKg(start)) → \(formatKg(end))kg").font(.callout.weight(.bold))
             Text(change == 0 ? "변화 없음" : (change > 0 ? "+" : "−") + formatKg(abs(change)))
-                .font(.footnote.weight(.bold)).foregroundStyle(Color.accentText)
+                .font(.footnote.weight(.bold)).foregroundStyle(Color.link)
         }
         .card(padding: 14)
     }
@@ -81,7 +81,7 @@ struct MonthReportView: View {
                     Text(name).lineLimit(1).minimumScaleFactor(0.7).frame(width: labelWidth, alignment: .leading)
                     GeometryReader { space in
                         Capsule().fill(Color.control)
-                        Capsule().fill(Color.accentBlue).frame(width: space.size.width * CGFloat(sets) / CGFloat(most))
+                        Capsule().fill(Color.bar).frame(width: space.size.width * CGFloat(sets) / CGFloat(most))
                     }
                     .frame(height: 8)
                     Text("\(sets)세트").frame(width: 56, alignment: .trailing)

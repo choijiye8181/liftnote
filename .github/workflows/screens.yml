@@ -9,6 +9,9 @@ on:
       appearance:
         description: 화면 모드 (light, dark)
         default: light
+      accent:
+        description: 다크 모드 강조색 (blue, amber)
+        default: blue
       size:
         description: 글자 크기 (large가 기본, extra-extra-large 등)
         default: large
@@ -52,7 +55,7 @@ jobs:
           xcrun simctl ui "$ID" content_size ${{ inputs.size }}
           for S in ${{ inputs.screens }}; do
             xcrun simctl terminate "$ID" com.liftnote.app 2>/dev/null || true
-            xcrun simctl launch "$ID" com.liftnote.app -demo $S -AppleLanguages '(ko)' -AppleLocale ko_KR
+            xcrun simctl launch "$ID" com.liftnote.app -demo $S -darkAccent ${{ inputs.accent }} -AppleLanguages '(ko)' -AppleLocale ko_KR
             sleep ${{ inputs.wait }}
             xcrun simctl io "$ID" screenshot $S.png >/dev/null 2>&1
             sips -Z 900 -s format jpeg -s formatOptions 55 $S.png --out $S.jpg >/dev/null

@@ -51,9 +51,11 @@ struct WorkoutBar: View {
                 }
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.leading, 18)
+        .padding(.trailing, 12)
         .padding(.vertical, 10)
-        .background(Color.card.ignoresSafeArea(edges: showsClock ? [] : .bottom))
+        .glass(RoundedRectangle(cornerRadius: 28))
+        .padding(.horizontal, 12)
         .alert("완료한 세트가 없습니다", isPresented: $isConfirmingEmpty) {
             Button("저장하지 않고 종료", role: .destructive) { store.discard() }
             Button("계속하기", role: .cancel) {}
@@ -93,13 +95,13 @@ struct WorkoutBar: View {
         .accessibilityAction { if isResting { store.isRestOpen = true } else { store.startRest() } }
     }
 
-    /// 모든 세트를 마치면 파란색으로 바뀐다.
+    /// 모든 세트를 마치면 강조색으로 바뀐다.
     private var finish: some View {
         let isDone = workout.next == nil && workout.completedSets > 0
         return Button("종료") {
             if workout.completedSets == 0 { isConfirmingEmpty = true } else { store.requestFinish() }
         }
-        .buttonStyle(FilledButton(background: isDone ? .accentBlue : .control, foreground: isDone ? .white : .ink, height: 56))
+        .buttonStyle(FilledButton(background: isDone ? .accentFill : .control, foreground: isDone ? .onAccent : .ink, height: 56))
         .frame(width: 88)
         .accessibilityLabel("운동 종료")
     }
