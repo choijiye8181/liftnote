@@ -104,11 +104,12 @@ enum EquipmentIcon {
 struct EquipmentTile: View {
     let key: String?
     let size: CGFloat
+    var shrinks = false
 
     var body: some View {
         EquipmentIcon.image(key).resizable().scaledToFit()
             .padding(size * 0.08)
-            .frame(width: size, height: size)
+            .modifier(SquareFrame(size: size, shrinks: shrinks))
             .background(Color(white: 0.9))
     }
 }
@@ -131,7 +132,7 @@ struct IconGrid: View {
         let isOn = selection == key
         return Button { selection = key } label: {
             VStack(spacing: 4) {
-                EquipmentTile(key: key, size: 72)
+                EquipmentTile(key: key, size: 72, shrinks: true)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                     .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(isOn ? Color.accentText : .clear, lineWidth: 3) }
                 Text(name).font(.caption.weight(isOn ? .bold : .regular)).foregroundStyle(isOn ? Color.accentText : Color.muted)

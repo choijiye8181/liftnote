@@ -54,9 +54,9 @@ struct LockScreenView: View {
                     if rest != nil, state.isHolding != true {
                         control("−10초", AdjustRestIntent(seconds: -10)).frame(width: 58)
                         control("+10초", AdjustRestIntent(seconds: 10)).frame(width: 58)
-                        control("건너뛰기", SkipRestIntent()).frame(width: 70)
+                        control("휴식 종료", SkipRestIntent()).frame(width: 70)
                     }
-                    control("완료", CompleteSetIntent(), background: accent.fill, foreground: accent.onFill)
+                    control(state.isHolding == true && rest != nil ? "버티기 종료" : "완료", CompleteSetIntent(), background: accent.fill, foreground: accent.onFill)
                 }
             }
         }

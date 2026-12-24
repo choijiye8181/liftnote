@@ -37,6 +37,7 @@ final class WorkoutStore: ObservableObject {
 
     private let beeps = BeepPlayer()
     private var scheduledRestEnd: Date?
+    private var restEndedAt = Date.distantPast
     private var remindedFor: Date?
     private let workoutKey = "workout"
     private let libraryURL = URL.applicationSupportDirectory.appending(path: "library.json")
@@ -148,7 +149,8 @@ final class WorkoutStore: ObservableObject {
 
     /// 아래 바의 큰 버튼. 다음 세트를 완료하고, 버티기면 먼저 시간을 재기 시작한다.
     func advance() {
-        guard var w = workout else { return }
+        // 휴식이 끝나며 버튼이 완료로 바뀌는 순간에 누른 것은 휴식 종료를 누르려던 것으로 본다.
+        guard var w = workout, Date().timeIntervalSince(restEndedAt) > 0.8 else { return }
         if w.canStartHold {
             isRestOpen = false
             edit { $0.startHold(at: Date()) }
@@ -172,7 +174,10 @@ final class WorkoutStore: ObservableObject {
     }
 
     func adjustRest(by seconds: Int) { edit { $0.adjustRest(by: seconds, at: Date()) } }
-    func skipRest() { edit { $0.skipRest() } }
+    func skipRest() {
+        restEndedAt = Date()
+        edit { $0.skipRest() }
+    }
 
     func setRest(_ seconds: Int, for name: String) {
         let seconds = min(600, max(10, seconds))
@@ -367,6 +372,7 @@ final class WorkoutStore: ObservableObject {
             return
         }
         guard workout?.restEndsAt == end else { return }
+        restEndedAt = Date()
         workout?.skipRest()
         applyChange()
         for _ in 0..<20 {

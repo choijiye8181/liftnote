@@ -2,10 +2,10 @@ import XCTest
 
 /// 손가락으로 미는 동작을 시뮬레이터에서 직접 해 본다.
 final class SwipeTests: XCTestCase {
-    private func launch(_ demo: String) -> XCUIApplication {
+    private func launch(_ demo: String, _ options: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", demo]
+        app.launchArguments = ["-demo", demo] + options
         app.launch()
         return app
     }
@@ -391,9 +391,10 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForNonExistence(timeout: 5))
         let bar = app.buttons["휴식 중, 누르면 크게 보기"]
         XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["지금 세트 완료"].exists, "쉬는 동안에는 완료 버튼이 없어야 한다")
         bar.tap()
         XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 5))
-        app.buttons["건너뛰기"].tap()
+        app.buttons["팝업 휴식 종료"].tap()
         XCTAssertTrue(app.buttons["휴식 시작"].waitForExistence(timeout: 5))
     }
 
@@ -404,8 +405,8 @@ final class SwipeTests: XCTestCase {
             let done = app.buttons["\(set)세트 완료"].firstMatch
             XCTAssertTrue(done.waitForExistence(timeout: 5))
             done.tap()
-            XCTAssertTrue(app.buttons["건너뛰기"].waitForExistence(timeout: 5))
-            app.buttons["건너뛰기"].tap()
+            XCTAssertTrue(app.buttons["팝업 휴식 종료"].waitForExistence(timeout: 5))
+            app.buttons["팝업 휴식 종료"].tap()
         }
         XCTAssertTrue(app.buttons["인클라인 벤치프레스 더 보기"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["벤치프레스 펼치기"].exists)
@@ -424,8 +425,8 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["3세트 무게 95"].waitForExistence(timeout: 5))
         app.buttons["키패드 닫기"].tap()
         app.buttons["세트 완료"].tap()
-        XCTAssertTrue(app.buttons["건너뛰기"].waitForExistence(timeout: 5))
-        app.buttons["건너뛰기"].tap()
+        XCTAssertTrue(app.buttons["팝업 휴식 종료"].waitForExistence(timeout: 5))
+        app.buttons["팝업 휴식 종료"].tap()
         XCTAssertTrue(app.staticTexts["레그프레스"].waitForExistence(timeout: 5))
         for _ in 0..<4 where !app.buttons["전체 목록 보기"].isHittable { app.swipeUp() }
         app.buttons["전체 목록 보기"].tap()
@@ -482,7 +483,7 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["2세트 완료 취소"].exists || app.buttons["2세트 완료"].firstMatch.isSelected)
         app.buttons["무게 2.5 더하기"].tap()
         app.buttons["횟수 1 빼기"].tap()
-        app.buttons["건너뛰기"].tap()
+        app.buttons["팝업 휴식 종료"].tap()
         XCTAssertEqual(Double(next.label.split(separator: " ").last!)!, before + 2.5)
         XCTAssertTrue(complete.exists)
     }
@@ -493,13 +494,13 @@ final class SwipeTests: XCTestCase {
         let start = app.buttons["버티기 시작"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         start.tap()
-        let stop = app.buttons["지금 세트 완료"]
+        let stop = app.buttons["버티기 종료"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["2세트 시간 1:00"].exists)
         sleep(3)
         stop.tap()
-        XCTAssertTrue(app.buttons["건너뛰기"].waitForExistence(timeout: 5))
-        app.buttons["건너뛰기"].tap()
+        XCTAssertTrue(app.buttons["팝업 휴식 종료"].waitForExistence(timeout: 5))
+        app.buttons["팝업 휴식 종료"].tap()
         let held = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "2세트 시간 0:")).firstMatch
         XCTAssertTrue(held.waitForExistence(timeout: 5), "멈춘 때까지 버틴 시간이 적힌다")
         let cardio = app.buttons["러닝머신 펼치기"]
@@ -568,5 +569,33 @@ final class SwipeTests: XCTestCase {
         first.tap()
         XCTAssertTrue(first.isSelected)
         XCTAssertTrue(app.buttons["운동 1개 추가하기"].waitForExistence(timeout: 5))
+    }
+
+    /// 쉬는 동안 아래 버튼은 휴식을 끝내고, 그 뒤에 완료로 돌아온다.
+    func testBarButtonEndsRest() {
+        let app = launch("resting")
+        let end = app.buttons["휴식 종료"]
+        XCTAssertTrue(end.waitForExistence(timeout: 5))
+        end.tap()
+        XCTAssertTrue(app.buttons["지금 세트 완료"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["2세트 완료"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["2세트 완료"].firstMatch.isSelected, "휴식만 끝나고 세트는 그대로여야 한다")
+    }
+
+    /// 디스플레이 확대를 켠 아이폰에서도 화면 밖으로 넘치지 않는다.
+    func testNarrowScreensDoNotOverflow() {
+        for (demo, names) in [("home", ["전체 캘린더", "운동 시작", "다른 루틴"]), ("repeat", ["운동 시작", "계획 더 보기"]),
+                              ("routines", ["새 루틴 만들기", "전신 시작"]), ("workout", ["운동 종료", "벤치프레스 더 보기", "지금 세트 완료"]),
+                              ("rest", ["휴식 시간 설정", "+10초", "횟수 1 더하기"]), ("edit", ["닫기", "운동 시간 5분 더하기", "1세트 삭제"]),
+                              ("maker", ["닫기", "만들고 선택하기", "트랩바 아이콘"])] {
+            let app = launch(demo, ["-narrow", "YES"])
+            for name in names {
+                let button = app.buttons[name].firstMatch
+                XCTAssertTrue(button.waitForExistence(timeout: 10), "\(demo) \(name)")
+                let fits = expectation(for: NSPredicate { _, _ in button.frame.minX >= 0 && button.frame.maxX <= 320 }, evaluatedWith: nil)
+                XCTAssertEqual(XCTWaiter.wait(for: [fits], timeout: 10), .completed, "\(demo) \(name) \(button.frame)")
+            }
+            app.terminate()
+        }
     }
 }

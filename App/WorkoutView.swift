@@ -422,7 +422,8 @@ struct WorkoutView: View {
     private func setRow(_ position: Workout.Position, _ exercise: Exercise, last: WorkoutSet?) -> some View {
         row(exercise.kinds,
             Text("\(position.set + 1)").font(.callout.weight(.bold)).foregroundStyle(Color.muted),
-            Text(last?.shortText ?? "-").font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.6),
+            Text(last?.shortText.replacingOccurrences(of: " · ", with: "\n") ?? "-").font(.footnote).foregroundStyle(Color.muted)
+                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6),
             doneButton(position, isDone: exercise.sets[position.set].done)) { kind in
                 if workout.held == position, let start = workout.holdStartedAt, let end = workout.holdEndsAt {
                     HoldCell(start: start, end: end)
@@ -461,8 +462,8 @@ struct WorkoutView: View {
     private func row(_ kinds: [SetField.Kind], _ number: some View, _ last: some View, _ done: some View,
                      @ViewBuilder cell: @escaping (SetField.Kind) -> some View) -> some View {
         HStack(spacing: 7) {
-            number.frame(width: 28)
-            last.frame(width: kinds == [.seconds, .km] ? 76 : 60)
+            number.frame(width: 26)
+            last.frame(width: 54)
             ForEach(kinds, id: \.self) { cell($0).frame(maxWidth: .infinity) }
             done.frame(width: 46)
         }

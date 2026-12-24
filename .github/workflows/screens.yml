@@ -18,6 +18,9 @@ on:
       runner:
         description: Mac 서버 (macos-latest, macos-26-intel)
         default: macos-latest
+      narrow:
+        description: 디스플레이 확대를 켠 좁은 화면으로 찍을지 (YES, NO)
+        default: "NO"
       wait:
         description: 앱을 켠 뒤 찍기까지 기다릴 시간(초)
         default: "10"
@@ -55,7 +58,7 @@ jobs:
           xcrun simctl ui "$ID" content_size ${{ inputs.size }}
           for S in ${{ inputs.screens }}; do
             xcrun simctl terminate "$ID" com.liftnote.app 2>/dev/null || true
-            xcrun simctl launch "$ID" com.liftnote.app -demo $S -darkAccent ${{ inputs.accent }} -AppleLanguages '(ko)' -AppleLocale ko_KR
+            xcrun simctl launch "$ID" com.liftnote.app -demo $S -darkAccent ${{ inputs.accent }} -narrow ${{ inputs.narrow }} -AppleLanguages '(ko)' -AppleLocale ko_KR
             sleep ${{ inputs.wait }}
             xcrun simctl io "$ID" screenshot $S.png >/dev/null 2>&1
             sips -Z 900 -s format jpeg -s formatOptions 55 $S.png --out $S.jpg >/dev/null

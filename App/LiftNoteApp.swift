@@ -25,7 +25,18 @@ struct LiftNoteApp: App {
 private extension LiftNoteApp {
     @ViewBuilder var root: some View {
         #if DEBUG
-        if UserDefaults.standard.string(forKey: "demo") == "lock" { LockScreenDemo() } else { RootView() }
+        if UserDefaults.standard.string(forKey: "demo") == "lock" { LockScreenDemo() } else {
+            RootView().task {
+                // 디스플레이 확대를 켠 아이폰의 좁은 화면(320pt)을 흉내 낸다.
+                guard UserDefaults.standard.bool(forKey: "narrow") else { return }
+                for _ in 0..<20 {
+                    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                        scene.windows.first?.frame = CGRect(x: 0, y: 0, width: 320, height: 693)
+                    }
+                    try? await Task.sleep(for: .seconds(0.3))
+                }
+            }
+        }
         #else
         RootView()
         #endif

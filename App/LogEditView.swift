@@ -74,11 +74,11 @@ struct LogEditView: View {
 
     private var time: some View {
         HStack(spacing: 8) {
-            Text("운동 시간").font(.headline)
+            Text("운동 시간").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
             Spacer(minLength: 0)
             timeButton("minus", "운동 시간 5분 빼기", -5)
             Text(formatDuration(TimeInterval(minutes * 60))).font(.headline.monospacedDigit())
-                .lineLimit(1).minimumScaleFactor(0.7).frame(width: 92)
+                .lineLimit(1).minimumScaleFactor(0.7).frame(width: 80)
             timeButton("plus", "운동 시간 5분 더하기", 5)
         }
         .card(padding: 12)

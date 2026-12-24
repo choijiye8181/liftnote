@@ -9,7 +9,7 @@ struct RoutineFigures: View {
     var body: some View {
         HStack(spacing: 6) {
             ForEach(Array(exercises.prefix(4).enumerated()), id: \.offset) { _, exercise in
-                FigureView(exercise: exercise, size: size)
+                FigureView(exercise: exercise, size: size, shrinks: true)
             }
             if exercises.count > 4 { Image(systemName: "ellipsis").font(.footnote.weight(.bold)).foregroundStyle(Color.muted) }
         }
@@ -82,8 +82,7 @@ struct RoutinesView: View {
                 .accessibilityLabel("\(routine.name) 더 보기")
             }
             HStack(spacing: 6) {
-                RoutineFigures(exercises: routine.exercises, size: 50)
-                Spacer(minLength: 0)
+                RoutineFigures(exercises: routine.exercises, size: 50).frame(maxWidth: .infinity, alignment: .leading)
                 Button("시작") {
                     withAnimation(.easeOut(duration: 0.25)) { store.prepare(name: routine.name, exercises: routine.exercises) }
                 }

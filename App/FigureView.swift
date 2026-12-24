@@ -8,6 +8,8 @@ struct FigureView: View {
     let exercise: String
     var size: CGFloat = 72
     var isAnimated = false
+    /// 여러 개를 나란히 놓을 때. 좁은 화면(디스플레이 확대)에서는 `size`보다 작아져 넘치지 않는다.
+    var shrinks = false
 
     /// 자세 하나를 보이는 시간(초)
     private static let hold = 1.0
@@ -29,12 +31,26 @@ struct FigureView: View {
                     Image(picture.end).resizable()
                 }
             } else {
-                EquipmentTile(key: store.library.icon(for: exercise), size: size)
+                EquipmentTile(key: store.library.icon(for: exercise), size: size, shrinks: shrinks)
             }
         }
-        .frame(width: size, height: size)
+        .modifier(SquareFrame(size: size, shrinks: shrinks))
         .clipShape(RoundedRectangle(cornerRadius: size / 6))
         .accessibilityHidden(true)
+    }
+}
+
+/// 정사각형 칸. `shrinks`면 자리가 모자랄 때 작아진다.
+struct SquareFrame: ViewModifier {
+    let size: CGFloat
+    let shrinks: Bool
+
+    func body(content: Content) -> some View {
+        if shrinks {
+            Color.clear.aspectRatio(1, contentMode: .fit).overlay { content }.frame(maxWidth: size, maxHeight: size)
+        } else {
+            content.frame(width: size, height: size)
+        }
     }
 }
 

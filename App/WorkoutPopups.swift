@@ -1,7 +1,7 @@
 import SwiftUI
 import WorkoutCore
 
-/// 휴식 팝업. 쉬는 동안 다음 세트를 바로 고칠 수 있고, 엄지가 편히 닿도록 가운데보다 조금 아래에 뜬다.
+/// 휴식 팝업. 쉬는 동안 다음 세트를 바로 고칠 수 있고, 가운데보다 조금 위에 뜬다.
 struct RestTimerView: View {
     @EnvironmentObject private var store: WorkoutStore
     let workout: Workout
@@ -58,25 +58,32 @@ struct RestTimerView: View {
                         Spacer(minLength: 0)
                     }
                     .accessibilityElement(children: .combine)
-                    HStack(spacing: 8) {
-                        ForEach(next.exercise.kinds, id: \.self) { SetStepper(workout: workout, target: SetField(next.position, $0)) }
+                    // 좁은 화면에서는 위아래로 놓는다.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { steppers(next.position, next.exercise.kinds) }
+                        VStack(spacing: 8) { steppers(next.position, next.exercise.kinds) }
                     }
                 }
             }
             .padding(18)
             Color.control.frame(height: 1)
             HStack(spacing: 0) {
-                Button("건너뛰기") { store.skipRest() }
+                Button("휴식 종료") { store.skipRest() }
                     .buttonStyle(FilledButton(background: .clear, foreground: .dangerText, height: 58))
+                    .accessibilityIdentifier("팝업 휴식 종료")
                 Color.control.frame(width: 1, height: 58)
                 Button("닫기") { store.isRestOpen = false }
                     .buttonStyle(FilledButton(background: .clear, foreground: .ink, height: 58))
             }
         }
-        .popup(padding: 0, lowered: 50)
+        .popup(padding: 0, raised: 50)
         .sheet(isPresented: $isSetting) {
             if let next { RestSettingView(name: next.exercise.name).presentationDetents([.height(340)]) }
         }
+    }
+
+    private func steppers(_ position: Workout.Position, _ kinds: [SetField.Kind]) -> some View {
+        ForEach(kinds, id: \.self) { SetStepper(workout: workout, target: SetField(position, $0)) }
     }
 
     private var total: Int? {
@@ -350,8 +357,7 @@ struct ExercisePicker: View {
     /// 고른 운동과 추가 버튼
     private var pickedBar: some View {
         HStack(spacing: 8) {
-            ForEach(picked.prefix(4), id: \.self) { FigureView(exercise: $0, size: 40) }
-            if picked.count > 4 { Text("+\(picked.count - 4)").font(.subheadline.weight(.bold)).foregroundStyle(Color.muted) }
+            ViewThatFits(in: .horizontal) { pickedFigures(4); pickedFigures(3); pickedFigures(2) }
             Spacer(minLength: 0)
             Button(replacing != nil ? "교체" : "\(picked.count)개 추가") {
                 hideKeyboard()
@@ -367,6 +373,13 @@ struct ExercisePicker: View {
         .padding(.vertical, 10)
         .glass(RoundedRectangle(cornerRadius: 28))
         .padding(.horizontal, 12)
+    }
+
+    private func pickedFigures(_ limit: Int) -> some View {
+        HStack(spacing: 8) {
+            ForEach(picked.prefix(limit), id: \.self) { FigureView(exercise: $0, size: 40) }
+            if picked.count > limit { Text("+\(picked.count - limit)").font(.subheadline.weight(.bold)).foregroundStyle(Color.muted) }
+        }
     }
 
     /// 방금 만든 운동이 고른 상태로 보이게 한다.
@@ -444,10 +457,10 @@ struct ExercisePicker: View {
 extension Measure {
     var name: String {
         switch self {
-        case .weight: "무게 · 횟수"
-        case .reps: "맨몸 횟수"
-        case .hold: "버티는 시간"
-        case .cardio: "시간 · 거리"
+        case .weight: "무게·횟수"
+        case .reps: "맨몸"
+        case .hold: "버티기"
+        case .cardio: "유산소"
         }
     }
 }

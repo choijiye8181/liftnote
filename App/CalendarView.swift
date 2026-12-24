@@ -136,14 +136,7 @@ struct CalendarView: View {
                 }
                 .accessibilityLabel("계획 더 보기")
             }
-            HStack(spacing: 8) {
-                ForEach(Array(plan.exercises.prefix(4).enumerated()), id: \.offset) { _, exercise in
-                    FigureView(exercise: exercise.name, size: 66)
-                }
-                if plan.exercises.count > 4 { Image(systemName: "ellipsis").font(.headline).foregroundStyle(Color.muted) }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(plan.exercises.map(\.name).joined(separator: ", "))
+            RoutineFigures(exercises: plan.exercises.map(\.name), size: 66)
             Text(["\(plan.exercises.count)종목", "\(plan.exercises.reduce(0) { $0 + $1.sets.count })세트",
                   minutes.map { "지난번 \(formatDuration($0))" }].compactMap { $0 }.joined(separator: " · "))
                 .font(.footnote).foregroundStyle(Color.muted)

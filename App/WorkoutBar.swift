@@ -42,7 +42,7 @@ struct FinishButton<Label: View>: View {
     }
 }
 
-/// 화면 아래에 떠 있는 바. 운동 화면에서는 지금 할 세트와 큰 완료 버튼이, 쉬는 동안에는 남은 시간이 보인다.
+/// 화면 아래에 떠 있는 바. 운동 화면에서는 지금 할 세트와 큰 완료 버튼이, 쉬는 동안에는 남은 시간과 휴식 종료 버튼이 보인다.
 struct WorkoutBar: View {
     @EnvironmentObject private var store: WorkoutStore
     let workout: Workout
@@ -95,7 +95,7 @@ struct WorkoutBar: View {
             rest
         } else if let next = workout.next {
             VStack(alignment: .leading, spacing: 1) {
-                Text("지금 할 세트 · \(workout.exercises[next.exercise].name) \(next.set + 1) / \(workout.exercises[next.exercise].sets.count)")
+                Text("\(workout.exercises[next.exercise].name) \(next.set + 1) / \(workout.exercises[next.exercise].sets.count)")
                     .font(.caption).foregroundStyle(Color.muted)
                 Text(workout.exercises[next.exercise].sets[next.set].longText).font(.title3.weight(.black).monospacedDigit())
             }
@@ -109,10 +109,15 @@ struct WorkoutBar: View {
             .buttonStyle(.plain)
             .accessibilityLabel("휴식 시작")
         }
-        if completesSet {
+        // 시간이 줄어드는 동안에는 옆 버튼도 그 시간을 끝내는 버튼이다.
+        if workout.held != nil {
+            Button("버티기 종료") { store.advance() }.buttonStyle(FilledButton(height: 56)).frame(width: 104)
+        } else if workout.restEndsAt != nil {
+            Button("휴식 종료") { store.skipRest() }.buttonStyle(FilledButton.stop).frame(width: 104)
+        } else if completesSet {
             Button(workout.canStartHold ? "시작" : "완료") { store.advance() }
                 .buttonStyle(FilledButton(height: 56, font: .title3))
-                .frame(width: 112)
+                .frame(width: 104)
                 .accessibilityLabel(workout.canStartHold ? "버티기 시작" : "지금 세트 완료")
         }
     }
@@ -167,7 +172,7 @@ struct WorkoutBar: View {
 
     /// 모든 세트를 마치면 강조색으로 바뀐다.
     private var finish: some View {
-        FinishButton(workout: workout) { Text("종료") }
+        FinishButton(workout: workout) { Text("운동 종료") }
             .buttonStyle(FilledButton(background: isDone ? .accentFill : .control, foreground: isDone ? .onAccent : .ink, height: 56))
     }
 }

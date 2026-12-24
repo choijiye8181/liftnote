@@ -111,6 +111,7 @@ struct SetStepper: View {
             button("plus", "\(target.kind.name) \(name) 더하기", step)
         }
         .padding(3)
+        .frame(minWidth: 140, idealWidth: 140, maxWidth: .infinity)
         .background(Color.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 17))
     }
 
