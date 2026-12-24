@@ -118,7 +118,12 @@ struct RecordRows: View {
     }
 
     private func text(_ record: PersonalRecord) -> String {
-        record.kind == .weight ? "최고 무게 \(formatKg(record.value))kg"
-                               : "예상 1RM \(String(format: "%.1f", record.value))kg"
+        switch record.kind {
+        case .weight: "최고 무게 \(formatKg(record.value))kg"
+        case .oneRepMax: "예상 1RM \(String(format: "%.1f", record.value))kg"
+        case .reps: "최고 횟수 \(Int(record.value))회"
+        case .seconds: "최장 시간 \(formatClock(Int(record.value)))"
+        case .km: "최장 거리 \(formatKg(record.value))km"
+        }
     }
 }

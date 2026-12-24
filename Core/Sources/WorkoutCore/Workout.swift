@@ -174,9 +174,12 @@ public struct Workout: Codable, Equatable {
         }
     }
 
+    /// 완료 표시를 지운다. 방금 완료한 세트였으면 그때 시작한 휴식도 끝낸다.
     public mutating func undo(_ position: Position) {
         guard contains(position) else { return }
         stopHold()
+        let exercise = exercises[position.exercise]
+        if exercise.id == currentExercise, position.set == exercise.sets.lastIndex(where: \.done) { skipRest() }
         exercises[position.exercise].sets[position.set].done = false
     }
 
@@ -202,6 +205,14 @@ public struct Workout: Codable, Equatable {
         guard contains(position) else { return }
         stopHold()
         exercises[position.exercise].sets.remove(at: position.set)
+        if next == nil { skipRest() }
+    }
+
+    /// 종목을 뺀다. 할 세트가 남지 않으면 휴식도 끝낸다.
+    public mutating func removeExercise(_ id: UUID) {
+        stopHold()
+        exercises.removeAll { $0.id == id }
+        if next == nil { skipRest() }
     }
 
     /// 직전 세트에 적은 것을 이어받는다.

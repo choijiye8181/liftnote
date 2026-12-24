@@ -144,6 +144,7 @@ struct WorkoutView: View {
     @State private var isCancelling = false
     @State private var memoName: String?
     @State private var editing: Exercise?
+    @State private var deleting: Exercise?
     /// 지난 기록을 보고 있는 종목
     @State private var historyOf: Exercise?
     /// 펼친 종목
@@ -225,6 +226,11 @@ struct WorkoutView: View {
             }
             Button("취소", role: .cancel) {}
         }
+        .alert("이 종목을 삭제할까요?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+               presenting: deleting) { exercise in
+            Button("삭제", role: .destructive) { store.edit { $0.removeExercise(exercise.id) } }
+            Button("취소", role: .cancel) {}
+        } message: { Text("\($0.name)에서 완료한 \($0.sets.filter(\.done).count)세트도 사라집니다.") }
         .alert("이 운동을 취소할까요?", isPresented: $isCancelling) {
             Button("운동 취소", role: .destructive) { store.discard() }
             Button("계속하기", role: .cancel) {}
@@ -345,7 +351,8 @@ struct WorkoutView: View {
             Button("운동 삭제", systemImage: "trash", role: .destructive) {
                 field = nil
                 openRow = nil
-                store.edit { $0.exercises.removeAll { $0.id == exercise.id } }
+                // 완료한 세트가 있으면 되돌릴 수 없으므로 먼저 묻는다.
+                if exercise.sets.contains(where: \.done) { deleting = exercise } else { store.edit { $0.removeExercise(exercise.id) } }
             }
         } label: {
             Image(systemName: "ellipsis").font(.headline).foregroundStyle(Color.muted)

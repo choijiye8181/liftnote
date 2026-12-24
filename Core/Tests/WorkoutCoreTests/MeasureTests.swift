@@ -211,6 +211,47 @@ final class MeasureTests: XCTestCase {
         XCTAssertNil(library.history(of: "푸시업").monthChange)
     }
 
+    func testRecordsForEachMeasure() {
+        var library = Library()
+        library.logs = [log(2, "푸시업", [WorkoutSet(kg: 0, reps: 20, done: true)]), log(2, "플랭크", [WorkoutSet(seconds: 60, done: true)]),
+                        log(2, "러닝머신", [WorkoutSet(seconds: 1200, km: 3, done: true)])]
+        let records = { (name: String, set: WorkoutSet) in library.records(in: self.log(1, name, [set])) }
+        XCTAssertEqual(records("푸시업", WorkoutSet(kg: 0, reps: 23)), [PersonalRecord(exercise: "푸시업", kind: .reps, value: 23)])
+        XCTAssertEqual(records("푸시업", WorkoutSet(kg: 0, reps: 20)), [])
+        XCTAssertEqual(records("플랭크", WorkoutSet(seconds: 75)), [PersonalRecord(exercise: "플랭크", kind: .seconds, value: 75)])
+        XCTAssertEqual(records("러닝머신", WorkoutSet(seconds: 1100, km: 3.4)), [PersonalRecord(exercise: "러닝머신", kind: .km, value: 3.4)])
+    }
+
+    func testUndoingOrRemovingEndsRest() {
+        let now = Date(), first = Workout.Position(exercise: 0, set: 0), second = Workout.Position(exercise: 0, set: 1)
+        let sets = [WorkoutSet(kg: 60, reps: 5), WorkoutSet(kg: 60, reps: 5), WorkoutSet(kg: 60, reps: 5)]
+        var workout = Workout(name: "하체", exercises: [Exercise(name: "스쿼트", sets: sets)])
+        workout.complete(first, at: now)
+        var undone = workout
+        undone.undo(first)
+        XCTAssertNil(undone.restEndsAt)
+        workout.complete(second, at: now)
+        undone = workout
+        undone.undo(first)
+        XCTAssertNotNil(undone.restEndsAt, "앞의 세트를 지우면 지금 휴식은 그대로다")
+        var removed = workout
+        removed.removeSet(.init(exercise: 0, set: 2))
+        XCTAssertNil(removed.restEndsAt)
+        workout.removeExercise(workout.exercises[0].id)
+        XCTAssertNil(workout.restEndsAt)
+    }
+
+    func testAnalysisWeekMatchesCalendarWeek() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        let day = { calendar.date(from: DateComponents(year: 2026, month: 12, day: $0, hour: 12))! }
+        var library = Library()
+        library.logs = [WorkoutLog(date: day(23), name: "수요일", seconds: 60, exercises: []),
+                        WorkoutLog(date: day(27), name: "일요일", seconds: 60, exercises: [])]
+        XCTAssertEqual(Stats(library, calendar: calendar).logs(weeksAgo: 0, from: day(27)).map(\.name), ["일요일"])
+        XCTAssertEqual(Stats(library, calendar: calendar).logs(weeksAgo: 1, from: day(27)).map(\.name), ["수요일"])
+    }
+
     func testFrequentExercisesAndLastBests() {
         var library = Library()
         let set = { WorkoutSet(kg: $0, reps: 8, done: true) }

@@ -15,47 +15,48 @@ extension Array where Element == WorkoutSet {
 
 /// 이번 운동에서 넘어선 기록
 public struct PersonalRecord: Equatable {
-    public enum Kind: Equatable { case weight, oneRepMax }
+    /// 앞에 있는 것부터 보여준다. 맨몸은 횟수, 버티기와 유산소는 시간(초)과 거리(km)로 견준다.
+    public enum Kind: Int, Equatable { case weight, oneRepMax, reps, seconds, km }
     public var exercise: String
     public var kind: Kind
     public var value: Double
 }
 
 extension Array where Element == PersonalRecord {
-    /// 처음 나온 순서대로 종목마다 묶고, 묶음 안에서는 최고 무게를 먼저 둔다.
+    /// 처음 나온 순서대로 종목마다 묶고, 묶음 안에서는 정한 순서로 둔다.
     public var byExercise: [(exercise: String, records: [PersonalRecord])] {
         var names: [String] = []
         for record in self where !names.contains(record.exercise) { names.append(record.exercise) }
         return names.map { name in
-            let own = filter { $0.exercise == name }
-            return (name, own.filter { $0.kind == .weight } + own.filter { $0.kind == .oneRepMax })
+            (name, filter { $0.exercise == name }.sorted { $0.kind.rawValue < $1.kind.rawValue })
         }
     }
 }
 
 extension Library {
-    /// 그 운동 이전의 기록보다 높아진 최고 무게와 예상 1RM. 처음 한 종목은 비교 대상이 없어 뺀다.
+    /// 그 운동 이전의 기록보다 높아진 최고 기록. 처음 한 종목은 비교 대상이 없어 뺀다.
     public func records(in log: WorkoutLog) -> [PersonalRecord] {
         let earlier = logs.filter { $0.id != log.id && $0.date < log.date }.flatMap(\.exercises)
         var names: [String] = []
         for exercise in log.exercises where !names.contains(exercise.name) { names.append(exercise.name) }
         return names.flatMap { name -> [PersonalRecord] in
-            let before = earlier.filter { $0.name == name }.flatMap(\.sets).filter { $0.reps > 0 }
-            let now = log.exercises.filter { $0.name == name }.flatMap(\.sets).filter { $0.reps > 0 }
-            guard !before.isEmpty else { return [] }
-            var records: [PersonalRecord] = []
-            if let kg = now.map(\.kg).max(), kg > before.map(\.kg).max()! {
-                records.append(PersonalRecord(exercise: name, kind: .weight, value: kg))
+            let before = earlier.filter { $0.name == name }.flatMap(\.sets)
+            let now = log.exercises.filter { $0.name == name }.flatMap(\.sets)
+            let values: [(kind: PersonalRecord.Kind, of: (WorkoutSet) -> Double?)] = switch measure(of: name) {
+            case .weight: [(.weight, { $0.reps > 0 ? $0.kg : nil }), (.oneRepMax, { $0.reps > 0 ? $0.oneRepMax : nil })]
+            case .reps: [(.weight, { $0.reps > 0 ? $0.kg : nil }), (.reps, { $0.reps > 0 ? Double($0.reps) : nil })]
+            case .hold: [(.seconds, { $0.seconds.map(Double.init) })]
+            case .cardio: [(.seconds, { $0.seconds.map(Double.init) }), (.km, { $0.km.flatMap { $0 > 0 ? $0 : nil } })]
             }
-            if let best = now.map(\.oneRepMax).max(), best > before.map(\.oneRepMax).max()! {
-                records.append(PersonalRecord(exercise: name, kind: .oneRepMax, value: best))
+            return values.compactMap { kind, value in
+                guard let best = now.compactMap(value).max(), let old = before.compactMap(value).max(), best > old else { return nil }
+                return PersonalRecord(exercise: name, kind: kind, value: best)
             }
-            return records
         }
     }
 }
 
-/// 기록 화면과 분석 화면의 집계. 한 주는 월요일에 시작한다.
+/// 기록 화면과 분석 화면의 집계. 한 주는 캘린더와 같이 일요일에 시작한다.
 public struct Stats {
     public struct Point: Equatable, Identifiable {
         public var date: Date
@@ -69,7 +70,7 @@ public struct Stats {
     public init(_ library: Library, calendar: Calendar = .current) {
         self.library = library
         var calendar = calendar
-        calendar.firstWeekday = 2
+        calendar.firstWeekday = 1
         self.calendar = calendar
     }
 

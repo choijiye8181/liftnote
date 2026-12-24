@@ -172,15 +172,6 @@ final class LibraryTests: XCTestCase {
         XCTAssertThrowsError(try Library.decoded(from: Data("{}".utf8)))
     }
 
-    func testWeeksStartOnMonday() {
-        var library = Library()
-        // 2026-12-21은 월요일
-        library.logs = [log(day(20), "스쿼트", kg: 100), log(day(21), "스쿼트", kg: 50)]
-        let stats = Stats(library, calendar: calendar)
-        XCTAssertEqual(stats.logs(weeksAgo: 0, from: day(22)).map(\.volume), [500])
-        XCTAssertEqual(stats.logs(weeksAgo: 1, from: day(22)).map(\.volume), [1000])
-    }
-
     func testMonthAndParts() {
         var library = Library()
         library.logs = [log(day(1), "스쿼트", kg: 90), log(day(30, month: 11), "스쿼트", kg: 60), log(day(2), "없는 운동", kg: 1)]
