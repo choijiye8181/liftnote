@@ -104,10 +104,6 @@ public struct Library: Codable, Equatable {
 
     public func icon(for name: String) -> String? { customExercises.first { $0.name == name }?.icon }
 
-    public mutating func setIcon(_ icon: String, for name: String) {
-        for index in customExercises.indices where customExercises[index].name == name { customExercises[index].icon = icon }
-    }
-
     public func rest(for name: String) -> Int { restSeconds[name] ?? 90 }
 
     /// 가장 최근에 그 종목을 한 기록

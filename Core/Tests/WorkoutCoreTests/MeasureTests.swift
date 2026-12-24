@@ -268,4 +268,50 @@ final class MeasureTests: XCTestCase {
         XCTAssertEqual(weeks.totals(logs, in: index - 1).seconds, 1800)
         XCTAssertEqual(weeks.totals(logs, in: index - 2).sets, 0)
     }
+
+    // MARK: 내 운동 고치기
+
+    private func ownLibrary() -> Library {
+        var library = Library()
+        library.customExercises = [CatalogExercise(name: "킥백", part: .legs)]
+        library.logs = [log(1, "킥백", [WorkoutSet(kg: 10, reps: 12, done: true)]), log(2, "스쿼트", [WorkoutSet(kg: 80, reps: 8, done: true)])]
+        library.routines = [Routine(name: "하체", exercises: ["스쿼트", "킥백"])]
+        library.restSeconds = ["킥백": 45]
+        library.setMemo("왼발 먼저", for: "킥백")
+        library.setPlan(library.newWorkout(name: "계획", exercises: ["킥백"]), on: now)
+        return library
+    }
+
+    func testRenamingOwnExerciseFollowsEverywhere() {
+        var library = ownLibrary()
+        library.updateCustomExercise("킥백", to: CatalogExercise(name: "케이블 킥백", part: .legs, icon: "cable"))
+        XCTAssertEqual(library.logs.map { $0.exercises[0].name }, ["케이블 킥백", "스쿼트"])
+        XCTAssertEqual(library.routines[0].exercises, ["스쿼트", "케이블 킥백"])
+        XCTAssertEqual(library.plans?[0].exercises[0].name, "케이블 킥백")
+        XCTAssertEqual(library.memo(for: "케이블 킥백"), "왼발 먼저")
+        XCTAssertEqual(library.memo(for: "킥백"), "")
+        XCTAssertEqual(library.rest(for: "케이블 킥백"), 45)
+        XCTAssertEqual(library.icon(for: "케이블 킥백"), "cable")
+        XCTAssertFalse(library.isCustom("킥백"))
+    }
+
+    func testDeletingOwnExerciseKeepsLogs() {
+        var library = ownLibrary()
+        library.removeCustomExercise("킥백")
+        XCTAssertFalse(library.catalog.contains { $0.name == "킥백" })
+        XCTAssertEqual(library.logs[0].exercises[0].name, "킥백")
+        XCTAssertEqual(library.routines[0].exercises, ["스쿼트"])
+        XCTAssertEqual(library.plans, [])
+        XCTAssertNil(library.restSeconds["킥백"])
+    }
+
+    func testEditingOwnExerciseDuringWorkout() {
+        var workout = ownLibrary().newWorkout(name: "", exercises: ["킥백", "스쿼트"])
+        workout.updateCustomExercise("킥백", to: CatalogExercise(name: "버티기", part: .legs, measure: .hold))
+        XCTAssertEqual(workout.exercises[0].name, "버티기")
+        XCTAssertEqual(workout.exercises[0].kinds, [.seconds])
+        workout.complete(.init(exercise: 0, set: 0), at: now)
+        workout.updateCustomExercise("버티기", to: CatalogExercise(name: "킥백", part: .legs))
+        XCTAssertEqual(workout.exercises[0].sets, [WorkoutSet(seconds: 60, done: true)], "완료한 세트는 바꾸지 않는다")
+    }
 }

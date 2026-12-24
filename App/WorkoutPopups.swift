@@ -290,17 +290,7 @@ struct ExercisePicker: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("닫기")
                 }
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Color.muted)
-                    TextField("운동 검색", text: $query)
-                    if !query.isEmpty {
-                        Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.muted) }
-                            .buttonStyle(.plain).accessibilityLabel("검색어 지우기")
-                    }
-                }
-                .padding(.horizontal, 14)
-                .frame(minHeight: 50)
-                .background(Color.card, in: RoundedRectangle(cornerRadius: 12))
+                SearchField(text: $query)
                 Chips(values: [nil] + BodyPart.allCases.map(Optional.some), selection: $filter) { $0?.rawValue ?? "전체" }
             }
             .padding([.horizontal, .top], 20)
@@ -348,7 +338,7 @@ struct ExercisePicker: View {
         .foregroundStyle(Color.ink)
         .presentationBackground(Color.page)
         .presentationDragIndicator(.visible)
-        .sheet(isPresented: $isMaking) { ExerciseMaker(name: query, onMake: pick) }
+        .sheet(isPresented: $isMaking) { ExerciseMaker(name: query, onSave: pick) }
     }
 
     /// 찾거나 부위를 고르지 않고 훑어보는 중인지
@@ -421,23 +411,15 @@ struct ExercisePicker: View {
     /// 운동 하나. 오른쪽에 고른 순서가, 이름 아래에 마지막으로 한 날과 그때 가장 잘한 세트가 보인다.
     private func optionRow(_ name: String, _ last: (date: Date, set: WorkoutSet)?) -> some View {
         let order = picked.firstIndex(of: name)
-        let detail = last.map { "\(daysAgo($0.date)) · \($0.set.longText)" }
+        let detail = last.map(ExerciseRow<EmptyView>.detail)
         return Button { toggle(name) } label: {
-            HStack(spacing: 12) {
-                FigureView(exercise: name, size: 56, isAnimated: true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(name).font(.callout.weight(.bold)).multilineTextAlignment(.leading)
-                    if let detail { Text(detail).font(.footnote).foregroundStyle(Color.muted) }
-                }
-                Spacer(minLength: 0)
+            ExerciseRow(name: name, detail: detail) {
                 Text(order.map { "\($0 + 1)" } ?? "")
                     .font(.subheadline.weight(.black)).foregroundStyle(Color.onAccent)
                     .frame(width: 30, height: 30)
                     .background(order == nil ? Color.clear : Color.accentFill, in: Circle())
                     .overlay { Circle().strokeBorder(order == nil ? Color.muted : .clear, lineWidth: 2) }
             }
-            .padding(.vertical, 6)
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name)
@@ -450,74 +432,6 @@ struct ExercisePicker: View {
             picked.removeAll { $0 == name }
         } else {
             picked = replacing == nil ? picked + [name] : [name]
-        }
-    }
-}
-
-extension Measure {
-    var name: String {
-        switch self {
-        case .weight: "무게·횟수"
-        case .reps: "맨몸"
-        case .hold: "버티기"
-        case .cardio: "유산소"
-        }
-    }
-}
-
-/// 내 운동 만들기. 키보드가 올라와도 입력칸과 버튼이 가려지지 않도록 따로 띄우고 위쪽에 모아 둔다.
-struct ExerciseMaker: View {
-    @EnvironmentObject private var store: WorkoutStore
-    @Environment(\.dismiss) private var dismiss
-    @State var name: String
-    let onMake: (String) -> Void
-    @State private var part = BodyPart.chest
-    @State private var icon = EquipmentIcon.standard
-    @State private var measure = Measure.weight
-    @State private var error: String?
-    @FocusState private var isTyping: Bool
-
-    var body: some View {
-        Page {
-            SheetTitle("내 운동 만들기") { dismiss() }
-            TextField("운동 이름 (예: 케이블 킥백)", text: $name)
-                .focused($isTyping)
-                .submitLabel(.done)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 50)
-                .background(Color.card, in: RoundedRectangle(cornerRadius: 12))
-            Chips(values: BodyPart.allCases, selection: $part, title: \.rawValue)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("적는 것").font(.footnote).foregroundStyle(Color.muted)
-                Chips(values: Measure.allCases, selection: $measure, title: \.name)
-            }
-            if let error { Text(error).font(.footnote).foregroundStyle(Color.dangerText) }
-            Button("만들고 선택하기", action: create).buttonStyle(FilledButton.primary)
-            Text("아이콘").font(.headline).padding(.top, 6)
-            IconGrid(selection: $icon)
-        }
-        .foregroundStyle(Color.ink)
-        .presentationBackground(Color.page)
-        .presentationDragIndicator(.visible)
-        .scrollDismissesKeyboard(.interactively)
-        .task {
-            // 화면이 다 올라온 뒤에 키보드를 연다.
-            try? await Task.sleep(for: .seconds(0.4))
-            isTyping = true
-        }
-    }
-
-    private func create() {
-        let name = name.trimmingCharacters(in: .whitespaces)
-        if name.isEmpty {
-            error = "운동 이름을 입력하세요."
-        } else if store.library.catalog.contains(where: { $0.name == name }) {
-            error = "이미 있는 운동입니다. 목록에서 검색하세요."
-        } else {
-            isTyping = false
-            store.updateLibrary { $0.customExercises.append(CatalogExercise(name: name, part: part, icon: icon, measure: measure)) }
-            onMake(name)
-            dismiss()
         }
     }
 }

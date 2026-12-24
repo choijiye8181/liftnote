@@ -451,7 +451,7 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
         for _ in 0..<5 where !menu.isHittable { app.swipeUp() }
         menu.tap()
-        app.buttons["아이콘 바꾸기"].tap()
+        app.buttons["내 운동 수정"].tap()
         XCTAssertTrue(cable.waitForExistence(timeout: 5))
         XCTAssertTrue(cable.isSelected)
     }
@@ -599,5 +599,29 @@ final class SwipeTests: XCTestCase {
             }
             app.terminate()
         }
+    }
+
+    /// 루틴 메뉴의 운동 목록에서 직접 만든 운동의 이름을 고치고 지운다.
+    func testEditingAndDeletingOwnExerciseFromList() {
+        let app = launch("exercises")
+        let edit = app.buttons["케이블 킥백 수정"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        edit.tap()
+        let name = app.textFields.matching(NSPredicate(format: "placeholderValue BEGINSWITH %@", "운동 이름")).firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        name.typeText("2")
+        app.buttons["저장"].tap()
+        let renamed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@ AND label CONTAINS %@", "케이블", "수정", "2")).firstMatch
+        XCTAssertTrue(renamed.waitForExistence(timeout: 5))
+        XCTAssertFalse(edit.exists)
+        renamed.tap()
+        let delete = app.buttons["이 운동 삭제"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        for _ in 0..<8 where !delete.isHittable { app.swipeUp() }
+        delete.tap()
+        app.alerts.buttons["삭제"].tap()
+        XCTAssertTrue(renamed.waitForNonExistence(timeout: 5))
     }
 }

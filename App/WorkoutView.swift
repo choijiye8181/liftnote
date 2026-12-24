@@ -143,7 +143,7 @@ struct WorkoutView: View {
     @State private var routineName = ""
     @State private var isCancelling = false
     @State private var memoName: String?
-    @State private var iconFor: Exercise?
+    @State private var editing: Exercise?
     /// 지난 기록을 보고 있는 종목
     @State private var historyOf: Exercise?
     /// 펼친 종목
@@ -211,7 +211,7 @@ struct WorkoutView: View {
             }
         }
         .sheet(item: $restSetting) { RestSettingView(name: $0.name).presentationDetents([.height(340)]) }
-        .sheet(item: $iconFor) { IconPicker(name: $0.name) }
+        .sheet(item: $editing) { ExerciseEditor(name: $0.name) }
         .sheet(item: $historyOf) { ExerciseHistoryView(name: $0.name) }
         #if DEBUG
         .onAppear { if UserDefaults.standard.string(forKey: "demo") == "history" { historyOf = workout.exercises.first } }
@@ -332,9 +332,9 @@ struct WorkoutView: View {
             }
             Button(memo.isEmpty ? "메모 쓰기" : "메모 고치기", systemImage: "pencil") { editMemo(exercise.name) }
             if store.library.isCustom(exercise.name) {
-                Button("아이콘 바꾸기", systemImage: "square.grid.2x2") {
+                Button("내 운동 수정", systemImage: "pencil") {
                     field = nil
-                    iconFor = exercise
+                    editing = exercise
                 }
             }
             Button("운동 교체", systemImage: "arrow.triangle.2.circlepath") {

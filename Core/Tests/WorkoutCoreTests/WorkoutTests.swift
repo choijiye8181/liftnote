@@ -639,7 +639,7 @@ final class RepeatTests: XCTestCase {
         library.customExercises = [CatalogExercise(name: "킥백", part: .legs), CatalogExercise(name: "로프", part: .arms, icon: "rope")]
         XCTAssertNil(library.icon(for: "킥백"))
         XCTAssertFalse(library.isCustom("벤치프레스"))
-        library.setIcon("cable", for: "킥백")
+        library.updateCustomExercise("킥백", to: CatalogExercise(name: "킥백", part: .legs, icon: "cable"))
         XCTAssertEqual(try Library.decoded(from: library.encoded()).customExercises.map(\.icon), ["cable", "rope"])
         let old = #"{"name":"킥백","part":"하체"}"#
         XCTAssertNil(try JSONDecoder().decode(CatalogExercise.self, from: Data(old.utf8)).icon)

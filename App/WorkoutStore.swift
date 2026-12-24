@@ -543,7 +543,7 @@ extension WorkoutStore {
         isRestOpen = screen == "rest"
         isReminding = screen == "remind"
         if screen == "summary" { summary = library.logs.last }
-        tab = ["backup": .settings, "settings": .settings, "stats": .stats, "strength": .stats, "body": .stats, "record": .stats, "report": .stats, "routines": .routines, "editor": .routines][screen] ?? .calendar
+        tab = ["backup": .settings, "settings": .settings, "stats": .stats, "strength": .stats, "body": .stats, "record": .stats, "report": .stats, "routines": .routines, "editor": .routines, "exercises": .routines][screen] ?? .calendar
     }
 }
 #endif

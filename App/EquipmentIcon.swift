@@ -146,23 +146,3 @@ struct IconGrid: View {
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
-
-/// 전에 만들어 둔 내 운동의 아이콘 바꾸기
-struct IconPicker: View {
-    @EnvironmentObject private var store: WorkoutStore
-    @Environment(\.dismiss) private var dismiss
-    let name: String
-
-    var body: some View {
-        Page {
-            SheetTitle("\(name) 아이콘") { dismiss() }
-            IconGrid(selection: Binding(
-                get: { store.library.icon(for: name) ?? EquipmentIcon.standard },
-                set: { icon in store.updateLibrary { $0.setIcon(icon, for: name) } }
-            ))
-        }
-        .foregroundStyle(Color.ink)
-        .presentationBackground(Color.page)
-        .presentationDragIndicator(.visible)
-    }
-}

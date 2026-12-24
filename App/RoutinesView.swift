@@ -33,6 +33,7 @@ struct RoutineLabel: View {
 struct RoutinesView: View {
     @EnvironmentObject private var store: WorkoutStore
     @State private var deleting: Routine?
+    @State private var isListing = UserDefaults.standard.string(forKey: "demo") == "exercises"
     @State private var editing = UserDefaults.standard.string(forKey: "demo") == "editor"
         ? Library().routines.first : nil
 
@@ -54,7 +55,22 @@ struct RoutinesView: View {
                 Text("오른쪽 위 +를 눌러 루틴을 만들어 보세요.").font(.subheadline).foregroundStyle(Color.muted)
             }
             ForEach(store.library.routines, content: card)
+            Button { isListing = true } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "dumbbell").font(.headline)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("운동 목록").font(.headline)
+                        Text("모든 운동 보기 · 내가 만든 운동 수정").font(.caption).foregroundStyle(Color.muted)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Color.muted)
+                }
+                .card()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("운동 목록")
         }
+        .sheet(isPresented: $isListing) { ExerciseListView() }
         .sheet(item: $editing) { RoutineEditor(routine: $0) }
         .alert("루틴을 삭제할까요?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                presenting: deleting) { routine in

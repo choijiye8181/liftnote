@@ -8,6 +8,7 @@ struct ExerciseHistoryView: View {
     @Environment(\.dismiss) private var dismiss
     let name: String
     @State private var memoName: String?
+    @State private var isSettingRest = false
 
     var body: some View {
         let history = store.library.history(of: name)
@@ -23,6 +24,11 @@ struct ExerciseHistoryView: View {
                 Button("닫기") { dismiss() }.font(.callout.weight(.bold)).frame(minWidth: 44, minHeight: 44)
             }
             if !memo.isEmpty { MemoRow(name: name, memo: memo, background: .card) { memoName = name } }
+            HStack(spacing: 10) {
+                if memo.isEmpty { Button("메모 쓰기") { memoName = name } }
+                Button("휴식 \(formatClock(store.library.rest(for: name)))") { isSettingRest = true }
+            }
+            .buttonStyle(FilledButton.secondary)
             if history.sessions.isEmpty {
                 Text("아직 기록이 없습니다. 운동을 마치면 여기에 쌓여요.").font(.subheadline).foregroundStyle(Color.muted)
             } else {
@@ -35,6 +41,7 @@ struct ExerciseHistoryView: View {
         .presentationBackground(Color.page)
         .presentationDragIndicator(.visible)
         .modifier(MemoAlert(name: $memoName))
+        .sheet(isPresented: $isSettingRest) { RestSettingView(name: name).presentationDetents([.height(340)]) }
     }
 
     private func subtitle(_ history: ExerciseHistory) -> String {
