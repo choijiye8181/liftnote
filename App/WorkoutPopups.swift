@@ -42,13 +42,13 @@ struct RestTimerView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
-                    .background(Color.page.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+                    .background(Color.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
                 }
                 HStack(spacing: 14) {
                     Button("−10초") { store.adjustRest(by: -10) }
                     Button("+10초") { store.adjustRest(by: 10) }
                 }
-                .buttonStyle(FilledButton(background: .page.opacity(0.6), foreground: .ink, height: 52))
+                .buttonStyle(FilledButton(background: .ink.opacity(0.13), foreground: .ink, height: 52))
             }
             .padding(20)
             Color.control.frame(height: 1)
