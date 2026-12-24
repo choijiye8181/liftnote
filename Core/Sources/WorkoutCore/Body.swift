@@ -58,12 +58,22 @@ public enum BodyMetric: String, CaseIterable {
         }
     }
 
-    /// "72.5", "72,5" → 72.5. 범위를 벗어나면 nil.
-    public func parse(_ text: String) -> Double? {
-        let text = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
-        guard let value = Double(text), range.contains(value) else { return nil }
-        return (value * 10).rounded() / 10
-    }
+    public func parse(_ text: String) -> Double? { parseBodyNumber(text, in: range) }
+}
+
+/// 키로 받아들이는 범위(cm)
+public let heightRange: ClosedRange<Double> = 100...230
+
+/// "72.5", "72,5" → 72.5. 범위를 벗어나면 nil.
+public func parseBodyNumber(_ text: String, in range: ClosedRange<Double>) -> Double? {
+    let text = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+    guard let value = Double(text), range.contains(value) else { return nil }
+    return (value * 10).rounded() / 10
+}
+
+/// 체질량지수. 체중(kg) ÷ 키(m)의 제곱
+public func bodyMassIndex(kg: Double, height: Double) -> Double {
+    (kg / (height * height / 10000) * 10).rounded() / 10
 }
 
 extension Library {

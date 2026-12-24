@@ -518,6 +518,15 @@ final class BodyTests: XCTestCase {
         XCTAssertNil(BodyMetric.visceralFat.parse("60"))
     }
 
+    func testHeightAndBodyMassIndex() throws {
+        XCTAssertEqual(parseBodyNumber("175,5", in: heightRange), 175.5)
+        XCTAssertNil(parseBodyNumber("1.75", in: heightRange))
+        XCTAssertEqual(bodyMassIndex(kg: 72.6, height: 175), 23.7)
+        var library = Library()
+        library.height = 175.5
+        XCTAssertEqual(try Library.decoded(from: library.encoded()).height, 175.5)
+    }
+
     func testWeeksRunSundayToSaturday() {
         let weeks = Weeks()
         let index = weeks.index(of: day(12, 24))

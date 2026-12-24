@@ -433,6 +433,7 @@ extension WorkoutStore {
             library.setBody(BodyRecord(date: Calendar.current.date(byAdding: .day, value: -40 + i * 8, to: Date())!, kg: kg,
                                        muscle: [32.8, 33.1, 33.4, 33.7, 34][i], fatPercent: [21.4, 20.7, 20, 19.3, 18.6][i], visceralFat: i < 3 ? 8 : 7))
         }
+        library.height = 175
         // 종목이 넷보다 많은 루틴
         library.routines.append(Routine(name: "전신", exercises: ["스쿼트", "벤치프레스", "바벨 로우", "딥스", "푸시업", "바벨 컬"]))
         if ["workout", "keypad", "rest", "remind", "main", "picker", "maker", "swiped", "reorder"].contains(screen) {

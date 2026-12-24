@@ -68,6 +68,8 @@ public struct Library: Codable, Equatable {
     /// 체중·인바디 기록. 메모와 같은 이유로 선택 항목이고, 체중만 적던 때의 이름을 그대로 쓴다.
     public var bodyWeights: [BodyRecord]?
     public var bodyCheckDays: Int?
+    /// 키(cm)
+    public var height: Double?
     /// 날짜별로 미리 짜 둔 계획. 메모와 같은 이유로 선택 항목이다.
     public var plans: [WorkoutPlan]?
 

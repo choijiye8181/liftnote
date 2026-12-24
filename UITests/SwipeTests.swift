@@ -189,12 +189,13 @@ final class SwipeTests: XCTestCase {
     func testSavingBodyMeasurementsShowsThemInStats() {
         let app = launch("body")
         XCTAssertTrue(app.textFields["체중"].waitForExistence(timeout: 5))
-        for (name, value) in [("체중", "70.8"), ("골격근량", "35.6"), ("체지방률", "16.3")] {
+        for (name, value) in [("키", "180"), ("체중", "70.8"), ("골격근량", "35.6"), ("체지방률", "16.3")] {
             app.textFields[name].tap()
             app.textFields[name].typeText(value)
         }
         XCTAssertTrue(app.buttons["저장"].isHittable)
         app.buttons["저장"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "21.9")).firstMatch.waitForExistence(timeout: 5), "BMI")
         app.buttons["닫기"].tap()
         let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "35.6kg", "16.3%")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5))

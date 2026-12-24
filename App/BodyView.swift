@@ -63,6 +63,7 @@ struct BodyView: View {
     @EnvironmentObject private var store: WorkoutStore
     @Environment(\.dismiss) private var dismiss
     @State private var texts: [BodyMetric: String] = [:]
+    @State private var height = ""
     @State private var date = Date()
     @State private var error: String?
     @State private var metric = BodyMetric.weight
@@ -85,28 +86,45 @@ struct BodyView: View {
     private var form: some View {
         VStack(spacing: 12) {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-                ForEach(BodyMetric.inputs, id: \.self, content: input)
+                field("키", "cm", placeholder: store.library.height, text: $height)
+                ForEach(BodyMetric.inputs, id: \.self) { metric in
+                    field(metric.rawValue, metric.unit, placeholder: store.library.latest(metric)?.value,
+                          text: Binding(get: { texts[metric] ?? "" }, set: { texts[metric] = $0 }))
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("BMI (자동 계산)").font(.caption).foregroundStyle(Color.muted)
+                    Text(index.map(formatKg) ?? "-").font(.title3.weight(.black)).frame(minHeight: 48)
+                        .padding(.horizontal, 12)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
             }
             DatePicker("날짜", selection: $date, in: ...Date(), displayedComponents: .date)
                 .environment(\.locale, Locale(identifier: "ko_KR"))
             Button("저장", action: save).buttonStyle(FilledButton.primary)
             if let error { Text(error).font(.footnote).foregroundStyle(Color.dangerText) }
-            Text("체중만 적어도 됩니다. 같은 날에 다시 저장하면 바뀝니다.").font(.caption).foregroundStyle(Color.muted)
+            Text("키나 체중만 적어도 됩니다. 같은 날에 다시 저장하면 바뀝니다.").font(.caption).foregroundStyle(Color.muted)
         }
         .card()
     }
 
-    private func input(_ metric: BodyMetric) -> some View {
+    /// 적고 있는 값으로, 비어 있으면 저장된 값으로 구한 BMI
+    private var index: Double? {
+        guard let height = parseBodyNumber(height, in: heightRange) ?? store.library.height,
+              let kg = BodyMetric.weight.parse(texts[.weight] ?? "") ?? store.library.latest(.weight)?.value else { return nil }
+        return bodyMassIndex(kg: kg, height: height)
+    }
+
+    private func field(_ title: String, _ unit: String, placeholder: Double?, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(metric.rawValue).font(.caption).foregroundStyle(Color.muted)
+            Text(title).font(.caption).foregroundStyle(Color.muted)
             HStack(spacing: 6) {
-                TextField(store.library.latest(metric).map { formatKg($0.value) } ?? "-",
-                          text: Binding(get: { texts[metric] ?? "" }, set: { texts[metric] = $0 }))
+                TextField(placeholder.map(formatKg) ?? "-", text: text)
                     .keyboardType(.decimalPad)
                     .font(.title3.weight(.black))
                     .frame(minHeight: 48)
-                    .accessibilityLabel(metric.rawValue)
-                Text(metric.unit).font(.footnote).foregroundStyle(Color.muted)
+                    .accessibilityLabel(title)
+                Text(unit).font(.footnote).foregroundStyle(Color.muted)
             }
             .padding(.horizontal, 12)
             .background(Color.page, in: RoundedRectangle(cornerRadius: 14))
@@ -183,6 +201,12 @@ struct BodyView: View {
     }
 
     private func save() {
+        let typedHeight = height.trimmingCharacters(in: .whitespaces)
+        let newHeight = parseBodyNumber(typedHeight, in: heightRange)
+        if !typedHeight.isEmpty, newHeight == nil {
+            error = "키는 100에서 230 사이의 숫자(cm)로 입력하세요."
+            return
+        }
         var values: [BodyMetric: Double] = [:]
         for metric in BodyMetric.inputs {
             let text = (texts[metric] ?? "").trimmingCharacters(in: .whitespaces)
@@ -194,6 +218,12 @@ struct BodyView: View {
             }
             values[metric] = value
         }
+        // 키만 적었으면 키만 저장한다.
+        if values.isEmpty, let newHeight {
+            store.updateLibrary { $0.height = newHeight }
+            clear()
+            return
+        }
         guard let kg = values[.weight] else {
             error = "체중을 입력하세요."
             return
@@ -204,9 +234,17 @@ struct BodyView: View {
         }
         let record = BodyRecord(date: date, kg: kg, muscle: values[.muscle], fatPercent: values[.fatPercent],
                                 visceralFat: values[.visceralFat])
-        store.updateLibrary { $0.setBody(record) }
+        store.updateLibrary {
+            $0.setBody(record)
+            if let newHeight { $0.height = newHeight }
+        }
         if record.isMeasured, store.library.bodyInterval > 0 { Task { await store.askForNotifications() } }
+        clear()
+    }
+
+    private func clear() {
         texts = [:]
+        height = ""
         error = nil
         hideKeyboard()
     }
