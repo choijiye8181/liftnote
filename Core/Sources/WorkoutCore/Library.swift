@@ -65,8 +65,9 @@ public struct Library: Codable, Equatable {
     public var reminderMinutes = 60
     /// 종목 이름별 메모. 메모가 없던 예전 저장·백업 파일도 읽을 수 있게 선택 항목으로 둔다.
     public var memos: [String: String]?
-    /// 체중 기록. 메모와 같은 이유로 선택 항목이다.
-    public var bodyWeights: [BodyWeight]?
+    /// 체중·인바디 기록. 메모와 같은 이유로 선택 항목이고, 체중만 적던 때의 이름을 그대로 쓴다.
+    public var bodyWeights: [BodyRecord]?
+    public var bodyCheckDays: Int?
     /// 날짜별로 미리 짜 둔 계획. 메모와 같은 이유로 선택 항목이다.
     public var plans: [WorkoutPlan]?
 

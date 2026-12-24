@@ -1,11 +1,13 @@
 import SwiftUI
 import WorkoutCore
 
-/// 앱을 켜면 나오는 화면. 오늘 날짜가 골라져 있고, 여기서 운동을 계획하거나 지난 기록을 본다.
+/// 앱을 켜면 나오는 화면. 오늘이 든 한 주가 보이고, 여기서 운동을 계획하거나 지난 기록을 본다.
+/// 위의 달력 버튼을 누르면 한 주 대신 한 달이 펼쳐진다.
 struct CalendarView: View {
     @EnvironmentObject private var store: WorkoutStore
     @State private var month = Date()
     @State private var day = Date()
+    @State private var showsMonth = UserDefaults.standard.string(forKey: "demo") == "month"
     @State private var deleting: WorkoutLog?
     @State private var isPicking = false
     @State private var isLoading = false
@@ -18,27 +20,28 @@ struct CalendarView: View {
         let stats = Stats(store.library)
         let logs = stats.logs(on: day)
         let plan = store.library.plan(on: day)
-        let monthLogs = stats.logs(inMonthOf: month)
+        let shown = showsMonth ? month : day
+        let monthLogs = stats.logs(inMonthOf: shown)
         Page {
-            HStack {
-                arrow("chevron.left", "이전 달", -1)
-                Spacer()
-                VStack(spacing: 2) {
-                    Text(korean(month, "yyyy년 M월")).font(.title3.weight(.black))
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(korean(shown, "yyyy년 M월")).font(.title3.weight(.black))
                     Text("운동 \(monthLogs.count)회 · \(formatVolume(monthLogs.reduce(0) { $0 + $1.volume }))")
                         .font(.caption).foregroundStyle(Color.muted)
                 }
-                Spacer()
-                arrow("chevron.right", "다음 달", 1)
-            }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 7), spacing: 5) {
-                ForEach(["일", "월", "화", "수", "목", "금", "토"], id: \.self) {
-                    Text($0).font(.caption).foregroundStyle(Color.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                if showsMonth {
+                    iconButton("chevron.left", "이전 달") { stepMonth(-1) }
+                    iconButton("chevron.right", "다음 달") { stepMonth(1) }
                 }
-                ForEach(Array(stats.monthGrid(of: month).enumerated()), id: \.offset) { _, date in
-                    if let date { dayCell(date, hasLog: !stats.logs(on: date).isEmpty) } else { Color.clear }
+                iconButton("calendar", showsMonth ? "한 주만 보기" : "전체 캘린더", isOn: showsMonth) {
+                    month = day
+                    withAnimation(.easeOut(duration: 0.2)) { showsMonth.toggle() }
                 }
             }
+            if showsMonth { monthGrid(stats) } else { weekStrip(stats) }
             HStack {
                 Text(korean(day, "M월 d일 EEEE") + (isToday ? " · 오늘" : "")).font(.headline)
                 Spacer()
@@ -161,16 +164,59 @@ struct CalendarView: View {
                         Circle().fill(hasLog ? Color.white : Color.accentText).frame(width: 5, height: 5).padding(.bottom, 5)
                     }
                 }
-                .overlay { RoundedRectangle(cornerRadius: 12).stroke(selected ? Color.ink : .clear, lineWidth: 2) }
+                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(selected ? Color.ink : .clear, lineWidth: 2) }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(korean(date, "M월 d일") + (hasLog ? ", 운동함" : "") + (hasPlan ? ", 계획 있음" : ""))
     }
 
-    private func arrow(_ icon: String, _ label: String, _ step: Int) -> some View {
-        Button { month = calendar.date(byAdding: .month, value: step, to: month) ?? month } label: {
+    private func monthGrid(_ stats: Stats) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 7), spacing: 5) {
+            ForEach(["일", "월", "화", "수", "목", "금", "토"], id: \.self) {
+                Text($0).font(.caption).foregroundStyle(Color.muted)
+            }
+            ForEach(Array(stats.monthGrid(of: month).enumerated()), id: \.offset) { _, date in
+                if let date { dayCell(date, hasLog: !stats.logs(on: date).isEmpty) } else { Color.clear }
+            }
+        }
+    }
+
+    /// 좌우로 밀어 7일씩 넘기는 한 주. 넘기면 같은 요일이 골라진다.
+    private func weekStrip(_ stats: Stats) -> some View {
+        let weeks = Weeks()
+        let current = weeks.index(of: day)
+        let today = weeks.index(of: Date())
+        // 20년 앞뒤까지. 그보다 먼 날을 골랐으면 거기까지 늘린다.
+        let range = min(today - 1040, current)...max(today + 1040, current)
+        return ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: 0) {
+                ForEach(range, id: \.self) { index in
+                    HStack(spacing: 5) {
+                        ForEach(weeks.days(in: index), id: \.self) { date in
+                            VStack(spacing: 5) {
+                                Text(korean(date, "E")).font(.caption).foregroundStyle(Color.muted)
+                                dayCell(date, hasLog: !stats.logs(on: date).isEmpty)
+                            }
+                        }
+                    }
+                    .containerRelativeFrame(.horizontal)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: Binding(get: { current }, set: { if let index = $0 { day = weeks.move(day, to: index) } }))
+    }
+
+    private func stepMonth(_ step: Int) {
+        month = calendar.date(byAdding: .month, value: step, to: month) ?? month
+    }
+
+    private func iconButton(_ icon: String, _ label: String, isOn: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             Image(systemName: icon).frame(width: 44, height: 44)
-                .background(Color.card, in: RoundedRectangle(cornerRadius: 12))
+                .foregroundStyle(isOn ? Color.white : Color.ink)
+                .background(isOn ? Color.accentBlue : Color.card, in: RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

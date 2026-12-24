@@ -392,29 +392,29 @@ final class MonthReportTests: XCTestCase {
 
     func testWeightReplacesSameDayAndReportsChange() {
         var library = Library()
-        library.setWeight(73, on: day(12, 10), calendar: calendar)
-        library.setWeight(74, on: day(11, 28), calendar: calendar)
-        library.setWeight(72, on: day(12, 10, hour: 20), calendar: calendar)
-        XCTAssertEqual(library.weights.map(\.kg), [74, 72])
+        library.setBody(BodyRecord(date: day(12, 10), kg: 73), calendar: calendar)
+        library.setBody(BodyRecord(date: day(11, 28), kg: 74), calendar: calendar)
+        library.setBody(BodyRecord(date: day(12, 10, hour: 20), kg: 72), calendar: calendar)
+        XCTAssertEqual(library.bodies.map(\.kg), [74, 72])
         let stats = Stats(library, calendar: calendar)
         XCTAssertEqual(stats.report(forMonthOf: day(12, 1)).weight?.start, 74)
         XCTAssertEqual(stats.report(forMonthOf: day(12, 1)).weight?.end, 72)
         XCTAssertEqual(stats.report(forMonthOf: day(11, 1)).weight?.start, 74)
-        library.removeWeight(library.weights[0])
-        XCTAssertEqual(library.weights.map(\.kg), [72])
+        library.removeBody(library.bodies[0])
+        XCTAssertEqual(library.bodies.map(\.kg), [72])
     }
 
     func testWeightsSurviveBackupAndOldBackupsStillOpen() throws {
         var library = Library()
-        XCTAssertEqual(try Library.decoded(from: library.encoded()).weights, [])
-        library.setWeight(72.5, on: day(12, 1), calendar: calendar)
-        XCTAssertEqual(try Library.decoded(from: library.encoded()).weights, library.weights)
+        XCTAssertEqual(try Library.decoded(from: library.encoded()).bodies, [])
+        library.setBody(BodyRecord(date: day(12, 1), kg: 72.5), calendar: calendar)
+        XCTAssertEqual(try Library.decoded(from: library.encoded()).bodies, library.bodies)
     }
 
     func testParsingWeight() {
-        XCTAssertEqual(parseWeight("72.5"), 72.5)
-        XCTAssertEqual(parseWeight(" 72,46 "), 72.5)
-        for bad in ["", "abc", "0", "725", "nan"] { XCTAssertNil(parseWeight(bad), bad) }
+        XCTAssertEqual(BodyMetric.weight.parse("72.5"), 72.5)
+        XCTAssertEqual(BodyMetric.weight.parse(" 72,46 "), 72.5)
+        for bad in ["", "abc", "0", "725", "nan"] { XCTAssertNil(BodyMetric.weight.parse(bad), bad) }
     }
 }
 
@@ -456,5 +456,77 @@ final class PlanTests: XCTestCase {
         XCTAssertNil(try Library.decoded(from: library.encoded()).plans)
         library.setPlan(library.newWorkout(name: "등", exercises: ["데드리프트"]), on: day(24))
         XCTAssertEqual(try Library.decoded(from: library.encoded()).plans, library.plans)
+    }
+}
+
+final class BodyTests: XCTestCase {
+    private let calendar = Calendar.current
+    private func day(_ month: Int, _ day: Int, hour: Int = 9) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour))!
+    }
+
+    func testLatestValuesAndChanges() {
+        var library = Library()
+        XCTAssertNil(library.latest(.weight))
+        library.setBody(BodyRecord(date: day(11, 1), kg: 74, muscle: 33, fatPercent: 20))
+        XCTAssertNil(library.latest(.muscle)?.change)
+        library.setBody(BodyRecord(date: day(11, 10), kg: 73.5))
+        library.setBody(BodyRecord(date: day(12, 1), kg: 73, muscle: 33.4, fatPercent: 18.5))
+        XCTAssertEqual(library.latest(.weight)?.change, -0.5)
+        XCTAssertEqual(library.latest(.muscle)?.value, 33.4)
+        XCTAssertEqual(library.latest(.muscle)?.change, 0.4)
+        XCTAssertEqual(library.latest(.fatMass)?.value, 13.5)
+        XCTAssertNil(library.latest(.visceralFat))
+    }
+
+    func testSavingWeightAgainKeepsMeasurementsOfThatDay() {
+        var library = Library()
+        library.setBody(BodyRecord(date: day(12, 1), kg: 73, muscle: 33, fatPercent: 18))
+        library.setBody(BodyRecord(date: day(12, 1, hour: 20), kg: 73.4, fatPercent: 18.2))
+        XCTAssertEqual(library.bodies, [BodyRecord(date: day(12, 1, hour: 20), kg: 73.4, muscle: 33, fatPercent: 18.2)])
+    }
+
+    func testCheckDayCountsFromLastMeasurementNotWeight() {
+        var library = Library()
+        library.setBody(BodyRecord(date: day(12, 1), kg: 73))
+        XCTAssertNil(library.bodyCheckDay())
+        library.setBody(BodyRecord(date: day(12, 2, hour: 20), kg: 73, muscle: 33))
+        library.setBody(BodyRecord(date: day(12, 9), kg: 72))
+        library.bodyInterval = 7
+        XCTAssertEqual(library.bodyCheckDay(), day(12, 9, hour: 0))
+        XCTAssertEqual(library.nextBodyAlert(after: day(12, 3)), day(12, 9))
+        XCTAssertEqual(library.nextBodyAlert(after: day(12, 9)), day(12, 16))
+        XCTAssertEqual(library.nextBodyAlert(after: day(12, 24)), day(12, 30))
+        library.bodyInterval = 0
+        XCTAssertNil(library.nextBodyAlert(after: day(12, 3)))
+    }
+
+    func testOldWeightOnlyBackupOpens() throws {
+        var library = Library()
+        library.setBody(BodyRecord(date: day(12, 1), kg: 73))
+        let old = String(decoding: try library.encoded(), as: UTF8.self)
+        XCTAssertFalse(old.contains("muscle"))
+        XCTAssertEqual(try Library.decoded(from: Data(old.utf8)).bodies, library.bodies)
+        library.setBody(BodyRecord(date: day(12, 1), kg: 73, muscle: 33, fatPercent: 18, visceralFat: 6))
+        library.bodyInterval = 14
+        XCTAssertEqual(try Library.decoded(from: library.encoded()), library)
+    }
+
+    func testParsingRejectsOutOfRange() {
+        XCTAssertEqual(BodyMetric.fatPercent.parse("18,25"), 18.3)
+        XCTAssertNil(BodyMetric.fatPercent.parse("182"))
+        XCTAssertNil(BodyMetric.visceralFat.parse("60"))
+    }
+
+    func testWeeksRunSundayToSaturday() {
+        let weeks = Weeks()
+        let index = weeks.index(of: day(12, 24))
+        XCTAssertEqual(weeks.days(in: index).map { calendar.component(.day, from: $0) }, [20, 21, 22, 23, 24, 25, 26])
+        XCTAssertEqual(weeks.index(of: day(12, 20, hour: 0)), index)
+        XCTAssertEqual(weeks.index(of: day(12, 26, hour: 23)), index)
+        XCTAssertEqual(weeks.index(of: day(12, 27, hour: 0)), index + 1)
+        XCTAssertEqual(weeks.move(day(12, 24), to: index - 2), day(12, 10))
+        let old = calendar.date(from: DateComponents(year: 2001, month: 1, day: 6))!
+        XCTAssertEqual(weeks.index(of: old), -1)
     }
 }

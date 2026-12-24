@@ -174,7 +174,7 @@ final class SwipeTests: XCTestCase {
     }
 
     func testSavingWeightShowsItInStats() {
-        let app = launch("weight")
+        let app = launch("body")
         let input = app.textFields["체중"]
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         input.tap()
@@ -183,6 +183,64 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["71.4kg"].waitForExistence(timeout: 5))
         app.buttons["닫기"].tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "71.4kg")).firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// 인바디 항목을 넣으면 분석에 보인다. 키보드가 떠 있어도 저장 버튼을 누를 수 있어야 한다.
+    func testSavingBodyMeasurementsShowsThemInStats() {
+        let app = launch("body")
+        XCTAssertTrue(app.textFields["체중"].waitForExistence(timeout: 5))
+        for (name, value) in [("체중", "70.8"), ("골격근량", "35.6"), ("체지방률", "16.3")] {
+            app.textFields[name].tap()
+            app.textFields[name].typeText(value)
+        }
+        XCTAssertTrue(app.buttons["저장"].isHittable)
+        app.buttons["저장"].tap()
+        app.buttons["닫기"].tap()
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "35.6kg", "16.3%")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+    }
+
+    private func dayLabel(_ offset: Int) -> NSPredicate {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ko_KR")
+        formatter.dateFormat = "M월 d일"
+        let label = formatter.string(from: Calendar.current.date(byAdding: .day, value: offset, to: Date())!)
+        return NSPredicate(format: "label == %@ OR label BEGINSWITH %@", label, label + ",")
+    }
+
+    /// 첫 화면의 한 주를 밀면 메뉴는 그대로이고 7일씩 넘어간다.
+    func testSwipingWeekMovesSevenDays() {
+        let app = launch("home")
+        func day(_ offset: Int) -> XCUIElement { app.buttons.matching(dayLabel(offset)).firstMatch }
+        XCTAssertTrue(day(0).waitForExistence(timeout: 5))
+        XCTAssertTrue(day(0).isHittable)
+        day(0).swipeLeft()
+        XCTAssertTrue(day(7).waitForExistence(timeout: 5))
+        XCTAssertTrue(day(7).isHittable)
+        assertSelected("캘린더", in: app)
+        XCTAssertTrue(app.buttons["오늘로"].exists)
+        app.buttons["오늘로"].tap()
+        XCTAssertTrue(app.buttons["오늘로"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(day(0).isHittable)
+        day(0).swipeRight()
+        XCTAssertTrue(day(-7).waitForExistence(timeout: 5))
+        XCTAssertTrue(day(-7).isHittable)
+        assertSelected("캘린더", in: app)
+    }
+
+    /// 전체 캘린더를 펼쳐 다른 날을 고르고 접으면 그 날이 든 주가 보인다.
+    func testFullCalendarOpensAndClosesOnPickedWeek() {
+        let app = launch("home")
+        XCTAssertFalse(app.buttons["다음 달"].exists)
+        app.buttons["전체 캘린더"].tap()
+        app.buttons["다음 달"].tap()
+        let picked = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "월 15일")).firstMatch
+        picked.tap()
+        XCTAssertTrue(app.buttons["+ 운동 계획하기"].exists)
+        app.buttons["한 주만 보기"].tap()
+        XCTAssertTrue(app.buttons["다음 달"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(picked.waitForExistence(timeout: 5))
+        XCTAssertTrue(picked.isHittable)
     }
 
     func testEdgeSwipeKeepsStartedWorkout() {
@@ -238,6 +296,7 @@ final class SwipeTests: XCTestCase {
     /// 다음 달 15일에 계획을 저장하고, 고치고, 지운다.
     func testPlanningAnotherDaySavesPlan() {
         let app = launch("home")
+        app.buttons["전체 캘린더"].tap()
         app.buttons["다음 달"].tap()
         app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "월 15일")).firstMatch.tap()
         planBench(app)

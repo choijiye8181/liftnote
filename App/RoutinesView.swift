@@ -1,14 +1,24 @@
 import SwiftUI
 import WorkoutCore
 
+/// 루틴 이름과 앞쪽 종목의 그림. 나머지 종목은 …으로 줄인다.
 struct RoutineLabel: View {
     let routine: Routine
+    private static let shown = 4
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(routine.name).font(.headline)
-            Text(routine.exercises.joined(separator: " · "))
-                .font(.footnote).foregroundStyle(Color.muted).multilineTextAlignment(.leading)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(routine.name).font(.headline).multilineTextAlignment(.leading)
+            HStack(spacing: 8) {
+                ForEach(Array(routine.exercises.prefix(Self.shown).enumerated()), id: \.offset) { _, exercise in
+                    FigureView(exercise: exercise, size: 52)
+                }
+                if routine.exercises.count > Self.shown {
+                    Image(systemName: "ellipsis").font(.headline).foregroundStyle(Color.muted)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(routine.exercises.joined(separator: ", "))
         }
     }
 }

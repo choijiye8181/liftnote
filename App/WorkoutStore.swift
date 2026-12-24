@@ -216,6 +216,7 @@ final class WorkoutStore: ObservableObject {
     func resume() {
         changed()
         checkIdle()
+        scheduleBodyCheck()
     }
 
     // MARK: 잠금화면 버튼
@@ -245,11 +246,13 @@ final class WorkoutStore: ObservableObject {
     func updateLibrary(_ change: (inout Library) -> Void) {
         change(&library)
         saveLibrary()
+        scheduleBodyCheck()
     }
 
     func replaceLibrary(with new: Library) {
         library = new
         saveLibrary()
+        scheduleBodyCheck()
         changed()
     }
 
@@ -353,11 +356,27 @@ final class WorkoutStore: ObservableObject {
         }
     }
 
-    // MARK: 종료 깜빡함 알림
+    // MARK: 알림
 
-    private func askForNotifications() async {
+    func askForNotifications() async {
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
         scheduleReminder()
+        scheduleBodyCheck()
+    }
+
+    /// 인바디를 다시 잴 날 아침에 알린다. 앱을 열 때마다 다음 날짜로 다시 맞춘다.
+    private func scheduleBodyCheck() {
+        guard savesToDisk else { return }
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ["body"])
+        guard let date = library.nextBodyAlert(after: Date()) else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "인바디 잴 때가 됐어요"
+        content.body = "분석 메뉴에서 골격근량과 체지방률을 기록해 보세요."
+        content.sound = .default
+        let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+        center.add(UNNotificationRequest(identifier: "body", content: content, trigger: trigger))
     }
 
     /// 앱이 완전히 종료돼도 오도록 iOS에 예약한다.
@@ -411,8 +430,11 @@ extension WorkoutStore {
                 }))
         }
         for (i, kg) in [74.2, 73.8, 73.9, 73.1, 72.6].enumerated() {
-            library.setWeight(kg, on: Calendar.current.date(byAdding: .day, value: -32 + i * 8, to: Date())!)
+            library.setBody(BodyRecord(date: Calendar.current.date(byAdding: .day, value: -40 + i * 8, to: Date())!, kg: kg,
+                                       muscle: 32.8 + Double(i) * 0.3, fatPercent: 21.4 - Double(i) * 0.7, visceralFat: i < 3 ? 8 : 7))
         }
+        // 종목이 넷보다 많은 루틴
+        library.routines.append(Routine(name: "전신", exercises: ["스쿼트", "벤치프레스", "바벨 로우", "딥스", "푸시업", "바벨 컬"]))
         if ["workout", "keypad", "rest", "remind", "main", "picker", "maker", "swiped", "reorder"].contains(screen) {
             showsWorkout = screen != "main"
             var w = library.newWorkout(name: "가슴 · 삼두", exercises: library.routines[0].exercises)
@@ -430,7 +452,7 @@ extension WorkoutStore {
         isRestOpen = screen == "rest"
         isReminding = screen == "remind"
         if screen == "summary" { summary = library.logs.last }
-        tab = ["backup": .settings, "settings": .settings, "stats": .stats, "weight": .stats, "report": .stats, "routines": .routines, "editor": .routines][screen] ?? .calendar
+        tab = ["backup": .settings, "settings": .settings, "stats": .stats, "body": .stats, "report": .stats, "routines": .routines, "editor": .routines][screen] ?? .calendar
     }
 }
 #endif

@@ -5,7 +5,7 @@ import WorkoutCore
 struct StatsView: View {
     @EnvironmentObject private var store: WorkoutStore
     private enum Sheet: String, Identifiable {
-        case weight, report
+        case body, report
         var id: Self { self }
     }
 
@@ -30,10 +30,8 @@ struct StatsView: View {
         let best = points.map(\.oneRepMax).max()
         Page {
             Text("분석").font(.title.weight(.black))
-            HStack(spacing: 10) {
-                shortcut("체중", store.library.weights.last.map { "\(formatKg($0.kg))kg" } ?? "기록하기", .weight)
-                shortcut("\(korean(Date(), "M월")) 리포트", "운동 \(stats.logs(inMonthOf: Date()).count)회", .report)
-            }
+            Button { sheet = .body } label: { BodySummary(library: store.library) }.buttonStyle(.plain)
+            shortcut("\(korean(Date(), "M월")) 리포트", "운동 \(stats.logs(inMonthOf: Date()).count)회", .report)
             Chips(values: lifts, selection: $lift) { $0 }
             VStack(alignment: .leading, spacing: 6) {
                 Text("예상 1RM (한 번 들 수 있는 최대 무게)").font(.caption).foregroundStyle(Color.muted)
@@ -67,7 +65,7 @@ struct StatsView: View {
         }
         .sheet(item: $sheet) { sheet in
             switch sheet {
-            case .weight: WeightView()
+            case .body: BodyView()
             case .report: MonthReportView()
             }
         }

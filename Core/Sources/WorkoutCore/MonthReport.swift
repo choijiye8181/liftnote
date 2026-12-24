@@ -1,39 +1,5 @@
 import Foundation
 
-/// 하루에 하나씩 적는 체중
-public struct BodyWeight: Codable, Equatable, Identifiable {
-    public var date: Date
-    public var kg: Double
-    public var id: Date { date }
-
-    public init(date: Date, kg: Double) {
-        self.date = date
-        self.kg = kg
-    }
-}
-
-extension Library {
-    /// 오래된 것부터
-    public var weights: [BodyWeight] { bodyWeights ?? [] }
-
-    /// 같은 날에 다시 적으면 바꾼다.
-    public mutating func setWeight(_ kg: Double, on date: Date, calendar: Calendar = .current) {
-        let others = weights.filter { !calendar.isDate($0.date, inSameDayAs: date) }
-        bodyWeights = (others + [BodyWeight(date: date, kg: kg)]).sorted { $0.date < $1.date }
-    }
-
-    public mutating func removeWeight(_ weight: BodyWeight) {
-        bodyWeights = weights.filter { $0 != weight }
-    }
-}
-
-/// "72.5", "72,5" → 72.5. 사람의 체중으로 볼 수 없으면 nil.
-public func parseWeight(_ text: String) -> Double? {
-    let text = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
-    guard let kg = Double(text), (20...300).contains(kg) else { return nil }
-    return (kg * 10).rounded() / 10
-}
-
 /// 한 달치 합계
 public struct MonthTotals: Equatable {
     public var workouts = 0
@@ -76,7 +42,7 @@ extension Stats {
             records.append(record)
         }
 
-        let weights = library.weights
+        let weights = library.bodies
         let inMonth = weights.filter { calendar.isDate($0.date, equalTo: date, toGranularity: .month) }
         var weight: (start: Double, end: Double)?
         if let first = inMonth.first, let last = inMonth.last {
