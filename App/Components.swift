@@ -16,6 +16,8 @@ struct Page<Content: View>: View {
                 .padding(20)
                 .padding(.bottom, hasBar ? barHeight : 0)
         }
+        // 내리면 글자가 폰의 시계와 겹치지 않게 맨 위를 바탕색으로 가린다.
+        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Color.page) }
     }
 }
 

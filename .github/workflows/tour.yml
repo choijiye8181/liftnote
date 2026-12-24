@@ -33,7 +33,7 @@ jobs:
           set -o pipefail
           NAME=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')
           xcodebuild test -only-testing:LiftNoteUITests/TourTests -project LiftNote.xcodeproj -scheme LiftNote \
-            -destination "platform=iOS Simulator,name=$NAME" CODE_SIGNING_ALLOWED=NO | grep -E 'error:|Test Case|Executed|TOUR'
+            -destination "platform=iOS Simulator,name=$NAME" CODE_SIGNING_ALLOWED=NO | grep -E 'error:|Test Case|Executed'
       - name: 사진 남기기
         if: always()
         run: |

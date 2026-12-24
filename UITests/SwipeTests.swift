@@ -478,7 +478,11 @@ final class SwipeTests: XCTestCase {
     func testPickingIconForOwnExercise() {
         let app = launch("maker")
         let cable = app.buttons["케이블 아이콘"]
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        // 느린 서버에서는 화면이 올라오는 동안 키보드가 저절로 열리지 않을 때가 있다.
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 10) {
+            app.textFields.matching(NSPredicate(format: "placeholderValue BEGINSWITH %@", "운동 이름")).firstMatch.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        }
         // 새 시뮬레이터는 키보드를 처음 열 때 사용법 안내가 덮여 글자가 들어가지 않는다.
         let tip = app.buttons["Continue"]
         if tip.waitForExistence(timeout: 3) { tip.tap() }

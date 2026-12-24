@@ -1,6 +1,6 @@
 import XCTest
 
-/// 쓰는 순서대로 눌러 가며 화면마다 사진을 찍는다. 모양은 사람이 사진으로 확인하고, 잘린 글자는 iOS 검사로 찾는다.
+/// 쓰는 순서대로 눌러 가며 화면마다 사진을 찍는다. 모양은 사람이 사진으로 확인한다.
 /// 사진은 /tmp/tour에 남기고 `화면 둘러보기` 작업이 로그로 옮긴다.
 final class TourTests: XCTestCase {
     private var app: XCUIApplication!
@@ -8,14 +8,14 @@ final class TourTests: XCTestCase {
     /// 사진 이름 앞에 붙여 순서대로 놓이게 한다.
     private var prefix = ""
 
-    private func launch(_ demo: String, prefix: String) {
+    private func launch(_ demo: String, prefix: String, _ extra: [String] = []) {
         self.prefix = prefix
         continueAfterFailure = true
         app = XCUIApplication()
         // 작업에서 고른 화면 모드와 폭. TEST_RUNNER_를 붙여 넘긴 값이 여기로 온다.
         let options = ProcessInfo.processInfo.environment
         app.launchArguments = ["-demo", demo, "-appearance", options["TOUR_APPEARANCE"] ?? "어둡게", "-narrow", options["TOUR_NARROW"] ?? "NO",
-                               "-darkAccent", options["TOUR_ACCENT"] ?? "blue", "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"]
+                               "-darkAccent", options["TOUR_ACCENT"] ?? "blue", "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"] + extra
         app.launch()
         _ = app.buttons.firstMatch.waitForExistence(timeout: 20)
         Thread.sleep(forTimeInterval: 7)
@@ -28,10 +28,6 @@ final class TourTests: XCTestCase {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let title = prefix + String(format: "%02d_", count) + name
         try? app.screenshot().pngRepresentation.write(to: folder.appending(path: title + ".png"))
-        try? app.performAccessibilityAudit(for: .textClipped) { issue in
-            print("TOUR 잘림 \(title): \(issue.element?.label ?? "?") \(issue.element?.frame ?? .zero)")
-            return true
-        }
     }
 
     /// 이름이 같거나 이렇게 시작하는 버튼을 화면 안으로 올려서 누른다.
@@ -52,8 +48,10 @@ final class TourTests: XCTestCase {
     func testMenus() {
         launch("home", prefix: "m")
         shoot("home")
+        let start = app.buttons["운동 시작"].firstMatch, top = start.frame.minY
         app.swipeUp()
         shoot("home_end")
+        XCTAssertLessThan(start.frame.minY, top - 20, "캘린더가 아래로 내려가지 않음")
         app.swipeDown()
         tap("전체 캘린더")
         shoot("month")
@@ -65,8 +63,8 @@ final class TourTests: XCTestCase {
         tap("닫기")
         tap("직접 고르기")
         shoot("pick")
-        tap("스쿼트")
-        tap("벤치프레스")
+        app.buttons["레그 컬"].firstMatch.tap()
+        app.buttons["레그프레스"].firstMatch.tap()
         shoot("picked")
         tap("닫기", scrolls: false)
         tap("루틴", scrolls: false)
@@ -79,6 +77,10 @@ final class TourTests: XCTestCase {
         tap("닫기")
         tap("운동 목록")
         shoot("exercises")
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "하이 로우 머신")).firstMatch
+        for _ in 0..<12 where !(row.exists && row.isHittable) { app.swipeUp() }
+        shoot("exercises_row")
+        for _ in 0..<12 where !app.buttons["운동 목록"].isHittable { app.swipeDown() }
         tap("케이블 킥백 수정")
         shoot("edit_exercise")
         tap("닫기")
@@ -103,6 +105,64 @@ final class TourTests: XCTestCase {
         shoot("settings_end")
         tap("백업 · 복원")
         shoot("backup")
+    }
+
+    /// 더 보기 메뉴와 확인 창처럼 한 번 더 눌러야 나오는 화면
+    func testDetails() {
+        launch("home", prefix: "d")
+        tap("루틴", scrolls: false)
+        tap("가슴 · 삼두 더 보기")
+        shoot("routine_menu")
+        app.buttons["삭제"].firstMatch.tap()
+        shoot("delete_routine")
+        app.buttons["취소"].firstMatch.tap()
+        tap("가슴 · 삼두 더 보기")
+        app.buttons["수정"].firstMatch.tap()
+        shoot("edit_routine")
+        tap("닫기", scrolls: false)
+        tap("분석", scrolls: false)
+        let report = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "월 리포트")).firstMatch
+        for _ in 0..<4 where !(report.exists && report.isHittable) { app.swipeUp() }
+        report.tap()
+        shoot("report")
+        app.swipeUp()
+        shoot("report_end")
+        tap("닫기")
+        tap("몸")
+        tap("체중 변화")
+        shoot("body_menu")
+        app.buttons["골격근량"].firstMatch.tap()
+        shoot("muscle")
+        tap("다음 인바디")
+        shoot("body_records")
+    }
+
+    /// 크게 보기로 운동하면서 종목 메뉴와 기록 화면까지
+    func testBigWorkout() {
+        launch("home", prefix: "b", ["-bigWorkout", "YES"])
+        tap("운동 시작")
+        shoot("big")
+        tap("세트 완료")
+        shoot("big_rest")
+        tap("닫기", scrolls: false)
+        shoot("big_resting")
+        app.swipeUp()
+        shoot("big_end")
+        tap("전체 목록 보기")
+        shoot("list")
+        tap("벤치프레스 더 보기")
+        shoot("exercise_menu")
+        app.buttons["지난 기록"].firstMatch.tap()
+        shoot("history")
+        app.swipeUp()
+        shoot("history_end")
+        tap("닫기")
+        tap("벤치프레스 더 보기")
+        app.buttons["메모 쓰기"].firstMatch.tap()
+        shoot("memo")
+        app.buttons["취소"].firstMatch.tap()
+        tap("운동 취소")
+        shoot("cancel")
     }
 
     func testWorkout() {

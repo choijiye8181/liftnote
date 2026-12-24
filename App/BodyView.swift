@@ -218,22 +218,32 @@ struct BodyStats: View {
                 .frame(height: 18)
                 .clipShape(Capsule())
                 .accessibilityHidden(true)
-                HStack(spacing: 6) {
-                    ForEach(items, id: \.0) { name, kg, color in
-                        HStack(spacing: 5) {
-                            RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 11, height: 11)
-                            Text(name).foregroundStyle(Color.muted)
-                            Text("\(formatKg(kg))kg").fontWeight(.bold)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                // 좁은 화면에서는 무게를 이름 아래에 적는다.
+                ViewThatFits(in: .horizontal) {
+                    legend(items, AnyLayout(HStackLayout(spacing: 5)))
+                    legend(items, AnyLayout(VStackLayout(alignment: .leading, spacing: 2)))
                 }
-                .font(.caption).lineLimit(1).minimumScaleFactor(0.7)
+                .font(.caption).lineLimit(1)
             } else {
                 Text("골격근량과 체지방률을 함께 적으면 나와요.").font(.footnote).foregroundStyle(Color.muted)
             }
         }
         .card()
+    }
+
+    private func legend(_ items: [(String, Double, Color)], _ layout: AnyLayout) -> some View {
+        HStack(spacing: 0) {
+            ForEach(items, id: \.0) { name, kg, color in
+                if name != items.first?.0 { Spacer(minLength: 8) }
+                layout {
+                    HStack(spacing: 5) {
+                        RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 11, height: 11)
+                        Text(name).foregroundStyle(Color.muted)
+                    }
+                    Text("\(formatKg(kg))kg").fontWeight(.bold)
+                }
+            }
+        }
     }
 }
 

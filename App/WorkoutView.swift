@@ -263,13 +263,21 @@ struct WorkoutView: View {
         if let set = exercise.sets.first(where: { !$0.done }) ?? exercise.sets.last, set.kg + Double(set.reps) + Double(set.seconds ?? 0) > 0 {
             details.append(set.kg > 0 ? "\(formatKg(exercise.sets.map(\.kg).max() ?? 0))kg" : set.longText)
         }
-        if !memo.isEmpty { details.append("메모: \(memo)") }
+        let detail = details.joined(separator: " · ")
         return HStack(spacing: 0) {
             HStack(spacing: 12) {
                 FigureView(exercise: exercise.name, size: 48, isAnimated: !workout.isStarted)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(exercise.name).font(.callout.weight(.bold))
-                    Text(details.joined(separator: " · ")).font(.caption).foregroundStyle(Color.muted).lineLimit(1)
+                    // 메모까지 한 줄에 안 들어가면 메모를 아랫줄로 내린다.
+                    ViewThatFits(in: .horizontal) {
+                        Text(memo.isEmpty ? detail : "\(detail) · 메모: \(memo)")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(detail)
+                            if !memo.isEmpty { Text("메모: \(memo)") }
+                        }
+                    }
+                    .font(.caption).foregroundStyle(Color.muted).lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
