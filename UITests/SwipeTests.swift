@@ -474,6 +474,17 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["세트 완료"].waitForExistence(timeout: 5))
     }
 
+    /// 디스플레이 확대를 켠 폰의 크게 보기에서도 세트 완료 버튼이 아래 바에 가려지지 않는다.
+    func testBigCompleteButtonStaysAboveBarOnNarrowScreen() {
+        let app = launch("big", ["-narrow", "YES"])
+        let complete = app.buttons["세트 완료"]
+        let bar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "휴식")).firstMatch
+        XCTAssertTrue(complete.waitForExistence(timeout: 10))
+        XCTAssertTrue(bar.exists)
+        let fits = expectation(for: NSPredicate { _, _ in bar.frame.maxX <= 320 && complete.frame.maxY <= bar.frame.minY }, evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [fits], timeout: 20), .completed, "\(complete.frame) \(bar.frame)")
+    }
+
     /// 내 운동을 만들 때 고른 기구 아이콘이 남는다.
     func testPickingIconForOwnExercise() {
         let app = launch("maker")

@@ -80,7 +80,9 @@ final class TourTests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "하이 로우 머신")).firstMatch
         for _ in 0..<12 where !(row.exists && row.isHittable) { app.swipeUp() }
         shoot("exercises_row")
-        for _ in 0..<12 where !app.buttons["케이블 킥백 수정"].exists { app.swipeDown() }
+        // 다시 열어 맨 위로 간다.
+        tap("내 루틴")
+        tap("운동 목록")
         tap("케이블 킥백 수정")
         shoot("edit_exercise")
         tap("닫기")
@@ -149,6 +151,9 @@ final class TourTests: XCTestCase {
         shoot("big_resting")
         app.swipeUp()
         shoot("big_end")
+        tap("다음 종목")
+        app.swipeDown()
+        shoot("big_memo")
         tap("전체 목록 보기")
         shoot("list")
         tap("벤치프레스 더 보기")
@@ -157,11 +162,12 @@ final class TourTests: XCTestCase {
         shoot("history")
         app.swipeUp()
         shoot("history_end")
+        for _ in 0..<5 where !app.buttons["닫기"].firstMatch.isHittable { app.swipeDown(velocity: .slow) }
         tap("닫기")
         tap("벤치프레스 더 보기")
         app.buttons["메모 쓰기"].firstMatch.tap()
         shoot("memo")
-        app.buttons["취소"].firstMatch.tap()
+        app.alerts.buttons["취소"].firstMatch.tap()
         tap("운동 취소")
         shoot("cancel")
     }
