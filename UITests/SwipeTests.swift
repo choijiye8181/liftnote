@@ -480,9 +480,13 @@ final class SwipeTests: XCTestCase {
         // 이름이 길고 메모까지 있는 종목
         let app = launch("resting", ["-narrow", "YES", "-bigWorkout", "YES"])
         let next = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "다음 종목")).firstMatch
-        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        // 좁은 화면으로 바뀐 뒤, 아래 바에 걸친 카드를 끌어 올려서 누른다.
+        checkCompleteButton(app)
+        app.swipeUp()
         next.tap()
-        XCTAssertTrue(app.staticTexts["의자 3번"].waitForExistence(timeout: 10) || app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "의자 3번")).firstMatch.exists)
+        let memo = app.buttons["인클라인 벤치프레스 메모 의자 3번"]
+        XCTAssertTrue(memo.waitForExistence(timeout: 10), app.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " | "))
+        app.swipeDown()
         checkCompleteButton(app)
     }
 
@@ -493,6 +497,7 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(bar.exists)
         let fits = expectation(for: NSPredicate { _, _ in bar.frame.maxX <= 320 && complete.frame.maxY <= bar.frame.minY }, evaluatedWith: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [fits], timeout: 20), .completed, "\(complete.frame) \(bar.frame)")
+        print("Test Case 확인용 버튼 \(complete.frame) 바 \(bar.frame)")
     }
 
     /// 내 운동을 만들 때 고른 기구 아이콘이 남는다.
