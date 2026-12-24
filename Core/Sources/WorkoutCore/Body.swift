@@ -1,7 +1,7 @@
 import Foundation
 
 /// 하루에 하나씩 적는 체중과 인바디 결과. 체중만 적던 예전 저장·백업 파일도 읽을 수 있게 나머지는 선택 항목이다.
-public struct BodyRecord: Codable, Equatable, Identifiable {
+public struct BodyRecord: Codable, Equatable, Identifiable, Sendable {
     public var date: Date
     public var kg: Double
     /// 골격근량(kg)

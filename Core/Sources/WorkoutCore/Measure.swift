@@ -1,7 +1,7 @@
 import Foundation
 
 /// 종목마다 세트에 적는 것
-public enum Measure: String, Codable, CaseIterable {
+public enum Measure: String, Codable, CaseIterable, Sendable {
     /// 무게와 횟수
     case weight
     /// 맨몸 운동. 횟수만 적고, 원하면 무게를 더한다.

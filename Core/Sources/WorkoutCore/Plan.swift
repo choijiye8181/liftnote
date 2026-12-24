@@ -1,7 +1,7 @@
 import Foundation
 
 /// 날짜를 정해 미리 짜 둔 운동. 하루에 하나만 둔다.
-public struct WorkoutPlan: Codable, Equatable, Identifiable {
+public struct WorkoutPlan: Codable, Equatable, Identifiable, Sendable {
     public var id = UUID()
     public var date: Date
     public var name: String

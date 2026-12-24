@@ -103,7 +103,7 @@ struct BackupView: View {
     private func restore() async throws {
         if !drive.isConnected { try await drive.connect(using: webSession) }
         guard let file = try await drive.findBackup() else { throw GoogleDrive.Failure.noBackup }
-        pending = try Library.decoded(from: await drive.download(file))
+        pending = try await drive.read(file)
     }
 
     private func run(_ work: @escaping @MainActor () async throws -> Void) {

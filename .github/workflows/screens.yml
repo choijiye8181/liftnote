@@ -5,7 +5,7 @@ on:
     inputs:
       screens:
         description: 찍을 화면
-        default: home repeat month plan ahead workout cardio resting big done keypad rest remind picker maker routines exercises editor settings backup stats strength body record report summary history edit
+        default: home repeat month plan ahead workout cardio resting fill big done keypad rest remind picker maker routines exercises editor settings backup stats strength body record report summary history edit
       appearance:
         description: 화면 모드 (light, dark)
         default: light

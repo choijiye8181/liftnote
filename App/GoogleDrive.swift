@@ -78,11 +78,11 @@ final class GoogleDrive: ObservableObject {
     func backUp(_ library: Library, overwrite: Bool, using session: WebAuthenticationSession) async throws -> Library? {
         if !isConnected { try await connect(using: session) }
         let file = try await findBackup()
-        if !overwrite, let file, let remote = try? Library.decoded(from: await download(file)),
+        if !overwrite, let file, let remote = try? await read(file),
            library.missingLogs(from: remote, deleted: AutoBackup.shared.deleted) > 0 {
             return remote
         }
-        try await upload(library.encoded(), replacing: file)
+        try await upload(encoded(library), replacing: file)
         return nil
     }
 
@@ -90,10 +90,20 @@ final class GoogleDrive: ObservableObject {
     func backUpAutomatically(_ library: Library, deleted: Set<UUID>) async throws {
         let file = try await findBackup()
         if let file {
-            let missing = library.missingLogs(from: try Library.decoded(from: await download(file)), deleted: deleted)
+            let missing = library.missingLogs(from: try await read(file), deleted: deleted)
             guard missing == 0 else { throw Failure.unknownLogs(missing) }
         }
-        try await upload(library.encoded(), replacing: file)
+        try await upload(encoded(library), replacing: file)
+    }
+
+    // 백업 파일을 읽고 만드는 동안 화면이 멈추지 않게 따로 한다.
+    func read(_ file: RemoteFile) async throws -> Library {
+        let data = try await download(file)
+        return try await Task.detached { try Library.decoded(from: data) }.value
+    }
+
+    private func encoded(_ library: Library) async throws -> Data {
+        try await Task.detached { try library.encoded() }.value
     }
 
     static func message(for error: Error) -> String {

@@ -44,6 +44,8 @@ final class WorkoutStore: ObservableObject {
     private let workoutKey = "workout"
     private let libraryURL = URL.applicationSupportDirectory.appending(path: "library.json")
     private var savesToDisk = true
+    /// 기록이 몇 년 쌓이면 저장에 0.1초쯤 걸리므로 화면이 멈추지 않게 따로 저장한다. 바뀐 순서대로 하나씩 한다.
+    private let saving = DispatchQueue(label: "library", qos: .userInitiated)
 
     private init() {
         #if DEBUG
@@ -218,6 +220,8 @@ final class WorkoutStore: ObservableObject {
                 $0.logs.append(log)
                 if let planned { $0.removePlan(on: planned) }
             }
+            // 하던 운동을 지우기 전에 기록부터 확실히 남긴다.
+            waitForSave()
             summary = log
             tab = .calendar
         }
@@ -264,6 +268,7 @@ final class WorkoutStore: ObservableObject {
                 return
             }
         }
+        waitForSave()
         UIApplication.shared.endBackgroundTask(task)
         exit(0)
     }
@@ -346,14 +351,23 @@ final class WorkoutStore: ObservableObject {
 
     private func saveLibrary() {
         guard savesToDisk else { return }
-        do {
-            try FileManager.default.createDirectory(
-                at: libraryURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try library.encoded().write(to: libraryURL, options: .atomic)
-        } catch {
-            problem = "기록을 저장하지 못했습니다: \(error.localizedDescription)"
+        let library = library, url = libraryURL
+        let task = UIApplication.shared.beginBackgroundTask()
+        saving.async {
+            var failure: String?
+            do {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try library.encoded().write(to: url, options: .atomic)
+            } catch { failure = error.localizedDescription }
+            Task { @MainActor [failure] in
+                if let failure { self.problem = "기록을 저장하지 못했습니다: \(failure)" }
+                UIApplication.shared.endBackgroundTask(task)
+            }
         }
     }
+
+    /// 맡겨 둔 저장이 끝날 때까지 기다린다.
+    private func waitForSave() { saving.sync {} }
 
     // MARK: 반영
 
@@ -526,6 +540,13 @@ extension WorkoutStore {
                     })
                 }))
         }
+        // 몇 년 쓴 뒤의 속도를 본다.
+        for i in 0..<UserDefaults.standard.integer(forKey: "oldLogs") {
+            let routine = library.routines[i % 3]
+            library.logs.append(WorkoutLog(
+                date: Calendar.current.date(byAdding: .day, value: -36 - i * 2, to: Date())!, name: routine.name, seconds: 3000,
+                exercises: routine.exercises.map { LoggedExercise(name: $0, sets: [10, 9, 8].map { WorkoutSet(kg: 40, reps: $0, done: true) }) }))
+        }
         for (i, kg) in [74.2, 73.8, 73.9, 73.1, 72.6].enumerated() {
             library.setBody(BodyRecord(date: Calendar.current.date(byAdding: .day, value: -40 + i * 8, to: Date())!, kg: kg,
                                        muscle: [32.8, 33.1, 33.4, 33.7, 34][i], fatPercent: [21.4, 20.7, 20, 19.3, 18.6][i], visceralFat: i < 3 ? 8 : 7))
@@ -559,7 +580,7 @@ extension WorkoutStore {
             workout?.run(at: Date(timeIntervalSinceNow: -1504))
             while let next = workout?.next { workout?.complete(next, at: Date()) }
         }
-        if ["workout", "keypad", "rest", "remind", "main", "picker", "maker", "swiped", "reorder", "resting", "history"].contains(screen) {
+        if ["workout", "keypad", "rest", "remind", "main", "picker", "maker", "swiped", "reorder", "resting", "history", "fill"].contains(screen) {
             showsWorkout = screen != "main"
             var w = library.newWorkout(name: "가슴 · 삼두", exercises: library.routines[0].exercises)
             w.run(at: Date(timeIntervalSinceNow: -2535))

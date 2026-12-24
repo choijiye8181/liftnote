@@ -1,6 +1,6 @@
 import Foundation
 
-public struct LoggedExercise: Codable, Equatable {
+public struct LoggedExercise: Codable, Equatable, Sendable {
     public var name: String
     public var sets: [WorkoutSet]
 
@@ -11,7 +11,7 @@ public struct LoggedExercise: Codable, Equatable {
 }
 
 /// 끝난 운동 한 번의 기록
-public struct WorkoutLog: Codable, Equatable, Identifiable {
+public struct WorkoutLog: Codable, Equatable, Identifiable, Sendable {
     public var id = UUID()
     public var date: Date
     public var name: String
@@ -29,7 +29,7 @@ public struct WorkoutLog: Codable, Equatable, Identifiable {
     public var setCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
 }
 
-public struct Routine: Codable, Equatable, Identifiable {
+public struct Routine: Codable, Equatable, Identifiable, Sendable {
     public var id = UUID()
     public var name: String
     public var exercises: [String]
@@ -42,11 +42,11 @@ public struct Routine: Codable, Equatable, Identifiable {
     }
 }
 
-public enum BodyPart: String, Codable, CaseIterable {
+public enum BodyPart: String, Codable, CaseIterable, Sendable {
     case chest = "가슴", back = "등", legs = "하체", shoulders = "어깨", arms = "팔", core = "복근", other = "기타"
 }
 
-public struct CatalogExercise: Codable, Equatable {
+public struct CatalogExercise: Codable, Equatable, Sendable {
     public var name: String
     public var part: BodyPart
     /// 직접 만든 종목에 고른 기구 아이콘. 아이콘이 없던 예전 파일도 읽을 수 있게 선택 항목으로 둔다.
@@ -63,7 +63,7 @@ public struct CatalogExercise: Codable, Equatable {
 }
 
 /// 앱에 저장되는 모든 데이터. 백업 파일의 내용이기도 하다.
-public struct Library: Codable, Equatable {
+public struct Library: Codable, Equatable, Sendable {
     public var version = 1
     public var logs: [WorkoutLog] = []
     public var routines: [Routine]
@@ -108,9 +108,16 @@ public struct Library: Codable, Equatable {
 
     /// 가장 최근에 그 종목을 한 기록
     public func lastSets(of name: String) -> [WorkoutSet]? {
-        logs.filter { log in log.exercises.contains { $0.name == name } }
-            .max { $0.date < $1.date }?
-            .exercises.first { $0.name == name }?.sets
+        lastLog(of: name)?.sets(of: name)
+    }
+
+    func lastLog(of name: String) -> WorkoutLog? {
+        // 기록은 대개 날짜순이라 뒤에서부터 보면 나머지는 날짜만 견주고 넘어간다.
+        var last: WorkoutLog?
+        for log in logs.reversed() where last.map({ $0.date < log.date }) ?? true {
+            if log.exercises.contains(where: { $0.name == name }) { last = log }
+        }
+        return last
     }
 
     /// 지난번에 적은 것을 채운 새 종목
@@ -119,7 +126,9 @@ public struct Library: Codable, Equatable {
     }
 
     public func newWorkout(name: String, exercises: [String]) -> Workout {
-        Workout(name: name, exercises: exercises.map(newExercise))
+        var workout = Workout(name: name, exercises: exercises.map(newExercise))
+        workout.filledFrom = commonLastLog(of: workout)
+        return workout
     }
 
     /// 고른 종목이 저장한 루틴과 같으면 그 루틴 이름, 아니면 부위로 지은 이름. 예: "가슴 · 팔"
@@ -142,7 +151,9 @@ public struct Library: Codable, Equatable {
 
     /// 지난 기록의 종목·세트·무게를 그대로 가져온 새 운동
     public func newWorkout(repeating log: WorkoutLog) -> Workout {
-        Workout(name: log.name, exercises: log.exercises.map { exercise($0.name, sets: $0.sets) })
+        var workout = Workout(name: log.name, exercises: log.exercises.map { exercise($0.name, sets: $0.sets) })
+        workout.filledFrom = log.id
+        return workout
     }
 
     // MARK: 백업

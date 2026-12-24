@@ -311,6 +311,70 @@ final class MeasureTests: XCTestCase {
         XCTAssertEqual(Stats(library).logs(on: now).count, 2)
     }
 
+    // MARK: 지난 날짜로 채우기
+
+    private func past(_ days: Int, _ name: String, _ exercises: [(String, Double, Int, Int)]) -> WorkoutLog {
+        WorkoutLog(date: now.addingTimeInterval(-Double(days) * 86400), name: name, seconds: 60, exercises: exercises.map { name, kg, reps, count in
+            LoggedExercise(name: name, sets: Array(repeating: WorkoutSet(kg: kg, reps: reps, done: true), count: count))
+        })
+    }
+
+    private func chestLibrary() -> Library {
+        var library = Library()
+        library.logs = [
+            past(7, "가슴", [("벤치프레스", 60, 12, 3)]),
+            past(3, "가슴", [("벤치프레스", 80, 5, 5), ("덤벨 플라이", 16, 10, 3)]),
+            past(9, "등", [("랫풀다운", 50, 10, 3)]),
+        ]
+        return library
+    }
+
+    func testRefillKeepsCompletedSets() {
+        let library = chestLibrary()
+        var workout = library.newWorkout(name: "가슴", exercises: ["벤치프레스", "덤벨 플라이", "푸시업"])
+        XCTAssertEqual(workout.filledFrom, library.logs[1].id)
+        workout.complete(.init(exercise: 0, set: 0), at: now)
+        library.refill(&workout, from: library.logs[0])
+        XCTAssertEqual(workout.exercises[0].sets.map(\.kg), [80, 60, 60])
+        XCTAssertEqual(workout.exercises[0].sets.map(\.done), [true, false, false])
+        // 그날 하지 않은 종목은 가장 최근 것, 한 적이 없는 종목은 그대로
+        XCTAssertEqual(workout.exercises[1].sets.map(\.kg), [16, 16, 16])
+        XCTAssertEqual(workout.exercises[2].sets.count, 1)
+        XCTAssertEqual(library.previousSets(of: "벤치프레스", in: workout)?.first?.kg, 60)
+        XCTAssertEqual(library.previousSets(of: "덤벨 플라이", in: workout)?.first?.kg, 16)
+        // 다시 마지막 기록으로
+        library.refill(&workout, from: library.logs[1])
+        XCTAssertEqual(workout.exercises[0].sets.map(\.reps), [5, 5, 5, 5, 5])
+    }
+
+    func testRefillLeavesFinishedExerciseAndEndsUselessRest() {
+        let library = chestLibrary()
+        var workout = library.newWorkout(repeating: library.logs[0])
+        XCTAssertEqual(workout.filledFrom, library.logs[0].id)
+        for set in 0..<3 { workout.complete(.init(exercise: 0, set: set), at: now) }
+        library.refill(&workout, from: library.logs[1])
+        XCTAssertEqual(workout.exercises[0].sets.count, 3)
+        // 남은 세트가 그날에는 없었으면 할 세트가 없어지고 휴식도 끝난다.
+        workout = library.newWorkout(name: "가슴", exercises: ["벤치프레스"])
+        for set in 0..<4 { workout.complete(.init(exercise: 0, set: set), at: now) }
+        XCTAssertNotNil(workout.restEndsAt)
+        library.refill(&workout, from: library.logs[0])
+        XCTAssertEqual(workout.exercises[0].sets.count, 4)
+        XCTAssertNil(workout.restEndsAt)
+    }
+
+    func testPastLogsAreSameNameNewestFirstUpToTwenty() {
+        var library = chestLibrary()
+        let workout = library.newWorkout(name: "가슴", exercises: ["벤치프레스"])
+        XCTAssertEqual(library.pastLogs(for: workout).map(\.id), [library.logs[1].id, library.logs[0].id])
+        library.logs += (10..<40).map { past($0, "가슴", [("벤치프레스", 50, 10, 3)]) }
+        XCTAssertEqual(library.pastLogs(for: workout).count, 20)
+        XCTAssertEqual(library.pastLogs(for: workout).first?.id, library.logs[1].id)
+        // 다른 날 다른 이름으로 더 최근에 했으면 한 날의 기록이라고 하지 않는다.
+        library.logs.append(past(1, "전신", [("벤치프레스", 70, 8, 3)]))
+        XCTAssertNil(library.newWorkout(name: "가슴", exercises: ["벤치프레스"]).filledFrom)
+    }
+
     func testRoutineKeepsEachExerciseOnce() {
         XCTAssertEqual(["스쿼트", "레그 컬", "스쿼트"].withoutRepeats, ["스쿼트", "레그 컬"])
     }

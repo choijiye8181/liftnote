@@ -147,6 +147,8 @@ struct WorkoutView: View {
     @State private var deleting: Exercise?
     /// 지난 기록을 보고 있는 종목
     @State private var historyOf: Exercise?
+    /// 채울 지난 날짜를 고르는 중인지
+    @State private var isFilling = UserDefaults.standard.string(forKey: "demo") == "fill"
     /// 펼친 종목
     @State private var opened: UUID?
 
@@ -160,6 +162,12 @@ struct WorkoutView: View {
                 WorkoutHeader(workout: workout, back: back)
                 if let showBig {
                     Button("크게 보기", action: showBig).buttonStyle(FilledButton(background: .soft, foreground: .accentText, height: 44))
+                }
+                PastFillRow(workout: workout) {
+                    // 채우면 세트 수가 바뀔 수 있어 위치로 가리키는 것을 먼저 닫는다.
+                    field = nil
+                    openRow = nil
+                    isFilling = true
                 }
                 if workout.exercises.count > 1, !workout.isStarted {
                     Text("종목 이름을 꾹 누른 채 끌면 순서를 바꿀 수 있어요.").font(.caption).foregroundStyle(Color.muted)
@@ -213,6 +221,7 @@ struct WorkoutView: View {
         }
         .sheet(item: $restSetting) { RestSettingView(name: $0.name).presentationDetents([.height(340)]) }
         .sheet(item: $editing) { ExerciseEditor(name: $0.name) }
+        .sheet(isPresented: $isFilling) { PastFillView(workout: workout) }
         .sheet(item: $historyOf) { ExerciseHistoryView(name: $0.name) }
         #if DEBUG
         .onAppear { if UserDefaults.standard.string(forKey: "demo") == "history" { historyOf = workout.exercises.first } }
@@ -279,7 +288,7 @@ struct WorkoutView: View {
 
     private func exerciseCard(_ index: Int, _ exercise: Exercise, _ handle: ReorderHandle) -> some View {
         let memo = store.library.memo(for: exercise.name)
-        let last = store.library.lastSets(of: exercise.name)
+        let last = store.library.previousSets(of: exercise.name, in: workout)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 4) {
                 HStack(spacing: 12) {

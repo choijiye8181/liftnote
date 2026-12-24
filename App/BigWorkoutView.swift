@@ -45,7 +45,7 @@ struct BigWorkoutView: View {
     @ViewBuilder private func set(_ position: Workout.Position) -> some View {
         let exercise = workout.exercises[position.exercise]
         let isDone = exercise.sets[position.set].done
-        let last = store.library.lastSets(of: exercise.name)
+        let last = store.library.previousSets(of: exercise.name, in: workout)
         let memo = store.library.memo(for: exercise.name)
         let isNext = position == workout.next
         HStack(spacing: 16) {

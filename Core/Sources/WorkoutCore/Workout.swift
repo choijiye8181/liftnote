@@ -1,7 +1,7 @@
 import Foundation
 
 /// 한 세트의 무게·횟수·완료 여부. 버티기와 유산소는 시간과 거리를 적는다.
-public struct WorkoutSet: Codable, Equatable {
+public struct WorkoutSet: Codable, Equatable, Sendable {
     public var kg: Double
     public var reps: Int
     public var done: Bool
@@ -73,6 +73,8 @@ public struct Workout: Codable, Equatable {
     public var exercises: [Exercise]
     /// 캘린더에서 날짜를 정해 짠 계획이면 그 날짜
     public var plannedFor: Date?
+    /// 세트를 채워 온 지난 기록. 종목마다 다른 날에서 가져왔으면 nil
+    public var filledFrom: UUID?
     /// ‘운동 시작’을 누른 시각. 준비 중이면 nil.
     public private(set) var startedAt: Date?
     public private(set) var restStartedAt: Date?

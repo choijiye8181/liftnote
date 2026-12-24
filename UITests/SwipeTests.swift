@@ -514,6 +514,44 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["1세트 거리 4.2"].exists)
     }
 
+    /// 지난 날짜를 고르면 남은 세트만 그날 것으로 바뀌고, 완료한 세트는 그대로다.
+    func testFillingFromPastDay() {
+        let app = launch("workout")
+        let change = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "지난 기록 변경")).firstMatch
+        XCTAssertTrue(change.waitForExistence(timeout: 5))
+        XCTAssertTrue(change.label.contains("마지막 기록으로 채움"))
+        XCTAssertTrue(app.buttons["2세트 무게 70"].exists)
+        change.tap()
+        let day = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "67.5kg × 10회")).firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 5))
+        day.tap()
+        XCTAssertTrue(app.buttons["2세트 무게 67.5"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["1세트 무게 70"].exists)
+        XCTAssertFalse(change.label.contains("마지막"))
+    }
+
+    /// 기록이 600개 더 있어도 지난 날짜 목록이 뜨는 시간이 거의 늘지 않는다.
+    func testPastDaysOpenQuicklyWithYearsOfLogs() {
+        func seconds(_ options: [String]) -> TimeInterval {
+            let app = launch("workout", options)
+            let change = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "지난 기록 변경")).firstMatch
+            XCTAssertTrue(change.waitForExistence(timeout: 10))
+            let day = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "67.5kg × 10회")).firstMatch
+            return (0..<3).map { _ in
+                let start = Date()
+                change.tap()
+                XCTAssertTrue(day.waitForExistence(timeout: 10))
+                let time = Date().timeIntervalSince(start)
+                app.buttons["닫기"].firstMatch.tap()
+                XCTAssertTrue(day.waitForNonExistence(timeout: 10))
+                return time
+            }.min()!
+        }
+        let few = seconds([]), many = seconds(["-oldLogs", "600"])
+        print("error: SPEED few \(few) many \(many)")
+        XCTAssertLessThan(many, few + 1)
+    }
+
     func testMenuOpensExerciseHistory() {
         let app = launch("workout")
         let menu = app.buttons["벤치프레스 더 보기"]
