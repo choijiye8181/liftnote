@@ -27,7 +27,8 @@ extension Library {
         guard calendar.startOfDay(for: day) >= calendar.startOfDay(for: now),
               let routine = routines.first(where: { $0.weekdays?.contains(weekday) == true && !$0.exercises.isEmpty }),
               skippedDays?.contains(where: { calendar.isDate($0, inSameDayAs: day) }) != true,
-              !logs.contains(where: { calendar.isDate($0.date, inSameDayAs: day) }) else { return nil }
+              let date = calendar.dateInterval(of: .day, for: day),
+              !logs.contains(where: { $0.date >= date.start && $0.date < date.end }) else { return nil }
         let exercises = routine.exercises.map { LoggedExercise(name: $0, sets: newExercise($0).sets) }
         return ScheduledWorkout(plan: WorkoutPlan(date: calendar.startOfDay(for: day), name: routine.name, exercises: exercises),
                                 isRepeat: true)

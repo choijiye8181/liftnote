@@ -375,6 +375,16 @@ final class MeasureTests: XCTestCase {
         XCTAssertNil(library.newWorkout(name: "가슴", exercises: ["벤치프레스"]).filledFrom)
     }
 
+    func testPlanKnowsWhichDayItCameFrom() {
+        var library = chestLibrary()
+        var workout = library.newWorkout(name: "가슴", exercises: ["벤치프레스"])
+        library.setPlan(workout, on: now)
+        XCTAssertEqual(library.newWorkout(from: library.plan(on: now)!).filledFrom, library.logs[1].id)
+        workout.exercises[0].sets[0].kg = 85
+        library.setPlan(workout, on: now)
+        XCTAssertNil(library.newWorkout(from: library.plan(on: now)!).filledFrom)
+    }
+
     func testRenamingRoutineKeepsItsPastLogs() {
         var library = chestLibrary()
         var routine = Routine(name: "가슴", exercises: ["벤치프레스"])

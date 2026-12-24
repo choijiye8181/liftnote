@@ -37,7 +37,17 @@ private struct BarHeight: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
 
+private struct IsCovered: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
+    /// 다른 화면에 가려져 있는지. 보이지 않는 그림은 움직이지 않게 해 배터리를 아낀다.
+    var isCovered: Bool {
+        get { self[IsCovered.self] }
+        set { self[IsCovered.self] = newValue }
+    }
+
     /// 떠 있는 바에 가려지는 높이. 화면 끝까지 내렸을 때 마지막 줄이 바 위로 올라오게 한다.
     var barHeight: CGFloat {
         get { self[BarHeight.self] }

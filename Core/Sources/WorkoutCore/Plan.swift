@@ -10,7 +10,8 @@ public struct WorkoutPlan: Codable, Equatable, Identifiable, Sendable {
 
 extension Library {
     public func plan(on day: Date, calendar: Calendar = .current) -> WorkoutPlan? {
-        plans?.first { calendar.isDate($0.date, inSameDayAs: day) }
+        guard let plans, let date = calendar.dateInterval(of: .day, for: day) else { return nil }
+        return plans.first { $0.date >= date.start && $0.date < date.end }
     }
 
     /// 짜고 있던 운동을 그 날짜의 계획으로 저장한다. 이미 있으면 바꾼다.
@@ -29,6 +30,9 @@ extension Library {
     public func newWorkout(from plan: WorkoutPlan) -> Workout {
         var workout = Workout(name: plan.name, exercises: plan.exercises.map { exercise($0.name, sets: $0.sets) })
         workout.plannedFor = plan.date
+        // 계획의 세트가 마지막 기록 그대로면 그날 기록으로 채운 것으로 본다. 요일 반복 루틴이 그렇다.
+        let filled = newWorkout(name: plan.name, exercises: plan.exercises.map(\.name))
+        if filled.exercises.map(\.sets) == workout.exercises.map(\.sets) { workout.filledFrom = filled.filledFrom }
         return workout
     }
 }

@@ -139,7 +139,7 @@ struct RootView: View {
         // 좌우로 밀어 메뉴를 넘길 수 있는 페이지
         TabView(selection: $store.tab) {
             CalendarView().id(accent).tag(WorkoutStore.Tab.calendar)
-            RoutinesView().id(accent).tag(WorkoutStore.Tab.routines)
+            RoutinesView().id(accent).environment(\.isCovered, isWorkoutVisible || store.tab != .routines).tag(WorkoutStore.Tab.routines)
             StatsView().id(accent).tag(WorkoutStore.Tab.stats)
             SettingsView().tag(WorkoutStore.Tab.settings)
         }

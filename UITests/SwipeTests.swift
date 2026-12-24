@@ -79,6 +79,25 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(incline.exists)
     }
 
+    /// 기록이 600개 더 있어도 메뉴를 옮겨 다니는 시간이 거의 늘지 않는다.
+    func testMenusSwitchQuicklyWithYearsOfLogs() {
+        func seconds(_ options: [String]) -> TimeInterval {
+            let app = launch("home", options)
+            assertSelected("캘린더", in: app)
+            return (0..<3).map { _ in
+                let start = Date()
+                for tab in ["루틴", "분석", "설정", "캘린더"] {
+                    app.buttons.matching(NSPredicate(format: "label == %@", tab)).firstMatch.tap()
+                    assertSelected(tab, in: app)
+                }
+                return Date().timeIntervalSince(start)
+            }.min()!
+        }
+        let few = seconds([]), many = seconds(["-oldLogs", "600"])
+        print("error: SPEED menus few \(few) many \(many)")
+        XCTAssertLessThan(many, few + 2)
+    }
+
     /// 루틴 이름을 바꿔도 지난 날짜로 채울 수 있다.
     func testRenamedRoutineKeepsPastDays() {
         let app = launch("routines")

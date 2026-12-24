@@ -5,6 +5,7 @@ import WorkoutCore
 struct FigureView: View {
     @EnvironmentObject private var store: WorkoutStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isCovered) private var isCovered
     let exercise: String
     var size: CGFloat = 72
     var isAnimated = false
@@ -17,7 +18,7 @@ struct FigureView: View {
     var body: some View {
         Group {
             if let picture = CatalogExercise.pictureNames(for: exercise) {
-                if let start = picture.start, isAnimated, !reduceMotion {
+                if let start = picture.start, isAnimated, !isCovered, !reduceMotion {
                     // 시각으로 정해서 화면의 모든 그림이 함께 바뀐다.
                     TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: Self.hold)) { context in
                         let isEnd = Int(context.date.timeIntervalSinceReferenceDate / Self.hold) % 2 == 1
