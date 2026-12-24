@@ -12,12 +12,13 @@ extension Measure {
     }
 }
 
-/// 내 운동 만들기와 고치기. 키보드가 아래를 가려도 닿도록 저장 버튼을 위에 둔다.
+/// 내 운동 만들기와 고치기. 저장 버튼은 아래에 떠 있고, 키보드가 뜨면 그 위로 올라온다.
 struct ExerciseMaker: View {
     @EnvironmentObject private var store: WorkoutStore
     @Environment(\.dismiss) private var dismiss
     /// 고치는 종목. 새로 만들면 nil
     private let original: CatalogExercise?
+    private let button: String
     private let onSave: (String) -> Void
     @State private var name: String
     @State private var part: BodyPart
@@ -27,15 +28,16 @@ struct ExerciseMaker: View {
     @State private var isDeleting = false
     @FocusState private var isTyping: Bool
 
-    init(name: String, onSave: @escaping (String) -> Void) {
-        self.init(CatalogExercise(name: name, part: .chest), original: nil, onSave: onSave)
+    init(name: String, button: String = "만들고 선택하기", onSave: @escaping (String) -> Void) {
+        self.init(CatalogExercise(name: name, part: .chest), original: nil, button: button, onSave: onSave)
     }
 
     init(editing exercise: CatalogExercise) {
-        self.init(exercise, original: exercise) { _ in }
+        self.init(exercise, original: exercise, button: "저장") { _ in }
     }
 
-    private init(_ exercise: CatalogExercise, original: CatalogExercise?, onSave: @escaping (String) -> Void) {
+    private init(_ exercise: CatalogExercise, original: CatalogExercise?, button: String, onSave: @escaping (String) -> Void) {
+        self.button = button
         self.original = original
         self.onSave = onSave
         _name = State(initialValue: exercise.name)
@@ -47,22 +49,35 @@ struct ExerciseMaker: View {
     var body: some View {
         Page {
             SheetTitle(original == nil ? "내 운동 만들기" : "내 운동 수정") { dismiss() }
-            TextField("운동 이름 (예: 케이블 킥백)", text: $name)
-                .focused($isTyping)
-                .submitLabel(.done)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 50)
-                .background(Color.card, in: RoundedRectangle(cornerRadius: 12))
-            Chips(values: BodyPart.allCases, selection: $part, title: \.rawValue)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("적는 것").font(.footnote).foregroundStyle(Color.muted)
-                Chips(values: Measure.allCases, selection: $measure, title: \.name)
+            section("이름") {
+                TextField("운동 이름 (예: 케이블 킥백)", text: $name)
+                    .font(.headline)
+                    .focused($isTyping)
+                    .submitLabel(.done)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 50)
+                    .background(Color.card, in: RoundedRectangle(cornerRadius: 14))
+                if let error { Text(error).font(.footnote).foregroundStyle(Color.dangerText) }
             }
-            if let error { Text(error).font(.footnote).foregroundStyle(Color.dangerText) }
-            Button(original == nil ? "만들고 선택하기" : "저장", action: save).buttonStyle(FilledButton.primary)
-            Text("아이콘").font(.headline).padding(.top, 6)
-            IconGrid(selection: $icon)
-            if original != nil { Button("이 운동 삭제") { isDeleting = true }.buttonStyle(FilledButton.removal).padding(.top, 10) }
+            section("부위") {
+                options(Array(BodyPart.allCases.prefix(4)), $part, \.rawValue)
+                options(Array(BodyPart.allCases.dropFirst(4)), $part, \.rawValue)
+            }
+            section("적는 것") { options(Measure.allCases, $measure, \.name) }
+            section("아이콘") { IconGrid(selection: $icon) }
+            if original != nil {
+                Text("이름을 바꾸면 지난 기록과 루틴에도 새 이름으로 보여요.").font(.footnote).foregroundStyle(Color.muted)
+                Button("이 운동 삭제") { isDeleting = true }
+                    .buttonStyle(FilledButton(background: .clear, foreground: .dangerText, height: 44))
+            }
+            // 아래에 뜬 버튼에 가려지지 않게 비워 둔다.
+            Color.clear.frame(height: 80)
+        }
+        .floatingBar {
+            Button(button, action: save).buttonStyle(FilledButton(height: 56))
+                .padding(10)
+                .glass(RoundedRectangle(cornerRadius: 28))
+                .padding(.horizontal, 12)
         }
         .foregroundStyle(Color.ink)
         .presentationBackground(Color.page)
@@ -80,6 +95,25 @@ struct ExerciseMaker: View {
             // 화면이 다 올라온 뒤에 키보드를 연다.
             try? await Task.sleep(for: .seconds(0.4))
             isTyping = true
+        }
+    }
+
+    private func section(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.subheadline.weight(.bold)).foregroundStyle(Color.muted)
+            content()
+        }
+    }
+
+    /// 한 줄에 나란히 놓인 고르는 버튼
+    private func options<Value: Hashable>(_ values: [Value], _ selection: Binding<Value>, _ title: @escaping (Value) -> String) -> some View {
+        HStack(spacing: 8) {
+            ForEach(values, id: \.self) { value in
+                let isOn = selection.wrappedValue == value
+                Button(title(value)) { selection.wrappedValue = value }
+                    .buttonStyle(FilledButton(background: isOn ? .accentFill : .card, foreground: isOn ? .onAccent : .ink, height: 46))
+                    .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
         }
     }
 

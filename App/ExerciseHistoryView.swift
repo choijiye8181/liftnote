@@ -23,12 +23,11 @@ struct ExerciseHistoryView: View {
                 Spacer(minLength: 0)
                 Button("닫기") { dismiss() }.font(.callout.weight(.bold)).frame(minWidth: 44, minHeight: 44)
             }
-            if !memo.isEmpty { MemoRow(name: name, memo: memo, background: .card) { memoName = name } }
             HStack(spacing: 10) {
-                if memo.isEmpty { Button("메모 쓰기") { memoName = name } }
-                Button("휴식 \(formatClock(store.library.rest(for: name)))") { isSettingRest = true }
+                setting("휴식 시간", formatClock(store.library.rest(for: name))) { isSettingRest = true }
+                setting("메모", memo.isEmpty ? "없음" : memo) { memoName = name }
             }
-            .buttonStyle(FilledButton.secondary)
+            .fixedSize(horizontal: false, vertical: true)
             if history.sessions.isEmpty {
                 Text("아직 기록이 없습니다. 운동을 마치면 여기에 쌓여요.").font(.subheadline).foregroundStyle(Color.muted)
             } else {
@@ -47,6 +46,25 @@ struct ExerciseHistoryView: View {
     private func subtitle(_ history: ExerciseHistory) -> String {
         let part = store.library.part(of: name).rawValue
         return history.sessions.first.map { "\(part) · 마지막으로 \(daysAgo($0.date)) · \(history.sessions.count)번 함" } ?? part
+    }
+
+    /// 누르면 고치는 칸
+    private func setting(_ title: String, _ value: String, edit: @escaping () -> Void) -> some View {
+        Button(action: edit) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.caption).foregroundStyle(Color.muted)
+                    Text(value).font(.subheadline.weight(.bold)).lineLimit(3).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "pencil").foregroundStyle(Color.link)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 18))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title) \(value) 고치기")
     }
 
     private func bests(_ history: ExerciseHistory) -> some View {

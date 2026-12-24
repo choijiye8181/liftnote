@@ -444,7 +444,6 @@ final class SwipeTests: XCTestCase {
         for _ in 0..<4 where !(cable.exists && cable.isHittable) { app.swipeUp() }
         cable.tap()
         XCTAssertTrue(cable.isSelected)
-        for _ in 0..<4 where !app.buttons["만들고 선택하기"].isHittable { app.swipeDown() }
         app.buttons["만들고 선택하기"].tap()
         app.buttons["운동 1개 추가하기"].tap()
         let menu = app.buttons["테스트 더 보기"]
@@ -589,6 +588,7 @@ final class SwipeTests: XCTestCase {
         for (demo, names) in [("home", ["전체 캘린더", "운동 시작", "다른 루틴"]), ("repeat", ["운동 시작", "계획 더 보기"]),
                               ("routines", ["새 루틴 만들기", "전신 시작"]), ("workout", ["운동 종료", "벤치프레스 더 보기", "지금 세트 완료"]),
                               ("rest", ["휴식 시간 설정", "+10초", "횟수 1 더하기"]), ("edit", ["닫기", "운동 시간 5분 더하기", "1세트 삭제"]),
+                              ("exercises", ["+ 운동 만들기", "케이블 킥백 수정"]),
                               ("maker", ["닫기", "만들고 선택하기", "트랩바 아이콘"])] {
             let app = launch(demo, ["-narrow", "YES"])
             for name in names {
@@ -599,6 +599,22 @@ final class SwipeTests: XCTestCase {
             }
             app.terminate()
         }
+    }
+
+    /// 운동 목록에서 기본 운동을 누르면 지난 기록이 열리고, 휴식 시간을 고칠 수 있다.
+    func testExerciseListOpensHistory() {
+        let app = launch("routines")
+        app.buttons["운동 목록"].tap()
+        let search = app.textFields["운동 검색"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("벤치프레스")
+        app.buttons["벤치프레스"].tap()
+        XCTAssertTrue(app.buttons["휴식 시간 1:30 고치기"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["메모 없음 고치기"].exists)
+        app.buttons["닫기"].firstMatch.tap()
+        app.buttons["내 루틴"].tap()
+        XCTAssertTrue(app.buttons["새 루틴 만들기"].waitForExistence(timeout: 5))
     }
 
     /// 루틴 메뉴의 운동 목록에서 직접 만든 운동의 이름을 고치고 지운다.
@@ -619,7 +635,8 @@ final class SwipeTests: XCTestCase {
         renamed.tap()
         let delete = app.buttons["이 운동 삭제"]
         XCTAssertTrue(delete.waitForExistence(timeout: 5))
-        for _ in 0..<8 where !delete.isHittable { app.swipeUp() }
+        let save = app.buttons["저장"]
+        for _ in 0..<8 where delete.frame.maxY > save.frame.minY - 12 { app.swipeUp() }
         delete.tap()
         app.alerts.buttons["삭제"].tap()
         XCTAssertTrue(renamed.waitForNonExistence(timeout: 5))

@@ -192,13 +192,23 @@ final class MeasureTests: XCTestCase {
                         log(4, "러닝머신", [WorkoutSet(seconds: 1200, km: 3.2, done: true)])]
         let squat = library.history(of: "스쿼트")
         XCTAssertEqual(squat.sessions.map(\.sets.count), [2, 1])
-        XCTAssertEqual(squat.bests.map(\.value), ["80kg", "106.7kg"])
+        XCTAssertEqual(squat.bests.map(\.value), ["80kg", "106.7kg", "+6.7kg"])
         XCTAssertEqual(squat.points.map { $0.value.rounded() }, [100, 107])
         let plank = library.history(of: "플랭크")
         XCTAssertEqual(plank.bests.map(\.value), ["1:30"])
         XCTAssertEqual(plank.points.map(\.value), [1.5], "횟수로 적은 예전 기록은 그래프에서 뺀다")
         XCTAssertEqual(library.history(of: "러닝머신").bests.map(\.value), ["20:00", "3.2km"])
         XCTAssertTrue(library.history(of: "벤치프레스").bests.isEmpty)
+    }
+
+    func testMonthChangeUsesLastMonthOnly() {
+        var library = Library()
+        let reps = { WorkoutSet(kg: 0, reps: $0, done: true) }
+        library.logs = [log(1, "푸시업", [reps(20)]), log(25, "푸시업", [reps(23)]), log(60, "푸시업", [reps(5)])]
+        XCTAssertEqual(library.history(of: "푸시업").monthChange, -3)
+        XCTAssertEqual(library.history(of: "푸시업").bests.last?.value, "−3회")
+        library.logs.remove(at: 1)
+        XCTAssertNil(library.history(of: "푸시업").monthChange)
     }
 
     func testFrequentExercisesAndLastBests() {

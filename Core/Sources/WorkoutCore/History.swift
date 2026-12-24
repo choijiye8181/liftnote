@@ -49,6 +49,14 @@ public struct ExerciseHistory {
         }
     }
 
+    /// 마지막으로 한 날과 그 전 한 달 가운데 가장 이른 날의 차이. 견줄 날이 없으면 nil.
+    public var monthChange: Double? {
+        let points = points
+        guard let last = points.last,
+              let first = points.first(where: { last.date.timeIntervalSince($0.date) <= 31 * 86400 }), first.date < last.date else { return nil }
+        return last.value - first.value
+    }
+
     /// 위에 크게 보일 최고 기록
     public var bests: [(title: String, value: String)] {
         let sets = sessions.flatMap(\.sets)
@@ -58,15 +66,20 @@ public struct ExerciseHistory {
         switch measure {
         case .weight:
             let oneRepMax = ((sets.map(\.oneRepMax).max() ?? 0) * 10).rounded() / 10
-            return [("최고 무게", "\(formatKg(kg))kg"), ("예상 1RM", "\(formatKg(oneRepMax))kg")]
+            return [("최고 무게", "\(formatKg(kg))kg"), ("예상 1RM", "\(formatKg(oneRepMax))kg")] + change("kg")
         case .reps:
-            return [("최고 횟수", "\(reps)회")] + (kg > 0 ? [("더한 무게", "\(formatKg(kg))kg")] : [])
+            return [("최고 횟수", "\(reps)회")] + (kg > 0 ? [("더한 무게", "\(formatKg(kg))kg")] : []) + change("회")
         case .hold:
             return [("최고 시간", formatClock(seconds))]
         case .cardio:
             return [("최장 시간", formatClock(seconds))]
                 + (hasDistance ? [("최장 거리", "\(formatKg(sets.compactMap(\.km).max() ?? 0))km")] : [])
         }
+    }
+
+    private func change(_ unit: String) -> [(title: String, value: String)] {
+        guard let value = monthChange.map({ ($0 * 10).rounded() / 10 }) else { return [] }
+        return [("한 달 변화", (value > 0 ? "+" : value < 0 ? "−" : "") + formatKg(abs(value)) + unit)]
     }
 }
 

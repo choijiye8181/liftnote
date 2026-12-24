@@ -42,12 +42,13 @@ struct ExerciseRow<Trailing: View>: View {
     }
 }
 
-/// 모든 운동을 둘러보는 화면. 누르면 지난 기록이 열리고, 직접 만든 운동은 연필을 눌러 고친다.
+/// 루틴 메뉴의 운동 목록. 누르면 지난 기록이 열리고, 직접 만든 운동은 수정을 눌러 고친다.
 struct ExerciseListView: View {
     private struct Named: Identifiable { let id: String }
 
     @EnvironmentObject private var store: WorkoutStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.barHeight) private var barHeight
+    @Binding var showsExercises: Bool
     @State private var query = ""
     @State private var filter: BodyPart?
     @State private var isMaking = false
@@ -59,70 +60,82 @@ struct ExerciseListView: View {
         let query = query.trimmingCharacters(in: .whitespaces)
         let shown = store.library.catalog.filter {
             (filter == nil || $0.part == filter) && (query.isEmpty || $0.name.localizedCaseInsensitiveContains(query))
-        }.map(\.name)
-        let own = shown.filter(store.library.isCustom), others = shown.filter { !store.library.isCustom($0) }
+        }
+        let own = shown.filter { store.library.isCustom($0.name) }, others = shown.filter { !store.library.isCustom($0.name) }
         VStack(spacing: 0) {
-            VStack(spacing: 14) {
-                SheetTitle("운동 목록") { dismiss() }
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("루틴").font(.title.weight(.black))
+                    Spacer()
+                    Button("+ 운동 만들기") {
+                        hideKeyboard()
+                        isMaking = true
+                    }
+                    .buttonStyle(FilledButton(height: 44)).frame(width: 128)
+                }
+                RoutineSegments(showsExercises: $showsExercises)
                 SearchField(text: $query)
                 Chips(values: [nil] + BodyPart.allCases.map(Optional.some), selection: $filter) { $0?.rawValue ?? "전체" }
             }
             .padding([.horizontal, .top], 20)
             .padding(.bottom, 8)
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    HStack {
+                VStack(alignment: .leading, spacing: 10) {
+                    if !own.isEmpty || store.library.customExercises.isEmpty {
                         Text("내가 만든 운동").font(.headline)
-                        Spacer()
-                        Button("+ 만들기") {
-                            hideKeyboard()
-                            isMaking = true
-                        }
-                        .font(.callout.weight(.bold)).foregroundStyle(Color.accentText)
-                        .frame(minHeight: 44).buttonStyle(.plain)
                     }
-                    if own.isEmpty {
-                        Text(store.library.customExercises.isEmpty ? "아직 없습니다. 목록에 없는 운동을 만들어 보세요." : "여기에 맞는 운동이 없습니다.")
-                            .font(.footnote).foregroundStyle(Color.muted).padding(.vertical, 6)
+                    if store.library.customExercises.isEmpty {
+                        Text("아직 없습니다. 목록에 없는 운동은 ‘운동 만들기’로 추가하세요.").font(.footnote).foregroundStyle(Color.muted)
                     }
-                    ForEach(own, id: \.self) { row($0, last[$0], isOwn: true) }
-                    Text("기본 운동 \(others.count)개").font(.headline).padding(.top, 20).padding(.bottom, 4)
-                    ForEach(others, id: \.self) { row($0, last[$0], isOwn: false) }
+                    if !own.isEmpty { rows(own, last, isOwn: true) }
+                    if !others.isEmpty {
+                        Text("기본 운동").font(.headline).padding(.top, 8)
+                        rows(others, last, isOwn: false)
+                    }
+                    if shown.isEmpty { Text("찾는 운동이 없습니다.").font(.subheadline).foregroundStyle(Color.muted) }
                 }
-                .padding([.horizontal, .bottom], 20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.top, 6)
+                .padding(.bottom, barHeight + 20)
             }
             .scrollDismissesKeyboard(.immediately)
         }
-        .foregroundStyle(Color.ink)
-        .presentationBackground(Color.page)
-        .presentationDragIndicator(.visible)
-        .sheet(isPresented: $isMaking) { ExerciseMaker(name: query) { _ in } }
+        .sheet(isPresented: $isMaking) { ExerciseMaker(name: query, button: "만들기") { _ in } }
         .sheet(item: $editing) { ExerciseEditor(name: $0.id) }
         .sheet(item: $opened) { ExerciseHistoryView(name: $0.id) }
     }
 
-    private func row(_ name: String, _ last: (date: Date, set: WorkoutSet)?, isOwn: Bool) -> some View {
-        HStack(spacing: 0) {
+    /// 종목이 많아 보이는 줄만 그린다.
+    private func rows(_ exercises: [CatalogExercise], _ last: [String: (date: Date, set: WorkoutSet)], isOwn: Bool) -> some View {
+        LazyVStack(spacing: 0) { ForEach(exercises, id: \.name) { row($0, last[$0.name], isOwn: isOwn) } }
+            .padding(.vertical, 4)
+            .card(padding: 12)
+    }
+
+    private func row(_ exercise: CatalogExercise, _ last: (date: Date, set: WorkoutSet)?, isOwn: Bool) -> some View {
+        let name = exercise.name
+        let detail = "\(exercise.part.rawValue) · " + (last.map(ExerciseRow<EmptyView>.detail) ?? "아직 안 함")
+        return HStack(spacing: 8) {
             Button {
                 hideKeyboard()
                 opened = Named(id: name)
             } label: {
-                ExerciseRow(name: name, detail: last.map(ExerciseRow<EmptyView>.detail)) {
+                ExerciseRow(name: name, detail: detail) {
                     if !isOwn { Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Color.muted) }
                 }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(name)
+            .accessibilityValue(detail)
             if isOwn {
                 Button {
                     hideKeyboard()
                     editing = Named(id: name)
-                } label: {
-                    Label("수정", systemImage: "pencil").font(.subheadline.weight(.bold)).foregroundStyle(Color.link)
-                        .frame(minWidth: 64, minHeight: 48, alignment: .trailing).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(name) 수정")
+                } label: { Label("수정", systemImage: "pencil").labelStyle(.titleAndIcon) }
+                    .buttonStyle(FilledButton(background: .control, foreground: .ink, height: 44, font: .subheadline))
+                    .frame(width: 76)
+                    .accessibilityLabel("\(name) 수정")
             }
         }
     }
