@@ -15,6 +15,13 @@ on:
       runner:
         description: Mac 서버 (macos-latest, macos-26-intel)
         default: macos-latest
+      wait:
+        description: 앱을 켠 뒤 찍기까지 기다릴 시간(초)
+        default: "10"
+      swipes:
+        description: 밀기 시험도 할지
+        type: boolean
+        default: true
       iterations:
         description: 밀기 시험 반복 횟수
         default: "1"
@@ -46,7 +53,7 @@ jobs:
           for S in ${{ inputs.screens }}; do
             xcrun simctl terminate "$ID" com.liftnote.app 2>/dev/null || true
             xcrun simctl launch "$ID" com.liftnote.app -demo $S -AppleLanguages '(ko)' -AppleLocale ko_KR
-            sleep 5
+            sleep ${{ inputs.wait }}
             xcrun simctl io "$ID" screenshot $S.png >/dev/null 2>&1
             sips -Z 900 -s format jpeg -s formatOptions 55 $S.png --out $S.jpg >/dev/null
             echo "IMG $S $(base64 -i $S.jpg | tr -d '\n')"
@@ -57,6 +64,7 @@ jobs:
           sips -Z 700 -s format jpeg -s formatOptions 45 icon.png --out icon.jpg >/dev/null
           echo "IMG icon $(base64 -i icon.jpg | tr -d '\n')"
   swipes:
+    if: inputs.swipes
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 40
     steps:
