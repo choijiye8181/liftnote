@@ -1,6 +1,13 @@
 import SwiftUI
 import WorkoutCore
 
+/// 앱을 켜지 않고 한 지난 운동을 적는 화면에 넘길 내용
+private struct PastWorkout: Identifiable {
+    let id = UUID()
+    let day: Date
+    let workout: Workout
+}
+
 /// 앱을 켜면 나오는 화면. 오늘이 든 한 주가 보이고, 여기서 운동을 계획하거나 지난 기록을 본다.
 /// 위의 달력 버튼을 누르면 한 주 대신 한 달이 펼쳐진다.
 struct CalendarView: View {
@@ -12,6 +19,11 @@ struct CalendarView: View {
     @State private var editing: WorkoutLog?
     @State private var isPicking = false
     @State private var isLoading = false
+    /// 지난날에 한 운동을 고르는 중인지, 그리고 골라서 적고 있는 운동
+    @State private var isPickingPast = false
+    @State private var adding: PastWorkout?
+    /// 고르는 화면이 완전히 닫힌 뒤에 적는 화면을 열려고 잠깐 둔다.
+    @State private var picked: Workout?
     /// 마지막으로 앱을 본 날. 날이 바뀌면 오늘로 돌아온다.
     @State private var seen = Date()
     @Environment(\.scenePhase) private var phase
@@ -69,6 +81,17 @@ struct CalendarView: View {
                 Text("이 날은 운동 기록이 없습니다.").font(.subheadline).foregroundStyle(Color.muted)
             }
             ForEach(logs) { logCard($0) }
+            if !isToday, !isAhead {
+                Button("+ 지난 운동 추가") {
+                    // 하지 않은 계획이 있으면 그 계획대로 채워 둔다.
+                    if let scheduled {
+                        adding = PastWorkout(day: day, workout: store.library.newWorkout(from: scheduled.plan))
+                    } else {
+                        isPickingPast = true
+                    }
+                }
+                .buttonStyle(FilledButton.secondary)
+            }
             if isToday, store.workout == nil {
                 thisWeek
                 rested(stats)
@@ -85,9 +108,22 @@ struct CalendarView: View {
                 animate { store.prepare(name: routine.name, exercises: routine.exercises, for: isAhead ? day : nil) }
             }
         }
+        .sheet(isPresented: $isPickingPast, onDismiss: {
+            adding = picked.map { PastWorkout(day: day, workout: $0) }
+            picked = nil
+        }) {
+            ExercisePicker(showsRoutines: true) { names in
+                picked = store.library.newWorkout(name: store.library.planName(for: names), exercises: names)
+            }
+        }
+        .sheet(item: $adding) { LogEditView(adding: $0.workout, on: $0.day) }
         .sheet(item: $editing) { LogEditView(log: $0, library: store.library) }
         #if DEBUG
-        .onAppear { if UserDefaults.standard.string(forKey: "demo") == "edit" { editing = store.library.logs.last } }
+        .onAppear {
+            let demo = UserDefaults.standard.string(forKey: "demo")
+            if demo == "edit" { editing = store.library.logs.last }
+            if demo == "add" { day = calendar.date(byAdding: .day, value: -2, to: Date())! }
+        }
         #endif
         .onChange(of: phase) { _, new in
             guard new == .active else { return }

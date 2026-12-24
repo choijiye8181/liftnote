@@ -252,6 +252,44 @@ final class MeasureTests: XCTestCase {
         XCTAssertEqual(Stats(library, calendar: calendar).logs(weeksAgo: 1, from: day(27)).map(\.name), ["수요일"])
     }
 
+    func testAddingPastWorkout() {
+        var library = Library(), calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        let day = calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 23))!
+        library.setPlan(library.newWorkout(name: "하체", exercises: ["스쿼트"]), on: day, calendar: calendar)
+        var workout = library.newWorkout(from: library.plan(on: day, calendar: calendar)!)
+        workout.setValue(80, of: SetField(.init(exercise: 0, set: 0), .kg))
+        workout.setValue(5, of: SetField(.init(exercise: 0, set: 0), .reps))
+        XCTAssertTrue(library.add(workout, on: day, seconds: 3600, calendar: calendar))
+        XCTAssertEqual(library.logs.map(\.name), ["하체"])
+        XCTAssertTrue(calendar.isDate(library.logs[0].date, inSameDayAs: day))
+        XCTAssertEqual(library.logs[0].volume, 400)
+        XCTAssertNil(library.plan(on: day, calendar: calendar))
+        XCTAssertFalse(library.add(Workout(name: "빈 운동", exercises: []), on: day, seconds: 60, calendar: calendar))
+    }
+
+    func testStoppedWorkoutDoesNotCountTimeUntilReopened() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        var workout = Workout(name: "하체", exercises: [Exercise(name: "스쿼트", sets: [.init(kg: 60, reps: 5), .init(kg: 60, reps: 5)])])
+        workout.run(at: start)
+        workout.complete(.init(exercise: 0, set: 0), at: start + 100)
+        var stopped = workout.stopped(at: start + 150)
+        XCTAssertNil(stopped.restEndsAt)
+        stopped.run(at: start + 1000)
+        XCTAssertEqual(stopped.elapsed(at: start + 1010), 160)
+        XCTAssertEqual(stopped.completedSets, 1)
+        XCTAssertEqual(workout.stopped(at: start + 9000, useLastActivity: true).elapsed(at: start + 9999), 100)
+    }
+
+    func testAutomaticBackupKeepsUnknownLogs() {
+        var phone = Library(), drive = Library()
+        drive.logs = [log(3, "스쿼트", []), log(2, "스쿼트", [])]
+        XCTAssertEqual(phone.missingLogs(from: drive, deleted: []), 2, "새로 설치한 빈 앱이 백업을 덮어쓰면 안 된다")
+        phone.logs = [drive.logs[0], log(1, "스쿼트", [])]
+        XCTAssertEqual(phone.missingLogs(from: drive, deleted: []), 1)
+        XCTAssertEqual(phone.missingLogs(from: drive, deleted: [drive.logs[1].id]), 0)
+    }
+
     func testFrequentExercisesAndLastBests() {
         var library = Library()
         let set = { WorkoutSet(kg: $0, reps: 8, done: true) }

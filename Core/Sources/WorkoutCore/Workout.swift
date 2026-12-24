@@ -284,6 +284,16 @@ public struct Workout: Codable, Equatable {
 
     // MARK: 종료
 
+    /// 종료를 되돌릴 때 이어 갈 운동. 종료한 때의 운동 시간에서 멈춰 있어, 다시 시작할 때까지 흐른 시간은 세지 않는다.
+    public func stopped(at now: Date, useLastActivity: Bool = false) -> Workout {
+        var workout = self
+        workout.accumulated = useLastActivity ? elapsedAtLastActivity : elapsed(at: now)
+        workout.runningSince = nil
+        workout.stopHold()
+        workout.skipRest()
+        return workout
+    }
+
     /// 완료한 세트만 남긴 기록. 완료한 세트가 없으면 nil.
     public func log(at now: Date, useLastActivity: Bool = false) -> WorkoutLog? {
         let done = exercises.compactMap { exercise -> LoggedExercise? in

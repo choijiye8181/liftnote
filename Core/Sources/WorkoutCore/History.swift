@@ -135,16 +135,31 @@ extension Library {
     /// 고친 내용을 저장한다. 세트가 남지 않은 종목은 빼고, 모두 비었으면 바꾸지 않고 false.
     @discardableResult
     public mutating func replace(_ id: UUID, with edited: Workout, seconds: TimeInterval) -> Bool {
-        let exercises = edited.exercises.filter { !$0.sets.isEmpty }.map { exercise in
+        let exercises = Self.logged(edited)
+        guard !exercises.isEmpty, let index = logs.firstIndex(where: { $0.id == id }) else { return false }
+        logs[index].exercises = exercises
+        logs[index].seconds = seconds
+        return true
+    }
+
+    /// 앱을 켜지 않고 한 지난 운동을 그날의 기록으로 넣는다. 그날의 계획이 있었으면 한 것으로 보고 지운다.
+    @discardableResult
+    public mutating func add(_ edited: Workout, on day: Date, seconds: TimeInterval, calendar: Calendar = .current) -> Bool {
+        let exercises = Self.logged(edited)
+        guard !exercises.isEmpty, let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day) else { return false }
+        logs.append(WorkoutLog(date: noon, name: edited.name, seconds: seconds, exercises: exercises))
+        removePlan(on: day, calendar: calendar)
+        return true
+    }
+
+    /// 적은 세트를 모두 한 것으로 본 기록
+    private static func logged(_ edited: Workout) -> [LoggedExercise] {
+        edited.exercises.filter { !$0.sets.isEmpty }.map { exercise in
             LoggedExercise(name: exercise.name, sets: exercise.sets.map { set in
                 var set = set
                 set.done = true
                 return set
             })
         }
-        guard !exercises.isEmpty, let index = logs.firstIndex(where: { $0.id == id }) else { return false }
-        logs[index].exercises = exercises
-        logs[index].seconds = seconds
-        return true
     }
 }

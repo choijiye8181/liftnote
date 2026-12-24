@@ -146,8 +146,10 @@ struct SummaryView: View {
     @EnvironmentObject private var store: WorkoutStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.webAuthenticationSession) private var webSession
-    @StateObject private var drive = GoogleDrive()
+    @ObservedObject private var drive = GoogleDrive.shared
+    @ObservedObject private var auto = AutoBackup.shared
     @AppStorage("lastBackup") private var lastBackup = ""
+    @AppStorage(AutoBackup.problemKey) private var autoProblem = ""
     @State private var isBusy = false
     @State private var larger: Library?
     @State private var message = ""
@@ -196,6 +198,10 @@ struct SummaryView: View {
                 if !message.isEmpty {
                     Text(message).font(.footnote.weight(.bold)).foregroundStyle(Color.dangerText)
                         .multilineTextAlignment(.center)
+                } else if !isBusy { autoBackup }
+                if store.canReopen(log) {
+                    Button("이어서 하기") { store.reopen() }.buttonStyle(FilledButton(background: .clear, foreground: .link, height: 44))
+                        .disabled(isBusy)
                 }
                 HStack(spacing: 10) {
                     Button("프로그램 끝내기") { Task { await store.quit() } }
@@ -212,6 +218,17 @@ struct SummaryView: View {
         .overwriteAlert($larger, localCount: store.library.logs.count) { backUpAndQuit(overwrite: true) }
     }
 
+    @ViewBuilder private var autoBackup: some View {
+        switch auto.status {
+        case .idle: EmptyView()
+        case .running: ProgressView("자동 백업 중").font(.footnote)
+        case .done: Label("자동으로 백업했어요", systemImage: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Color.link)
+        case .failed:
+            Text("자동 백업을 못 했습니다. \(autoProblem)").font(.footnote.weight(.bold)).foregroundStyle(Color.dangerText)
+                .multilineTextAlignment(.center)
+        }
+    }
+
     /// 백업이 끝난 것을 확인한 뒤에만 앱을 끝낸다. 실패하면 이유를 보이고 그대로 있는다.
     private func backUpAndQuit(overwrite: Bool) {
         isBusy = true
@@ -219,9 +236,15 @@ struct SummaryView: View {
         Task {
             defer { isBusy = false }
             do {
+                await auto.wait()
+                if auto.status == .done {
+                    await store.quit()
+                    return
+                }
                 larger = try await drive.backUp(store.library, overwrite: overwrite, using: webSession)
                 guard larger == nil else { return }
                 lastBackup = backupTime()
+                auto.backedUpByHand()
                 await store.quit()
             } catch {
                 message = "백업하지 못해 끝내지 않았습니다. " + GoogleDrive.message(for: error)

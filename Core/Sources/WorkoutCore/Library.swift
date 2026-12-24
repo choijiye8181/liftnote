@@ -147,6 +147,11 @@ public struct Library: Codable, Equatable {
 
     // MARK: 백업
 
+    /// 다른 백업에는 있지만 여기에는 없고, 여기서 지운 적도 없는 운동의 수
+    public func missingLogs(from other: Library, deleted: Set<UUID>) -> Int {
+        Set(other.logs.map(\.id)).subtracting(logs.map(\.id)).subtracting(deleted).count
+    }
+
     public func encoded() throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

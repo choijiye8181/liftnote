@@ -64,6 +64,8 @@ struct SettingsView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                Color.control.frame(height: 1)
+                AutoBackupToggle()
             }
             // RepDB 그림을 무료로 쓰는 조건이라 지우면 안 된다.
             VStack(alignment: .leading, spacing: 4) {

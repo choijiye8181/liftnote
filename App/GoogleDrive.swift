@@ -8,14 +8,17 @@ import WorkoutCore
 /// 구글 드라이브의 백업 파일 하나를 올리고 내려받는다. 같은 파일을 계속 갱신한다.
 @MainActor
 final class GoogleDrive: ObservableObject {
+    static let shared = GoogleDrive()
+
     enum Failure: LocalizedError {
-        case notConfigured, signInFailed, signedOut, noBackup, server(Int, String)
+        case notConfigured, signInFailed, signedOut, noBackup, unknownLogs(Int), server(Int, String)
 
         var errorDescription: String? {
             switch self {
             case .notConfigured: "구글 연결 ID가 아직 앱에 들어 있지 않습니다."
             case .signInFailed: "구글 로그인을 마치지 못했습니다. 드라이브 권한을 허용했는지 확인해 주세요."
             case .signedOut: "구글 연결이 끊겼습니다. 다시 눌러 로그인해 주세요."
+            case .unknownLogs(let count): "드라이브에 이 폰에 없는 운동 \(count)회가 있어 자동 백업을 멈췄습니다. 백업 · 복원에서 불러오거나 직접 백업해 주세요."
             case .noBackup: "드라이브에 백업이 없습니다."
             case .server(let code, let message): "구글 오류 \(code): \(message)"
             }
@@ -81,6 +84,16 @@ final class GoogleDrive: ObservableObject {
         }
         try await upload(library.encoded(), replacing: file)
         return nil
+    }
+
+    /// 묻지 않고 올린다. 드라이브에 이 폰에서 지운 적 없는 기록이 더 있으면 덮어쓰지 않는다.
+    func backUpAutomatically(_ library: Library, deleted: Set<UUID>) async throws {
+        let file = try await findBackup()
+        if let file {
+            let missing = library.missingLogs(from: try Library.decoded(from: await download(file)), deleted: deleted)
+            guard missing == 0 else { throw Failure.unknownLogs(missing) }
+        }
+        try await upload(library.encoded(), replacing: file)
     }
 
     static func message(for error: Error) -> String {

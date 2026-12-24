@@ -32,6 +32,8 @@ final class WorkoutStore: ObservableObject {
     @Published var isRestOpen = false
     @Published var isReminding = false
     @Published var summary: WorkoutLog?
+    /// 방금 종료한 운동. 요약 화면에서 이어서 할 수 있다.
+    private var finished: (workout: Workout, log: UUID, plan: WorkoutPlan?)?
     /// 저장·잠금화면·소리에서 생긴 문제. 화면에 알린다.
     @Published var problem: String?
 
@@ -207,8 +209,9 @@ final class WorkoutStore: ObservableObject {
     }
 
     func finish(useLastActivity: Bool = false) {
-        if let log = workout?.log(at: Date(), useLastActivity: useLastActivity) {
-            let planned = workout?.plannedFor
+        if let workout, let log = workout.log(at: Date(), useLastActivity: useLastActivity) {
+            let planned = workout.plannedFor
+            finished = (workout.stopped(at: Date(), useLastActivity: useLastActivity), log.id, planned.flatMap { library.plan(on: $0) })
             updateLibrary {
                 $0.logs.append(log)
                 if let planned { $0.removePlan(on: planned) }
@@ -217,6 +220,23 @@ final class WorkoutStore: ObservableObject {
             tab = .calendar
         }
         discard()
+    }
+
+    func canReopen(_ log: WorkoutLog) -> Bool { workout == nil && finished?.log == log.id }
+
+    /// 잘못 누른 종료를 되돌린다. 저장한 기록을 빼고 그 운동을 그대로 이어 간다.
+    func reopen() {
+        guard workout == nil, let finished else { return }
+        self.finished = nil
+        updateLibrary {
+            $0.logs.removeAll { $0.id == finished.log }
+            if let plan = finished.plan { $0.plans = ($0.plans ?? []) + [plan] }
+        }
+        summary = nil
+        workout = finished.workout
+        workout?.run(at: Date())
+        returnToWorkout()
+        changed()
     }
 
     func discard() {
@@ -234,6 +254,14 @@ final class WorkoutStore: ObservableObject {
         UIApplication.shared.perform(#selector(URLSessionTask.suspend))
         // 홈 화면으로 나가는 동작이 끝난 뒤에 꺼야 앱이 튕긴 것처럼 보이지 않는다.
         try? await Task.sleep(for: .seconds(0.8))
+        // 자동 백업이 남았으면 마저 올린다. 그사이 앱을 다시 열었으면 끄지 않는다.
+        if AutoBackup.shared.status == .running {
+            await AutoBackup.shared.wait(atMost: 20)
+            if UIApplication.shared.applicationState == .active {
+                UIApplication.shared.endBackgroundTask(task)
+                return
+            }
+        }
         UIApplication.shared.endBackgroundTask(task)
         exit(0)
     }
@@ -259,6 +287,7 @@ final class WorkoutStore: ObservableObject {
         changed()
         checkIdle()
         scheduleBodyCheck()
+        if savesToDisk { AutoBackup.shared.start() }
     }
 
     // MARK: 잠금화면 버튼
@@ -286,8 +315,10 @@ final class WorkoutStore: ObservableObject {
     // MARK: 저장 데이터
 
     func updateLibrary(_ change: (inout Library) -> Void) {
+        let old = library
         change(&library)
         saveLibrary()
+        if savesToDisk { AutoBackup.shared.libraryChanged(from: old, to: library) }
         scheduleBodyCheck()
     }
 
@@ -542,7 +573,10 @@ extension WorkoutStore {
         if screen == "plan" { workout = library.newWorkout(name: "가슴 · 삼두", exercises: library.routines[0].exercises) }
         isRestOpen = screen == "rest"
         isReminding = screen == "remind"
-        if screen == "summary" { summary = library.logs.last }
+        if screen == "summary", let log = library.logs.last {
+            summary = log
+            finished = (library.newWorkout(repeating: log), log.id, nil)
+        }
         tab = ["backup": .settings, "settings": .settings, "stats": .stats, "strength": .stats, "body": .stats, "record": .stats, "report": .stats, "routines": .routines, "editor": .routines, "exercises": .routines][screen] ?? .calendar
     }
 }

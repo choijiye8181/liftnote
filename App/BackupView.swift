@@ -11,7 +11,7 @@ struct BackupView: View {
     @EnvironmentObject private var store: WorkoutStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.webAuthenticationSession) private var webSession
-    @StateObject private var drive = GoogleDrive()
+    @ObservedObject private var drive = GoogleDrive.shared
     @AppStorage("lastBackup") private var lastBackup = ""
     @State private var isBusy = false
     @State private var exporting: BackupFile?
@@ -37,6 +37,7 @@ struct BackupView: View {
                     Spacer()
                     if drive.isConnected {
                         Button("연결 해제") {
+                            AutoBackup.shared.turnOff()
                             drive.disconnect()
                             message = "구글 연결을 해제했습니다. 드라이브의 백업 파일은 그대로 있습니다."
                         }
@@ -90,8 +91,12 @@ struct BackupView: View {
     // MARK: 구글 드라이브
 
     private func backUp(overwrite: Bool) async throws {
+        await AutoBackup.shared.wait()
         larger = try await drive.backUp(store.library, overwrite: overwrite, using: webSession)
-        if larger == nil { finishedBackup() }
+        if larger == nil {
+            AutoBackup.shared.backedUpByHand()
+            finishedBackup()
+        }
     }
 
     private func restore() async throws {

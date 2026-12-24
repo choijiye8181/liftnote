@@ -551,6 +551,40 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(changed.waitForExistence(timeout: 5))
     }
 
+    /// 종료를 잘못 눌러도 요약에서 하던 운동으로 돌아간다.
+    func testReopeningFinishedWorkout() {
+        let app = launch("workout")
+        app.buttons["운동 종료"].tap()
+        let reopen = app.buttons["이어서 하기"]
+        XCTAssertTrue(reopen.waitForExistence(timeout: 5))
+        reopen.tap()
+        XCTAssertTrue(app.buttons["지금 세트 완료"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1 / 12세트")).firstMatch.exists)
+    }
+
+    /// 앱을 켜지 않고 한 운동을 지난 날짜에 넣는다.
+    func testAddingPastWorkout() {
+        let app = launch("add")
+        let add = app.buttons["+ 지난 운동 추가"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let first = app.buttons.matching(NSPredicate(format: "value CONTAINS %@ AND value CONTAINS %@", "kg ×", "·")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        first.tap()
+        app.buttons["운동 1개 추가하기"].tap()
+        XCTAssertTrue(app.staticTexts["지난 운동 추가"].waitForExistence(timeout: 5))
+        app.buttons["저장"].tap()
+        XCTAssertTrue(app.buttons["기록 고치기"].waitForExistence(timeout: 5))
+    }
+
+    /// 자동 백업은 처음에는 꺼져 있다.
+    func testAutoBackupStartsOff() {
+        let app = launch("settings")
+        let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "자동 백업")).firstMatch
+        for _ in 0..<4 where !toggle.exists { app.swipeUp() }
+        XCTAssertEqual(toggle.value as? String, "0")
+    }
+
     /// 오늘 추천 루틴은 한 번에 시작된다.
     func testStartingRecommendedRoutine() {
         let app = launch("home")
@@ -587,7 +621,7 @@ final class SwipeTests: XCTestCase {
     func testNarrowScreensDoNotOverflow() {
         for (demo, names) in [("home", ["전체 캘린더", "운동 시작", "다른 루틴"]), ("repeat", ["운동 시작", "계획 더 보기"]),
                               ("routines", ["새 루틴 만들기", "전신 시작"]), ("workout", ["운동 종료", "벤치프레스 더 보기", "지금 세트 완료"]),
-                              ("rest", ["휴식 시간 설정", "+10초", "횟수 1 더하기"]), ("edit", ["닫기", "운동 시간 5분 더하기", "1세트 삭제"]),
+                              ("rest", ["휴식 시간 설정", "+10초", "횟수 1 더하기"]), ("summary", ["이어서 하기", "백업 후 끝내기"]), ("add", ["+ 지난 운동 추가"]), ("edit", ["닫기", "운동 시간 5분 더하기", "1세트 삭제"]),
                               ("exercises", ["+ 운동 만들기", "케이블 킥백 수정"]),
                               ("maker", ["닫기", "만들고 선택하기", "트랩바 아이콘"])] {
             let app = launch(demo, ["-narrow", "YES"])
