@@ -205,7 +205,7 @@ struct SummaryView: View {
     }
 
     @ViewBuilder private var records: some View {
-        let records = store.library.records(in: log)
+        let records = store.library.records(in: log).filter { $0.kind == .weight }
         if !records.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Label("최고 기록을 세웠어요", systemImage: "trophy.fill")
