@@ -375,6 +375,26 @@ final class MeasureTests: XCTestCase {
         XCTAssertNil(library.newWorkout(name: "가슴", exercises: ["벤치프레스"]).filledFrom)
     }
 
+    func testRenamingRoutineKeepsItsPastLogs() {
+        var library = chestLibrary()
+        var routine = Routine(name: "가슴", exercises: ["벤치프레스"])
+        XCTAssertFalse(library.save(routine))
+        library.setPlan(library.newWorkout(name: "가슴", exercises: ["벤치프레스"]), on: now)
+        routine.name = "가슴 · 삼두근"
+        XCTAssertTrue(library.save(routine))
+        XCTAssertEqual(library.logs.map(\.name), ["가슴 · 삼두근", "가슴 · 삼두근", "등"])
+        XCTAssertEqual(library.plans?.first?.name, "가슴 · 삼두근")
+        XCTAssertEqual(library.pastLogs(for: library.newWorkout(name: routine.name, exercises: routine.exercises)).count, 2)
+        // 다른 루틴이 쓰는 이름이면 기록을 섞지 않는다.
+        routine.name = "등 · 이두"
+        XCTAssertFalse(library.save(routine))
+        XCTAssertEqual(library.logs[0].name, "가슴 · 삼두근")
+        XCTAssertEqual(library.routines.last?.name, "등 · 이두")
+        routine.name = "가슴"
+        XCTAssertFalse(library.save(routine))
+        XCTAssertEqual(library.logs[2].name, "등")
+    }
+
     func testRoutineKeepsEachExerciseOnce() {
         XCTAssertEqual(["스쿼트", "레그 컬", "스쿼트"].withoutRepeats, ["스쿼트", "레그 컬"])
     }

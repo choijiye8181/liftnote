@@ -79,6 +79,26 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(incline.exists)
     }
 
+    /// 루틴 이름을 바꿔도 지난 날짜로 채울 수 있다.
+    func testRenamedRoutineKeepsPastDays() {
+        let app = launch("routines")
+        let more = app.buttons["가슴 · 삼두 더 보기"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+        app.buttons["수정"].tap()
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        field.typeText("근")
+        app.buttons["저장"].firstMatch.tap()
+        let start = app.buttons["가슴 · 삼두근 시작"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        let change = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "지난 기록 변경")).firstMatch
+        XCTAssertTrue(change.waitForExistence(timeout: 5))
+    }
+
     /// 내 운동을 만들어 추가한 뒤 바로 숫자 키패드로 무게를 넣는다.
     func testMakingExerciseThenKeypadWorks() {
         let app = launch("picker")

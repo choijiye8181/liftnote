@@ -329,6 +329,14 @@ final class WorkoutStore: ObservableObject {
         scheduleBodyCheck()
     }
 
+    /// 루틴을 저장한다. 이름이 바뀌면 하고 있는 운동의 이름도 맞춘다.
+    func save(_ routine: Routine) {
+        let old = library.routines.first { $0.id == routine.id }?.name
+        var isRenamed = false
+        updateLibrary { isRenamed = $0.save(routine) }
+        if isRenamed, workout?.name == old { edit { $0.name = routine.name } }
+    }
+
     func replaceLibrary(with new: Library) {
         library = new
         saveLibrary()

@@ -156,6 +156,23 @@ public struct Library: Codable, Equatable, Sendable {
         return workout
     }
 
+    /// 루틴을 저장한다. 이름을 바꿨으면 지난 기록과 계획도 새 이름을 따라가 `true`를 돌려준다.
+    /// 이전 이름이나 새 이름을 다른 루틴이 쓰고 있으면 기록이 섞이지 않게 그대로 둔다.
+    @discardableResult
+    public mutating func save(_ routine: Routine) -> Bool {
+        guard let index = routines.firstIndex(where: { $0.id == routine.id }) else {
+            routines.append(routine)
+            return false
+        }
+        let old = routines[index].name
+        routines[index] = routine
+        guard old != routine.name,
+              !routines.contains(where: { $0.id != routine.id && [old, routine.name].contains($0.name) }) else { return false }
+        for log in logs.indices where logs[log].name == old { logs[log].name = routine.name }
+        for plan in (plans ?? []).indices where plans![plan].name == old { plans![plan].name = routine.name }
+        return true
+    }
+
     // MARK: 백업
 
     /// 다른 백업에는 있지만 여기에는 없고, 여기서 지운 적도 없는 운동의 수

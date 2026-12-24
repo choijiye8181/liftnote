@@ -210,13 +210,7 @@ struct RoutineEditor: View {
     private func save() {
         var saved = routine
         saved.name = name
-        store.updateLibrary { library in
-            if let index = library.routines.firstIndex(where: { $0.id == saved.id }) {
-                library.routines[index] = saved
-            } else {
-                library.routines.append(saved)
-            }
-        }
+        store.save(saved)
         dismiss()
     }
 }
