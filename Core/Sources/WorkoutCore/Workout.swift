@@ -1,15 +1,24 @@
 import Foundation
 
-/// 한 세트의 무게·횟수·완료 여부
+/// 한 세트의 무게·횟수·완료 여부. 버티기와 유산소는 시간과 거리를 적는다.
 public struct WorkoutSet: Codable, Equatable {
     public var kg: Double
     public var reps: Int
     public var done: Bool
+    /// 시간(초)과 거리. 없던 예전 파일도 읽을 수 있게 선택 항목으로 둔다.
+    public var seconds: Int?
+    public var km: Double?
 
     public init(kg: Double, reps: Int, done: Bool = false) {
         self.kg = kg
         self.reps = reps
         self.done = done
+    }
+
+    public init(seconds: Int, km: Double? = nil, done: Bool = false) {
+        self.init(kg: 0, reps: 0, done: done)
+        self.seconds = seconds
+        self.km = km
     }
 }
 
@@ -19,11 +28,32 @@ public struct Exercise: Codable, Equatable, Identifiable {
     public var name: String
     public var restSeconds: Int
     public var sets: [WorkoutSet]
+    /// 세트에 적는 것. 하던 운동을 예전 버전에서 이어받으면 nil이고, 무게와 횟수로 본다.
+    public var measure: Measure?
+    /// 맨몸 운동에 무게를 더해 적을지
+    public var addsWeight: Bool?
 
-    public init(name: String, restSeconds: Int = 90, sets: [WorkoutSet]) {
+    public init(name: String, restSeconds: Int = 90, sets: [WorkoutSet], measure: Measure? = nil) {
         self.name = name
         self.restSeconds = restSeconds
         self.sets = sets
+        self.measure = measure
+    }
+
+    /// 세트마다 적는 칸
+    public var kinds: [SetField.Kind] {
+        switch measure ?? .weight {
+        case .weight: [.kg, .reps]
+        case .reps: addsWeight == true || sets.contains { $0.kg > 0 } ? [.kg, .reps] : [.reps]
+        case .hold: [.seconds]
+        case .cardio: [.seconds, .km]
+        }
+    }
+
+    /// 맨몸 운동의 무게 칸을 켜거나 끈다. 끄면 적어 둔 무게를 지운다.
+    public mutating func setAddsWeight(_ on: Bool) {
+        addsWeight = on
+        if !on { for index in sets.indices { sets[index].kg = 0 } }
     }
 }
 
@@ -47,6 +77,10 @@ public struct Workout: Codable, Equatable {
     public private(set) var startedAt: Date?
     public private(set) var restStartedAt: Date?
     public private(set) var restEndsAt: Date?
+    /// 버티기 시간을 재는 중이면 그 시작과 끝
+    public private(set) var holdStartedAt: Date?
+    public private(set) var holdEndsAt: Date?
+    private var holdExercise: UUID?
     /// 마지막으로 세트를 완료했거나 운동을 이어 간 시각. 종료 알림의 기준이 된다.
     public private(set) var lastActivityAt: Date?
     /// 그때까지의 운동 시간. ‘마지막 세트 시간으로 종료’에 쓴다.
@@ -125,6 +159,11 @@ public struct Workout: Codable, Equatable {
     /// 세트를 완료하고 그 종목의 휴식을 시작한다. 마지막 세트 뒤에는 휴식하지 않는다.
     public mutating func complete(_ position: Position, at now: Date) {
         guard contains(position), !exercises[position.exercise].sets[position.set].done else { return }
+        // 재던 시간을 다 채우지 못했으면 버틴 만큼만 적는다.
+        if position == held, let holdStartedAt, let target = exercises[position.exercise].sets[position.set].seconds {
+            exercises[position.exercise].sets[position.set].seconds = min(target, max(1, Int(now.timeIntervalSince(holdStartedAt).rounded())))
+        }
+        stopHold()
         exercises[position.exercise].sets[position.set].done = true
         currentExercise = exercises[position.exercise].id
         run(at: now)
@@ -137,6 +176,7 @@ public struct Workout: Codable, Equatable {
 
     public mutating func undo(_ position: Position) {
         guard contains(position) else { return }
+        stopHold()
         exercises[position.exercise].sets[position.set].done = false
     }
 
@@ -153,19 +193,59 @@ public struct Workout: Codable, Equatable {
     /// 다른 종목으로 바꾼다. 이미 완료한 세트가 있으면 그 세트는 남기고 새 종목을 바로 뒤에 넣는다.
     public mutating func replaceExercise(_ id: UUID, with new: Exercise) {
         guard let index = exercises.firstIndex(where: { $0.id == id }) else { return }
+        stopHold()
         exercises[index].sets.removeAll { !$0.done }
         if exercises[index].sets.isEmpty { exercises[index] = new } else { exercises.insert(new, at: index + 1) }
     }
 
     public mutating func removeSet(_ position: Position) {
         guard contains(position) else { return }
+        stopHold()
         exercises[position.exercise].sets.remove(at: position.set)
     }
 
-    /// 직전 세트의 무게와 횟수를 이어받는다.
+    /// 직전 세트에 적은 것을 이어받는다.
     public mutating func addSet(to exercise: Int) {
-        let last = exercises[exercise].sets.last
-        exercises[exercise].sets.append(WorkoutSet(kg: last?.kg ?? 0, reps: last?.reps ?? 0))
+        let measure = exercises[exercise].measure ?? .weight
+        exercises[exercise].sets.append(exercises[exercise].sets.last.map(measure.copy) ?? measure.firstSet)
+    }
+
+    // MARK: 버티기
+
+    /// 다음 세트가 버티기이고 아직 재고 있지 않은지
+    public var canStartHold: Bool {
+        guard holdEndsAt == nil, let next, exercises[next.exercise].measure == .hold else { return false }
+        return (exercises[next.exercise].sets[next.set].seconds ?? 0) > 0
+    }
+
+    /// 버티기 시간을 재고 있는 세트
+    public var held: Position? {
+        guard holdEndsAt != nil, let next, exercises[next.exercise].id == holdExercise else { return nil }
+        return next
+    }
+
+    /// 다음 세트의 버티기 시간을 재기 시작한다. 남은 휴식은 끝난다.
+    public mutating func startHold(at now: Date) {
+        guard canStartHold, let next, let seconds = exercises[next.exercise].sets[next.set].seconds else { return }
+        skipRest()
+        currentExercise = exercises[next.exercise].id
+        run(at: now)
+        holdExercise = currentExercise
+        holdStartedAt = now
+        holdEndsAt = now.addingTimeInterval(TimeInterval(seconds))
+    }
+
+    /// 세트를 완료하지 않고 그만 잰다.
+    public mutating func stopHold() {
+        holdExercise = nil
+        holdStartedAt = nil
+        holdEndsAt = nil
+    }
+
+    /// 시간을 다 채웠으면 그 시각에 세트를 완료한다.
+    public mutating func finishHold(at now: Date) {
+        guard let holdEndsAt, holdEndsAt <= now else { return }
+        if let held { complete(held, at: holdEndsAt) } else { stopHold() }
     }
 
     // MARK: 휴식

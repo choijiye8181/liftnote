@@ -14,6 +14,8 @@ struct WorkoutAttributes: ActivityAttributes {
         var pausedClock: String
         /// 위젯은 앱의 설정을 읽지 못해 강조색을 함께 보낸다.
         var accent: String?
+        /// 휴식이 아니라 버티기 시간을 재는 중이면 true
+        var isHolding: Bool?
     }
 
     var workoutName: String

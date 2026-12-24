@@ -1,7 +1,7 @@
 import Foundation
 
-/// 한 달치 합계
-public struct MonthTotals: Equatable {
+/// 한 주나 한 달의 합계
+public struct Totals: Equatable {
     public var workouts = 0
     public var seconds: TimeInterval = 0
     public var volume = 0.0
@@ -16,8 +16,8 @@ public struct MonthTotals: Equatable {
 }
 
 public struct MonthReport {
-    public var totals: MonthTotals
-    public var previous: MonthTotals
+    public var totals: Totals
+    public var previous: Totals
     public var parts: [(part: BodyPart, sets: Int)]
     /// 세트를 많이 한 종목부터 다섯 개
     public var topExercises: [(name: String, sets: Int)]
@@ -51,7 +51,7 @@ extension Stats {
         }
 
         return MonthReport(
-            totals: MonthTotals(logs), previous: MonthTotals(before),
+            totals: Totals(logs), previous: Totals(before),
             parts: setsByPart(inMonthOf: date), topExercises: top.map { ($0.key, $0.value) },
             records: records, weight: weight)
     }

@@ -33,7 +33,7 @@ struct LockScreenView: View {
 
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(state.finished ? "수고하셨습니다" : rest == nil ? "지금 할 세트" : "다음 세트")
+                    Text(state.finished ? "수고하셨습니다" : rest == nil ? "지금 할 세트" : state.isHolding == true ? "버티는 중" : "다음 세트")
                         .font(.caption).foregroundStyle(Color.ink.opacity(0.75))
                     Text(state.detail).font(.subheadline)
                 }
@@ -51,7 +51,7 @@ struct LockScreenView: View {
             // 0:00이 된 뒤 iOS가 화면을 바꿔 주기까지 몇 초 걸린다. 기다리지 않도록 휴식 중에도 완료를 둔다.
             if !state.finished {
                 HStack(spacing: 6) {
-                    if rest != nil {
+                    if rest != nil, state.isHolding != true {
                         control("−10초", AdjustRestIntent(seconds: -10)).frame(width: 58)
                         control("+10초", AdjustRestIntent(seconds: 10)).frame(width: 58)
                         control("건너뛰기", SkipRestIntent()).frame(width: 70)

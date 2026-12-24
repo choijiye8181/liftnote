@@ -45,13 +45,14 @@ extension View {
             .background(Color.card, in: RoundedRectangle(cornerRadius: 18))
     }
 
-    /// 화면을 어둡게 하고 가운데에 띄우는 창
-    func popup(padding: CGFloat = 20) -> some View {
+    /// 화면을 어둡게 하고 가운데에 띄우는 창. `lowered`만큼 가운데보다 아래에 놓는다.
+    func popup(padding: CGFloat = 20, lowered: CGFloat = 0) -> some View {
         self.padding(padding)
             .frame(maxWidth: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 28))
             .glass(RoundedRectangle(cornerRadius: 28))
             .padding(20)
+            .padding(.top, lowered * 2)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.black.opacity(0.4).ignoresSafeArea())
             .foregroundStyle(Color.ink)
@@ -183,7 +184,7 @@ extension View {
 }
 
 extension Array where Element == WorkoutSet {
-    var summary: String { map { "\(formatKg($0.kg))×\($0.reps)" }.joined(separator: ", ") }
+    var summary: String { map(\.shortText).joined(separator: ", ") }
 }
 
 /// "오늘", "어제", "3일 전"

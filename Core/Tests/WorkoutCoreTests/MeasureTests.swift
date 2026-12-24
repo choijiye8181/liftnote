@@ -1,0 +1,271 @@
+import XCTest
+@testable import WorkoutCore
+
+final class MeasureTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_798_000_000)
+
+    private func log(_ daysAgo: Double, _ name: String, _ sets: [WorkoutSet], title: String = "운동") -> WorkoutLog {
+        WorkoutLog(date: now.addingTimeInterval(-daysAgo * 86400), name: title, seconds: 1800,
+                   exercises: [LoggedExercise(name: name, sets: sets)])
+    }
+
+    func testMeasuresNameRealExercises() {
+        for name in CatalogExercise.measures.keys { XCTAssertTrue(CatalogExercise.builtInNames.contains(name), name) }
+        let library = Library()
+        XCTAssertEqual(library.measure(of: "벤치프레스"), .weight)
+        XCTAssertEqual(library.measure(of: "푸시업"), .reps)
+        XCTAssertEqual(library.measure(of: "플랭크"), .hold)
+        XCTAssertEqual(library.measure(of: "러닝머신"), .cardio)
+        XCTAssertEqual(library.measure(of: "없는 운동"), .weight)
+    }
+
+    func testCustomExerciseMeasureSurvivesBackup() throws {
+        var library = Library()
+        library.customExercises = [CatalogExercise(name: "L싯", part: .core, measure: .hold), CatalogExercise(name: "옛 운동", part: .core)]
+        let back = try Library.decoded(from: library.encoded())
+        XCTAssertEqual(back.measure(of: "L싯"), .hold)
+        XCTAssertEqual(back.measure(of: "옛 운동"), .weight)
+    }
+
+    /// 예전 파일에는 시간과 거리가 없고, 무게만 적은 세트는 예전과 똑같이 저장된다.
+    func testOldLogsStillOpenAndWeightSetsStayTheSame() throws {
+        let old = Data(#"{"kg":80,"reps":8,"done":true}"#.utf8)
+        let set = try JSONDecoder().decode(WorkoutSet.self, from: old)
+        XCTAssertEqual(set, WorkoutSet(kg: 80, reps: 8, done: true))
+        let keys = try JSONSerialization.jsonObject(with: JSONEncoder().encode(set)) as? [String: Any]
+        XCTAssertEqual(Set(keys!.keys), ["kg", "reps", "done"])
+        XCTAssertNoThrow(try JSONDecoder().decode(Exercise.self, from: Data(
+            #"{"id":"6E4C2B53-7E63-4B4E-9D1A-0B8B7C3C5D11","name":"플랭크","restSeconds":90,"sets":[{"kg":0,"reps":60,"done":false}]}"#.utf8)))
+    }
+
+    func testTexts() {
+        XCTAssertEqual(WorkoutSet(kg: 82.5, reps: 8).shortText, "82.5×8")
+        XCTAssertEqual(WorkoutSet(kg: 82.5, reps: 8).longText, "82.5kg × 8회")
+        XCTAssertEqual(WorkoutSet(kg: 0, reps: 12).longText, "12회")
+        XCTAssertEqual(WorkoutSet(seconds: 75).shortText, "1:15")
+        XCTAssertEqual(WorkoutSet(seconds: 1200, km: 3.2).longText, "20:00 · 3.2km")
+        XCTAssertEqual(WorkoutSet(seconds: 1200, km: 0).longText, "20:00")
+    }
+
+    func testColumnsPerExercise() {
+        let library = Library()
+        XCTAssertEqual(library.newExercise("벤치프레스").kinds, [.kg, .reps])
+        XCTAssertEqual(library.newExercise("플랭크").kinds, [.seconds])
+        XCTAssertEqual(library.newExercise("러닝머신").kinds, [.seconds, .km])
+        var pullUp = library.newExercise("풀업")
+        XCTAssertEqual(pullUp.kinds, [.reps])
+        pullUp.setAddsWeight(true)
+        XCTAssertEqual(pullUp.kinds, [.kg, .reps])
+        pullUp.sets[0].kg = 10
+        pullUp.setAddsWeight(false)
+        XCTAssertEqual(pullUp.kinds, [.reps])
+        XCTAssertEqual(pullUp.sets[0].kg, 0)
+    }
+
+    /// 무게를 더해 한 기록이 있으면 다음에도 무게 칸이 보인다.
+    func testAddedWeightComesBackNextTime() {
+        var library = Library()
+        library.logs = [log(3, "풀업", [WorkoutSet(kg: 10, reps: 5, done: true)])]
+        XCTAssertEqual(library.newExercise("풀업").kinds, [.kg, .reps])
+    }
+
+    /// 플랭크를 횟수로 적어 둔 예전 기록이 있어도 시간 칸이 비지 않는다.
+    func testOldPlankRecordStartsWithDefaultTime() {
+        var library = Library()
+        library.logs = [log(3, "플랭크", [WorkoutSet(kg: 0, reps: 60, done: true)])]
+        XCTAssertEqual(library.newExercise("플랭크").sets, [WorkoutSet(seconds: 60)])
+        let plan = library.newWorkout(from: WorkoutPlan(date: now, name: "코어", exercises: library.logs[0].exercises))
+        XCTAssertEqual(plan.exercises[0].sets, [WorkoutSet(seconds: 60)])
+    }
+
+    func testAddedSetAndPlanKeepTime() {
+        var library = Library()
+        var workout = library.newWorkout(name: "유산소", exercises: ["러닝머신"])
+        workout.exercises[0].sets[0].km = 3.2
+        workout.addSet(to: 0)
+        XCTAssertEqual(workout.exercises[0].sets, [WorkoutSet(seconds: 1200, km: 3.2), WorkoutSet(seconds: 1200, km: 3.2)])
+        library.setPlan(workout, on: now)
+        XCTAssertEqual(library.newWorkout(from: library.plan(on: now)!).exercises[0].sets, workout.exercises[0].sets)
+    }
+
+    // MARK: 키패드
+
+    private func type(_ keys: [NumberEntry.Key], from seconds: Double = 60) -> Double {
+        var entry = NumberEntry(seconds, allowsDecimal: false, isTime: true)
+        keys.forEach { entry.press($0) }
+        return entry.value
+    }
+
+    func testTypingTime() {
+        XCTAssertEqual(type([]), 60)
+        XCTAssertEqual(type([.digit(4), .digit(5)]), 45)
+        XCTAssertEqual(type([.digit(1), .digit(3), .digit(0)]), 90)
+        XCTAssertEqual(type([.digit(2), .digit(0), .digit(0), .digit(0)]), 1200)
+        XCTAssertEqual(type([.add(5)], from: 58), 63)
+        XCTAssertEqual(type([.add(-300)], from: 60), 0)
+        XCTAssertEqual(type([], from: 3725), 3725)
+        XCTAssertEqual(type([.dot, .digit(9)]), 9)
+        XCTAssertEqual(type([.delete], from: 90), 13)
+    }
+
+    func testMovingThroughDifferentColumns() {
+        let workout = Library().newWorkout(name: "", exercises: ["플랭크", "러닝머신", "벤치프레스"])
+        let plank = SetField(.init(exercise: 0, set: 0), .seconds)
+        XCTAssertEqual(workout.field(from: plank, by: 1), SetField(.init(exercise: 1, set: 0), .seconds))
+        XCTAssertEqual(workout.field(from: plank, by: 2), SetField(.init(exercise: 1, set: 0), .km))
+        XCTAssertEqual(workout.fieldVertically(from: SetField(.init(exercise: 1, set: 0), .km), by: 1), SetField(.init(exercise: 2, set: 0), .kg))
+    }
+
+    func testStepsForDistanceDoNotDrift() {
+        var workout = Library().newWorkout(name: "", exercises: ["러닝머신"])
+        let field = SetField(.init(exercise: 0, set: 0), .km)
+        for _ in 0..<3 { workout.step(field, by: 0.1) }
+        XCTAssertEqual(workout.exercises[0].sets[0].km, 0.3)
+    }
+
+    // MARK: 버티기
+
+    private func planks() -> Workout {
+        var workout = Library().newWorkout(name: "", exercises: ["플랭크", "벤치프레스"])
+        workout.addSet(to: 0)
+        workout.run(at: now)
+        return workout
+    }
+
+    func testHoldCompletesItselfAndRests() {
+        var workout = planks()
+        XCTAssertTrue(workout.canStartHold)
+        workout.startHold(at: now)
+        XCTAssertFalse(workout.canStartHold)
+        XCTAssertEqual(workout.holdEndsAt, now + 60)
+        workout.finishHold(at: now + 59)
+        XCTAssertEqual(workout.completedSets, 0)
+        workout.finishHold(at: now + 75)
+        XCTAssertEqual(workout.exercises[0].sets[0], WorkoutSet(seconds: 60, done: true))
+        XCTAssertNil(workout.holdEndsAt)
+        XCTAssertEqual(workout.restEndsAt, now + 150, "휴식은 다 버틴 때부터 센다")
+    }
+
+    func testStoppingHoldEarlyRecordsHeldTime() {
+        var workout = planks()
+        workout.startHold(at: now)
+        workout.completeNext(at: now + 38)
+        XCTAssertEqual(workout.exercises[0].sets[0], WorkoutSet(seconds: 38, done: true))
+        XCTAssertNil(workout.holdEndsAt)
+    }
+
+    func testCheckingWithoutTimerKeepsWrittenTime() {
+        var workout = planks()
+        workout.complete(.init(exercise: 0, set: 0), at: now)
+        XCTAssertEqual(workout.exercises[0].sets[0].seconds, 60)
+    }
+
+    func testHoldSkipsRestAndIsNotOfferedForOthers() {
+        var workout = planks()
+        workout.complete(.init(exercise: 0, set: 0), at: now)
+        workout.startHold(at: now + 10)
+        XCTAssertNil(workout.restEndsAt)
+        XCTAssertNotNil(workout.held)
+        workout.finishHold(at: now + 100)
+        XCTAssertEqual(workout.next?.exercise, 1)
+        XCTAssertFalse(workout.canStartHold)
+    }
+
+    /// 재는 동안 그 종목을 지우면 다른 종목이 대신 완료되지 않는다.
+    func testRemovingHeldExerciseCompletesNothing() {
+        var workout = Library().newWorkout(name: "", exercises: ["플랭크", "사이드 플랭크"])
+        workout.startHold(at: now)
+        workout.exercises.remove(at: 0)
+        workout.finishHold(at: now + 60)
+        XCTAssertEqual(workout.completedSets, 0)
+        XCTAssertNil(workout.holdEndsAt)
+    }
+
+    // MARK: 종목 기록
+
+    func testHistoryBestsAndPoints() {
+        var library = Library()
+        library.logs = [log(1, "스쿼트", [WorkoutSet(kg: 80, reps: 10, done: true), WorkoutSet(kg: 80, reps: 8, done: true)]),
+                        log(8, "스쿼트", [WorkoutSet(kg: 75, reps: 10, done: true)]),
+                        log(2, "플랭크", [WorkoutSet(kg: 0, reps: 60, done: true)]),
+                        log(3, "플랭크", [WorkoutSet(seconds: 90, done: true)]),
+                        log(4, "러닝머신", [WorkoutSet(seconds: 1200, km: 3.2, done: true)])]
+        let squat = library.history(of: "스쿼트")
+        XCTAssertEqual(squat.sessions.map(\.sets.count), [2, 1])
+        XCTAssertEqual(squat.bests.map(\.value), ["80kg", "106.7kg"])
+        XCTAssertEqual(squat.points.map { $0.value.rounded() }, [100, 107])
+        let plank = library.history(of: "플랭크")
+        XCTAssertEqual(plank.bests.map(\.value), ["1:30"])
+        XCTAssertEqual(plank.points.map(\.value), [1.5], "횟수로 적은 예전 기록은 그래프에서 뺀다")
+        XCTAssertEqual(library.history(of: "러닝머신").bests.map(\.value), ["20:00", "3.2km"])
+        XCTAssertTrue(library.history(of: "벤치프레스").bests.isEmpty)
+    }
+
+    func testFrequentExercisesAndLastBests() {
+        var library = Library()
+        let set = { WorkoutSet(kg: $0, reps: 8, done: true) }
+        library.logs = [log(1, "스쿼트", [set(70), set(80)]), log(9, "스쿼트", [set(90)]), log(2, "데드리프트", [set(100)]),
+                        log(3, "벤치프레스", [set(60)]), log(120, "바벨 컬", [set(20)])]
+        XCTAssertEqual(library.frequentExercises(at: now), ["스쿼트", "데드리프트", "벤치프레스"])
+        XCTAssertEqual(library.frequentExercises(at: now, limit: 1), ["스쿼트"])
+        XCTAssertEqual(library.lastBests()["스쿼트"]?.set.kg, 80)
+    }
+
+    // MARK: 기록 고치기
+
+    func testEditingLogReplacesOnlyThatLog() {
+        var library = Library()
+        library.logs = [log(1, "스쿼트", [WorkoutSet(kg: 80, reps: 8, done: true)]), log(8, "스쿼트", [WorkoutSet(kg: 75, reps: 8, done: true)])]
+        let (first, second) = (library.logs[0], library.logs[1])
+        var edited = library.editable(first)
+        edited.setValue(85, of: SetField(.init(exercise: 0, set: 0), .kg))
+        edited.addSet(to: 0)
+        edited.exercises.append(Exercise(name: "빈 종목", sets: []))
+        XCTAssertTrue(library.replace(first.id, with: edited, seconds: 3000))
+        XCTAssertEqual(library.logs[0].id, first.id)
+        XCTAssertEqual(library.logs[0].date, first.date)
+        XCTAssertEqual(library.logs[0].seconds, 3000)
+        XCTAssertEqual(library.logs[0].exercises.map(\.name), ["스쿼트"])
+        XCTAssertEqual(library.logs[0].volume, 85 * 8 * 2)
+        XCTAssertEqual(library.logs[1], second)
+        edited.exercises = []
+        XCTAssertFalse(library.replace(first.id, with: edited, seconds: 0), "빈 기록으로 바꾸지 않는다")
+    }
+
+    func testEditingOldPlankRecordKeepsReps() {
+        let library = Library()
+        let edited = library.editable(log(1, "플랭크", [WorkoutSet(kg: 0, reps: 60, done: true)]))
+        XCTAssertEqual(edited.exercises[0].kinds, [.kg, .reps])
+        XCTAssertEqual(edited.exercises[0].sets[0].reps, 60)
+    }
+
+    // MARK: 추천과 이번 주
+
+    func testRecommendation() {
+        var library = Library()
+        let stats = { Stats(library) }
+        XCTAssertEqual(stats().recommendation(at: now)?.reason, "아직 안 해 본 루틴")
+        let done = library.routines.map(\.name)
+        library.logs = [log(8, "벤치프레스", [WorkoutSet(kg: 60, reps: 8, done: true)], title: done[0]),
+                        log(1, "데드리프트", [WorkoutSet(kg: 60, reps: 8, done: true)], title: done[1]),
+                        log(2, "스쿼트", [WorkoutSet(kg: 60, reps: 8, done: true)], title: done[2])]
+        XCTAssertEqual(stats().recommendation(at: now)?.routine.name, done[0])
+        XCTAssertEqual(stats().recommendation(at: now)?.reason, "가슴 8일 쉼")
+        library.logs[0].date = now.addingTimeInterval(-3 * 86400)
+        XCTAssertEqual(stats().recommendation(at: now)?.reason, "3일 전에 함")
+        library.routines = []
+        XCTAssertNil(stats().recommendation(at: now))
+    }
+
+    func testWeekTotals() {
+        let weeks = Weeks()
+        let index = weeks.index(of: now)
+        let day = weeks.days(in: index)[1].addingTimeInterval(3600 * 10)
+        var logs = [log(0, "스쿼트", [WorkoutSet(kg: 60, reps: 8, done: true)]), log(0, "스쿼트", [WorkoutSet(kg: 60, reps: 8, done: true)])]
+        logs[0].date = day
+        logs[1].date = day.addingTimeInterval(-7 * 86400)
+        XCTAssertEqual(weeks.totals(logs, in: index).workouts, 1)
+        XCTAssertEqual(weeks.totals(logs, in: index - 1).seconds, 1800)
+        XCTAssertEqual(weeks.totals(logs, in: index - 2).sets, 0)
+    }
+}

@@ -51,11 +51,14 @@ public struct CatalogExercise: Codable, Equatable {
     public var part: BodyPart
     /// 직접 만든 종목에 고른 기구 아이콘. 아이콘이 없던 예전 파일도 읽을 수 있게 선택 항목으로 둔다.
     public var icon: String?
+    /// 직접 만든 종목에 고른 기록 방식. 없으면 무게와 횟수
+    public var measure: Measure?
 
-    public init(name: String, part: BodyPart, icon: String? = nil) {
+    public init(name: String, part: BodyPart, icon: String? = nil, measure: Measure? = nil) {
         self.name = name
         self.part = part
         self.icon = icon
+        self.measure = measure
     }
 }
 
@@ -114,10 +117,9 @@ public struct Library: Codable, Equatable {
             .exercises.first { $0.name == name }?.sets
     }
 
-    /// 지난번 무게와 횟수를 채운 새 종목
+    /// 지난번에 적은 것을 채운 새 종목
     public func newExercise(_ name: String) -> Exercise {
-        let sets = lastSets(of: name)?.map { WorkoutSet(kg: $0.kg, reps: $0.reps) } ?? [WorkoutSet(kg: 0, reps: 0)]
-        return Exercise(name: name, restSeconds: rest(for: name), sets: sets)
+        exercise(name, sets: lastSets(of: name) ?? [measure(of: name).firstSet])
     }
 
     public func newWorkout(name: String, exercises: [String]) -> Workout {
@@ -144,10 +146,7 @@ public struct Library: Codable, Equatable {
 
     /// 지난 기록의 종목·세트·무게를 그대로 가져온 새 운동
     public func newWorkout(repeating log: WorkoutLog) -> Workout {
-        Workout(name: log.name, exercises: log.exercises.map { exercise in
-            Exercise(name: exercise.name, restSeconds: rest(for: exercise.name),
-                     sets: exercise.sets.map { WorkoutSet(kg: $0.kg, reps: $0.reps) })
-        })
+        Workout(name: log.name, exercises: log.exercises.map { exercise($0.name, sets: $0.sets) })
     }
 
     // MARK: 백업

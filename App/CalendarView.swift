@@ -9,6 +9,7 @@ struct CalendarView: View {
     @State private var day = Date()
     @State private var showsMonth = UserDefaults.standard.string(forKey: "demo") == "month"
     @State private var deleting: WorkoutLog?
+    @State private var editing: WorkoutLog?
     @State private var isPicking = false
     @State private var isLoading = false
     /// 마지막으로 앱을 본 날. 날이 바뀌면 오늘로 돌아온다.
@@ -58,6 +59,8 @@ struct CalendarView: View {
                     .buttonStyle(FilledButton.primary)
             } else if let scheduled {
                 planCard(scheduled)
+            } else if isToday, logs.isEmpty, let advice = stats.recommendation(at: Date()) {
+                adviceCard(advice.routine, advice.reason)
             } else if isToday || isAhead {
                 Button("+ 운동 계획하기") { isPicking = true }.buttonStyle(FilledButton.primary)
                 Button("루틴 불러오기") { isLoading = true }.buttonStyle(FilledButton.secondary)
@@ -65,33 +68,9 @@ struct CalendarView: View {
             if logs.isEmpty, scheduled == nil, !isToday, !isAhead {
                 Text("이 날은 운동 기록이 없습니다.").font(.subheadline).foregroundStyle(Color.muted)
             }
-            ForEach(logs) { log in
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(log.name).font(.headline)
-                            Text("\(formatDuration(log.seconds)) · \(formatVolume(log.volume))").font(.footnote).foregroundStyle(Color.muted)
-                        }
-                        Spacer()
-                        Button("삭제") { deleting = log }
-                            .font(.footnote.weight(.bold)).foregroundStyle(Color.dangerText)
-                            .frame(minWidth: 44, minHeight: 44).buttonStyle(.plain)
-                    }
-                    ForEach(Array(log.exercises.enumerated()), id: \.offset) { _, exercise in
-                        Text("\(exercise.name)  \(exercise.sets.summary)").font(.footnote)
-                    }
-                    Button("이 운동 다시 하기") { animate { store.prepare(repeating: log) } }
-                        .buttonStyle(FilledButton.secondary)
-                        .disabled(store.workout != nil)
-                        .opacity(store.workout == nil ? 1 : 0.4)
-                    if store.workout != nil {
-                        Text("진행 중인 운동을 끝내거나 취소하면 다시 할 수 있습니다.")
-                            .font(.caption).foregroundStyle(Color.muted)
-                    }
-                }
-                .card()
-            }
+            ForEach(logs) { logCard($0) }
             if isToday, store.workout == nil {
+                thisWeek
                 rested(stats)
                 if logs.isEmpty, let last = store.library.logs.filter({ $0.date < Date() }).max(by: { $0.date < $1.date }) { lastWorkout(last) }
             }
@@ -106,6 +85,10 @@ struct CalendarView: View {
                 animate { store.prepare(name: routine.name, exercises: routine.exercises, for: isAhead ? day : nil) }
             }
         }
+        .sheet(item: $editing) { LogEditView(log: $0, library: store.library) }
+        #if DEBUG
+        .onAppear { if UserDefaults.standard.string(forKey: "demo") == "edit" { editing = store.library.logs.last } }
+        #endif
         .onChange(of: phase) { _, new in
             guard new == .active else { return }
             if !calendar.isDateInToday(seen) { showToday() }
@@ -200,6 +183,99 @@ struct CalendarView: View {
         }
     }
 
+    /// 계획이 없는 날에 권하는 루틴. 바로 시작하거나, 직접 고르거나, 다른 루틴을 고른다.
+    private func adviceCard(_ routine: Routine, _ reason: String) -> some View {
+        let workout = store.library.newWorkout(name: routine.name, exercises: routine.exercises)
+        let minutes = store.library.logs.filter { $0.name == routine.name }.max { $0.date < $1.date }?.seconds
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("오늘 추천 · \(reason)").font(.subheadline.weight(.bold)).foregroundStyle(Color.link)
+                Text(routine.name).font(.title2.weight(.black))
+            }
+            RoutineFigures(exercises: routine.exercises, size: 66)
+            Text(["\(routine.exercises.count)종목", "\(workout.exercises.reduce(0) { $0 + $1.sets.count })세트",
+                  minutes.map { "지난번 \(formatDuration($0))" }].compactMap { $0 }.joined(separator: " · "))
+                .font(.footnote).foregroundStyle(Color.muted)
+            Button("운동 시작") { animate { store.start(routine) } }.buttonStyle(FilledButton(height: 54))
+            HStack(spacing: 10) {
+                Button("직접 고르기") { isPicking = true }
+                Button("다른 루틴") { isLoading = true }
+            }
+            .buttonStyle(FilledButton.secondary)
+        }
+        .card(padding: 18)
+    }
+
+    private var thisWeek: some View {
+        let weeks = Weeks()
+        let index = weeks.index(of: Date())
+        let now = weeks.totals(store.library.logs, in: index), before = weeks.totals(store.library.logs, in: index - 1)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("이번 주").font(.subheadline.weight(.bold))
+            HStack(alignment: .top, spacing: 8) {
+                weekTile("운동", "\(now.workouts)회", "\(before.workouts)회")
+                weekTile("시간", formatDuration(now.seconds), formatDuration(before.seconds))
+                weekTile("세트", "\(now.sets)세트", "\(before.sets)세트")
+            }
+        }
+        .card()
+    }
+
+    private func weekTile(_ title: String, _ value: String, _ before: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title).font(.caption).foregroundStyle(Color.muted)
+            Text(value).font(.headline.weight(.black))
+            Text("지난주 \(before)").font(.caption2).foregroundStyle(Color.muted)
+        }
+        .lineLimit(1).minimumScaleFactor(0.6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// 그날 한 운동 하나
+    private func logCard(_ log: WorkoutLog) -> some View {
+        let volume = log.volume > 0 ? formatVolume(log.volume) : nil
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(log.name).font(.title3.weight(.black))
+                    Text([formatDuration(log.seconds), "\(log.setCount)세트", volume].compactMap { $0 }.joined(separator: " · "))
+                        .font(.footnote).foregroundStyle(Color.muted)
+                }
+                Spacer(minLength: 0)
+                Menu {
+                    Button("기록 삭제", systemImage: "trash", role: .destructive) { deleting = log }
+                } label: {
+                    Image(systemName: "ellipsis").font(.headline).foregroundStyle(Color.muted)
+                        .frame(width: 44, height: 44, alignment: .topTrailing).contentShape(Rectangle())
+                }
+                .accessibilityLabel("기록 더 보기")
+            }
+            HStack(spacing: 10) {
+                Button("기록 고치기") { editing = log }
+                Button("다시 하기") { animate { store.prepare(repeating: log) } }
+                    .disabled(store.workout != nil)
+                    .opacity(store.workout == nil ? 1 : 0.4)
+            }
+            .buttonStyle(FilledButton.secondary)
+            ForEach(Array(log.exercises.enumerated()), id: \.offset) { _, exercise in
+                HStack(spacing: 12) {
+                    FigureView(exercise: exercise.name, size: 40)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(exercise.name).font(.subheadline.weight(.bold))
+                        Text(exercise.sets.summary).font(.footnote.monospacedDigit()).foregroundStyle(Color.muted)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if store.workout != nil {
+                Text("진행 중인 운동을 끝내거나 취소하면 다시 할 수 있습니다.").font(.caption).foregroundStyle(Color.muted)
+            }
+        }
+        .card()
+    }
+
     /// 가장 최근 운동. 누르면 그 날의 기록을 본다.
     private func lastWorkout(_ log: WorkoutLog) -> some View {
         Button { day = log.date } label: {
@@ -207,7 +283,7 @@ struct CalendarView: View {
                 if let first = log.exercises.first { FigureView(exercise: first.name, size: 44) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(daysAgo(log.date)) · \(log.name)").font(.subheadline.weight(.bold)).lineLimit(1)
-                    Text("\(formatDuration(log.seconds)) · \(formatVolume(log.volume))").font(.caption).foregroundStyle(Color.muted)
+                    Text(formatDuration(log.seconds) + (log.volume > 0 ? " · \(formatVolume(log.volume))" : "")).font(.caption).foregroundStyle(Color.muted)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Color.muted)
@@ -226,23 +302,26 @@ struct CalendarView: View {
         withAnimation(.easeOut(duration: 0.25), change)
     }
 
-    /// 한 달 달력의 하루
-    private func dayCell(_ date: Date, hasLog: Bool) -> some View {
-        let selected = calendar.isDate(date, inSameDayAs: day)
-        let hasPlan = !hasLog && store.library.scheduled(on: date, now: Date()) != nil
+    /// 한 달 달력의 하루. 한 운동은 옅은 바탕에, 할 운동은 그대로 부위를 적는다.
+    private func dayCell(_ date: Date, logs: [WorkoutLog]) -> some View {
+        let selected = calendar.isDate(date, inSameDayAs: day), today = calendar.isDateInToday(date)
+        let plan = logs.isEmpty ? store.library.scheduled(on: date, now: Date())?.plan : nil
+        let names = logs.isEmpty ? plan?.exercises.map(\.name) ?? [] : logs.flatMap(\.exercises).map(\.name)
         return Button { day = date } label: {
-            Text("\(calendar.component(.day, from: date))")
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(hasLog ? .white : calendar.isDateInToday(date) ? Color.link : Color.ink)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(hasLog ? Color.selected : Color.card, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(alignment: .bottom) {
-                    if hasPlan { Circle().fill(Color.link).frame(width: 5, height: 5).padding(.bottom, 5) }
-                }
-                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(selected ? Color.ink : .clear, lineWidth: 2) }
+            VStack(spacing: 1) {
+                Text("\(calendar.component(.day, from: date))").font(.subheadline.weight(.bold))
+                    .foregroundStyle(selected ? .white : today ? Color.link : Color.ink)
+                Text(store.library.shortName(for: names)).font(.caption2.weight(.bold))
+                    .foregroundStyle(selected ? .white : logs.isEmpty ? Color.muted : Color.link)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(height: 14)
+            }
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(selected ? Color.selected : logs.isEmpty ? Color.card : Color.soft, in: RoundedRectangle(cornerRadius: 12))
+            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(today && !selected ? Color.ink : .clear, lineWidth: 2) }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(dayLabel(date, hasLog: hasLog, hasPlan: hasPlan))
+        .accessibilityLabel(dayLabel(date, hasLog: !logs.isEmpty, hasPlan: plan != nil))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -285,7 +364,7 @@ struct CalendarView: View {
                 Text($0).font(.caption).foregroundStyle(Color.muted)
             }
             ForEach(Array(stats.monthGrid(of: month).enumerated()), id: \.offset) { _, date in
-                if let date { dayCell(date, hasLog: !stats.logs(on: date).isEmpty) } else { Color.clear }
+                if let date { dayCell(date, logs: stats.logs(on: date)) } else { Color.clear }
             }
         }
     }

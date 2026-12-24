@@ -11,6 +11,7 @@ struct BigWorkoutView: View {
     /// 직접 고른 세트. 세트를 완료하면 다시 다음 세트를 따라간다.
     @State private var picked: Workout.Position?
     @State private var memoName: String?
+    @State private var historyOf: Exercise?
 
     private var position: Workout.Position? { picked.flatMap { workout.contains($0) ? $0 : nil } ?? workout.next }
 
@@ -22,7 +23,7 @@ struct BigWorkoutView: View {
             } else {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(workout.exercises.isEmpty ? "운동을 추가해 주세요" : "모든 세트를 마쳤어요").font(.title2.weight(.black))
-                    Text(workout.exercises.isEmpty ? "전체 목록에서 추가할 수 있어요." : "아래 종료를 누르면 오늘 운동 요약이 나와요.")
+                    Text(workout.exercises.isEmpty ? "전체 목록에서 추가할 수 있어요." : "종료를 누르면 오늘 운동 요약이 나와요.")
                         .font(.subheadline).foregroundStyle(Color.muted)
                 }
                 .card()
@@ -38,6 +39,7 @@ struct BigWorkoutView: View {
         // 세트를 지우거나 종목 순서가 바뀌면 위치가 다른 세트를 가리키므로 놓는다.
         .onChange(of: workout.exercises.map { [$0.name, "\($0.sets.count)"] }) { picked = nil }
         .modifier(MemoAlert(name: $memoName))
+        .sheet(item: $historyOf) { ExerciseHistoryView(name: $0.name) }
     }
 
     @ViewBuilder private func set(_ position: Workout.Position) -> some View {
@@ -45,13 +47,19 @@ struct BigWorkoutView: View {
         let isDone = exercise.sets[position.set].done
         let last = store.library.lastSets(of: exercise.name)
         let memo = store.library.memo(for: exercise.name)
+        let isNext = position == workout.next
         HStack(spacing: 16) {
-            FigureView(exercise: exercise.name, size: 104)
+            Button {
+                field = nil
+                historyOf = exercise
+            } label: { FigureView(exercise: exercise.name, size: 104) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(exercise.name) 지난 기록")
             VStack(alignment: .leading, spacing: 4) {
                 Text(exercise.name).font(.title2.weight(.black)).lineLimit(2).minimumScaleFactor(0.7)
                 Text("\(exercise.sets.count)세트 중 \(position.set + 1)번째").font(.headline).foregroundStyle(Color.accentText)
                 if let last, last.indices.contains(position.set) {
-                    Text("지난번 \(formatKg(last[position.set].kg))kg × \(last[position.set].reps)회")
+                    Text("지난번 \(last[position.set].longText)")
                         .font(.subheadline).foregroundStyle(Color.muted)
                 }
             }
@@ -64,27 +72,33 @@ struct BigWorkoutView: View {
             }
         }
         VStack(spacing: 0) {
-            stepper(SetField(position, .kg), "무게", unit: "kg", step: 2.5)
-            Color.control.frame(height: 1)
-            stepper(SetField(position, .reps), "횟수", unit: "회", step: 1)
+            if workout.held == position, let start = workout.holdStartedAt, let end = workout.holdEndsAt {
+                HoldCell(start: start, end: end, height: 92, font: .largeTitle)
+            } else {
+                ForEach(exercise.kinds, id: \.self) { kind in
+                    if kind != exercise.kinds.first { Color.control.frame(height: 1) }
+                    stepper(SetField(position, kind), exercise.measure)
+                }
+            }
         }
         .card(padding: 12)
         sets(position, exercise)
-        Button(isDone ? "완료 취소" : "세트 완료") {
+        Button(isDone ? "완료 취소" : isNext && workout.canStartHold ? "버티기 시작" : "세트 완료") {
             field = nil
-            store.toggle(position)
+            if isNext { store.advance() } else { store.toggle(position) }
         }
         .buttonStyle(FilledButton(background: isDone ? .control : .accentFill, foreground: isDone ? .ink : .onAccent, height: 72, font: .title3))
         if let upcoming = upcoming(after: position) { nextCard(upcoming) }
     }
 
-    private func stepper(_ target: SetField, _ label: String, unit: String, step: Double) -> some View {
-        HStack(spacing: 8) {
-            stepButton("minus", "\(label) \(formatKg(step)) 빼기") { store.edit { $0.step(target, by: -step) } }
+    private func stepper(_ target: SetField, _ measure: Measure?) -> some View {
+        let label = target.kind.name, step = target.kind.step(for: measure), amount = target.kind.stepName(for: measure)
+        return HStack(spacing: 8) {
+            stepButton("minus", "\(label) \(amount) 빼기") { store.edit { $0.step(target, by: -step) } }
             Button { field = target } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(formatKg(workout.value(of: target))).font(.system(size: 52, weight: .black)).monospacedDigit()
-                    Text(unit).font(.title3.weight(.bold)).foregroundStyle(Color.muted)
+                    Text(target.kind.text(workout.value(of: target))).font(.system(size: 52, weight: .black)).monospacedDigit()
+                    if target.kind != .seconds { Text(target.kind.unit).font(.title3.weight(.bold)).foregroundStyle(Color.muted) }
                 }
                 .lineLimit(1).minimumScaleFactor(0.5)
                 .frame(maxWidth: .infinity, minHeight: 92)
@@ -92,8 +106,8 @@ struct BigWorkoutView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(target.position.set + 1)세트 \(label) \(formatKg(workout.value(of: target)))")
-            stepButton("plus", "\(label) \(formatKg(step)) 더하기") { store.edit { $0.step(target, by: step) } }
+            .accessibilityLabel("\(target.position.set + 1)세트 \(label) \(target.kind.text(workout.value(of: target)))")
+            stepButton("plus", "\(label) \(amount) 더하기") { store.edit { $0.step(target, by: step) } }
         }
         .padding(.vertical, 4)
     }
@@ -123,7 +137,7 @@ struct BigWorkoutView: View {
                         field = nil
                         picked = .init(exercise: position.exercise, set: index)
                     } label: {
-                        chip("\(formatKg(set.kg)) × \(set.reps)", isDone: set.done)
+                        chip(set.shortText, isDone: set.done)
                             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(isShown ? Color.accentText : .clear, lineWidth: 2) }
                     }
                     .accessibilityLabel("\(index + 1)세트 보기" + (set.done ? ", 완료" : ""))
@@ -163,7 +177,7 @@ struct BigWorkoutView: View {
                 FigureView(exercise: exercise.name, size: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("다음 종목").font(.caption).foregroundStyle(Color.muted)
-                    Text("\(exercise.name) · \(formatKg(set.kg))kg × \(set.reps)회").font(.callout.weight(.bold))
+                    Text("\(exercise.name) · \(set.longText)").font(.callout.weight(.bold))
                         .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 0)

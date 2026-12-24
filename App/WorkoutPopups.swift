@@ -1,6 +1,7 @@
 import SwiftUI
 import WorkoutCore
 
+/// 휴식 팝업. 쉬는 동안 다음 세트를 바로 고칠 수 있고, 엄지가 편히 닿도록 가운데보다 조금 아래에 뜬다.
 struct RestTimerView: View {
     @EnvironmentObject private var store: WorkoutStore
     let workout: Workout
@@ -9,61 +10,78 @@ struct RestTimerView: View {
     var body: some View {
         let next = workout.next.map { (position: $0, exercise: workout.exercises[$0.exercise]) }
         VStack(spacing: 0) {
-            VStack(spacing: 16) {
-                ZStack(alignment: .trailing) {
-                    Text("휴식 타이머").font(.title3.weight(.black)).frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("휴식 타이머").font(.headline.weight(.black))
+                    Spacer()
                     if next != nil {
                         Button { isSetting = true } label: {
-                            Image(systemName: "gearshape").font(.title3).foregroundStyle(Color.muted)
-                                .frame(width: 44, height: 44, alignment: .trailing)
-                                .contentShape(Rectangle())
+                            HStack(spacing: 5) {
+                                if let total { Text(formatClock(total)).monospacedDigit() }
+                                Image(systemName: "gearshape")
+                            }
+                            .font(.subheadline.weight(.bold)).foregroundStyle(Color.muted)
+                            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("휴식 시간 설정")
                     }
                 }
-                Text("수고했어요. 숨을 고르세요.").font(.subheadline).foregroundStyle(Color.muted)
-                VStack(spacing: 0) {
+                HStack(spacing: 8) {
                     RestCountdown(workout: workout)
-                        .font(.system(size: 72, weight: .black))
+                        .font(.system(size: 62, weight: .black))
                         .foregroundStyle(Color.accentText)
-                        .multilineTextAlignment(.center)
-                    if let start = workout.restStartedAt, let end = workout.restEndsAt {
-                        Text(formatClock(Int(end.timeIntervalSince(start).rounded())))
-                            .font(.title.weight(.bold).monospacedDigit()).foregroundStyle(Color.muted)
-                            .accessibilityLabel("전체 휴식 시간 \(formatClock(Int(end.timeIntervalSince(start).rounded())))")
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Group {
+                        Button("−10초") { store.adjustRest(by: -10) }
+                        Button("+10초") { store.adjustRest(by: 10) }
                     }
+                    .buttonStyle(FilledButton(background: .ink.opacity(0.13), foreground: .ink, height: 56))
+                    .frame(width: 66)
+                }
+                if let start = workout.restStartedAt, let end = workout.restEndsAt, start < end {
+                    ProgressView(timerInterval: start...end, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+                        .tint(Color.accentText)
+                        .id(end)
+                        .accessibilityHidden(true)
                 }
                 if let next {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("다음 세트").font(.subheadline).foregroundStyle(Color.muted)
-                        Text("\(store.library.part(of: next.exercise.name).rawValue) | \(next.exercise.name)").font(.headline)
-                        Text(workout.detail(next.position)).font(.subheadline.weight(.bold))
+                    HStack(spacing: 12) {
+                        FigureView(exercise: next.exercise.name, size: 46)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("다음 세트").font(.footnote).foregroundStyle(Color.muted)
+                            Text("\(next.exercise.name) \(next.position.set + 1) / \(next.exercise.sets.count)").font(.headline)
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        Spacer(minLength: 0)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
-                    .background(Color.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityElement(children: .combine)
+                    HStack(spacing: 8) {
+                        ForEach(next.exercise.kinds, id: \.self) { SetStepper(workout: workout, target: SetField(next.position, $0)) }
+                    }
                 }
-                HStack(spacing: 14) {
-                    Button("−10초") { store.adjustRest(by: -10) }
-                    Button("+10초") { store.adjustRest(by: 10) }
-                }
-                .buttonStyle(FilledButton(background: .ink.opacity(0.13), foreground: .ink, height: 52))
             }
-            .padding(20)
+            .padding(18)
             Color.control.frame(height: 1)
             HStack(spacing: 0) {
                 Button("건너뛰기") { store.skipRest() }
-                    .buttonStyle(FilledButton(background: .clear, foreground: .dangerText, height: 60))
-                Color.control.frame(width: 1, height: 60)
+                    .buttonStyle(FilledButton(background: .clear, foreground: .dangerText, height: 58))
+                Color.control.frame(width: 1, height: 58)
                 Button("닫기") { store.isRestOpen = false }
-                    .buttonStyle(FilledButton(background: .clear, foreground: .ink, height: 60))
+                    .buttonStyle(FilledButton(background: .clear, foreground: .ink, height: 58))
             }
         }
-        .popup(padding: 0)
+        .popup(padding: 0, lowered: 50)
         .sheet(isPresented: $isSetting) {
             if let next { RestSettingView(name: next.exercise.name).presentationDetents([.height(340)]) }
         }
+    }
+
+    private var total: Int? {
+        guard let start = workout.restStartedAt, let end = workout.restEndsAt else { return nil }
+        return Int(end.timeIntervalSince(start).rounded())
     }
 }
 
@@ -250,6 +268,7 @@ struct ExercisePicker: View {
     }
 
     var body: some View {
+        let last = store.library.lastBests()
         VStack(spacing: 0) {
             VStack(spacing: 14) {
                 ZStack(alignment: .trailing) {
@@ -281,43 +300,73 @@ struct ExercisePicker: View {
             .padding(.bottom, 8)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    Button("+ 내 운동 만들기") {
-                        hideKeyboard()
-                        isMaking = true
+                    if isBrowsing, showsRoutines, !store.library.routines.isEmpty {
+                        Text("내 루틴").font(.headline).padding(.vertical, 8)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(alignment: .top, spacing: 10) { ForEach(store.library.routines) { routineCard($0) } }
+                                .padding(.horizontal, 20)
+                        }
+                        .padding(.horizontal, -20)
+                        .padding(.bottom, 12)
                     }
-                    .font(.callout.weight(.bold)).foregroundStyle(Color.accentText)
-                    .frame(minHeight: 44).buttonStyle(.plain)
+                    let frequent = isBrowsing ? store.library.frequentExercises(at: Date()).filter { $0 != replacing } : []
+                    HStack {
+                        Text(!frequent.isEmpty ? "자주 하는 운동" : "운동").font(.headline)
+                        Spacer()
+                        Button("+ 내 운동 만들기") {
+                            hideKeyboard()
+                            isMaking = true
+                        }
+                        .font(.callout.weight(.bold)).foregroundStyle(Color.accentText)
+                        .frame(minHeight: 44).buttonStyle(.plain)
+                    }
+                    if !frequent.isEmpty {
+                        ForEach(frequent, id: \.self) { optionRow($0, last[$0]) }
+                        Text("전체 운동").font(.headline).padding(.top, 20).padding(.bottom, 4)
+                    }
                     if options.isEmpty {
                         Text("찾는 운동이 없습니다. ‘내 운동 만들기’로 추가하세요.")
                             .font(.subheadline).foregroundStyle(Color.muted).padding(.vertical, 12)
                     }
-                    if showsRoutines, filter == nil, query.isEmpty, !store.library.routines.isEmpty {
-                        Text("내 루틴").font(.headline).padding(.top, 8)
-                        ForEach(store.library.routines) { routineRow($0) }
-                        Text("전체 운동").font(.headline).padding(.top, 20)
-                    }
-                    ForEach(options, id: \.name) { optionRow($0) }
+                    ForEach(options, id: \.name) { optionRow($0.name, last[$0.name]) }
                     Text("그림은 AI로 만든 참고용입니다 (Open Exercise Illustrations, CC0). 정확한 자세는 전문가에게 확인하세요.")
                         .font(.caption).foregroundStyle(Color.muted).padding(.vertical, 14)
                 }
                 .padding(.horizontal, 20)
+                .padding(.bottom, picked.isEmpty ? 0 : 90)
             }
             .scrollDismissesKeyboard(.immediately)
-            Button(replacing != nil ? "운동 교체하기" : picked.isEmpty ? "운동을 선택하세요" : "운동 \(picked.count)개 추가하기") {
-                hideKeyboard()
-                onPick(picked)
-                dismiss()
-            }
-            .buttonStyle(FilledButton(background: picked.isEmpty ? .control : .accentFill,
-                                      foreground: picked.isEmpty ? .muted : .onAccent, height: 56))
-            .disabled(picked.isEmpty)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
         }
+        .floatingBar { if !picked.isEmpty { pickedBar } }
         .foregroundStyle(Color.ink)
         .presentationBackground(Color.page)
         .presentationDragIndicator(.visible)
         .sheet(isPresented: $isMaking) { ExerciseMaker(name: query, onMake: pick) }
+    }
+
+    /// 찾거나 부위를 고르지 않고 훑어보는 중인지
+    private var isBrowsing: Bool { filter == nil && query.isEmpty }
+
+    /// 고른 운동과 추가 버튼
+    private var pickedBar: some View {
+        HStack(spacing: 8) {
+            ForEach(picked.prefix(4), id: \.self) { FigureView(exercise: $0, size: 40) }
+            if picked.count > 4 { Text("+\(picked.count - 4)").font(.subheadline.weight(.bold)).foregroundStyle(Color.muted) }
+            Spacer(minLength: 0)
+            Button(replacing != nil ? "교체" : "\(picked.count)개 추가") {
+                hideKeyboard()
+                onPick(picked)
+                dismiss()
+            }
+            .buttonStyle(FilledButton(height: 56))
+            .frame(width: 112)
+            .accessibilityLabel(replacing != nil ? "운동 교체하기" : "운동 \(picked.count)개 추가하기")
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 12)
+        .padding(.vertical, 10)
+        .glass(RoundedRectangle(cornerRadius: 28))
+        .padding(.horizontal, 12)
     }
 
     /// 방금 만든 운동이 고른 상태로 보이게 한다.
@@ -328,7 +377,7 @@ struct ExercisePicker: View {
         query = name
     }
 
-    private func routineRow(_ routine: Routine) -> some View {
+    private func routineCard(_ routine: Routine) -> some View {
         let isPicked = !routine.exercises.isEmpty && routine.exercises.allSatisfy(picked.contains)
         return Button {
             if isPicked {
@@ -337,36 +386,50 @@ struct ExercisePicker: View {
                 for name in routine.exercises where !picked.contains(name) { picked.append(name) }
             }
         } label: {
-            HStack(spacing: 14) {
-                Image(systemName: isPicked ? "checkmark.circle.fill" : "circle")
-                    .font(.title2).foregroundStyle(isPicked ? Color.accentText : Color.muted)
-                RoutineLabel(routine: routine)
-                Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 5) {
+                    ForEach(Array(routine.exercises.prefix(3).enumerated()), id: \.offset) { _, name in FigureView(exercise: name, size: 38) }
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(routine.name).font(.subheadline.weight(.bold)).lineLimit(1)
+                    Text("\(routine.exercises.count)종목").font(.caption).foregroundStyle(Color.muted)
+                }
             }
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
-            .overlay(alignment: .bottom) { Color.control.frame(height: 1) }
+            .padding(12)
+            .frame(width: 148, alignment: .leading)
+            .background(isPicked ? Color.soft : Color.card, in: RoundedRectangle(cornerRadius: 16))
+            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(isPicked ? Color.accentText : .clear, lineWidth: 2) }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("\(routine.name), \(routine.exercises.count)종목")
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
 
-    private func optionRow(_ option: CatalogExercise) -> some View {
-        let isPicked = picked.contains(option.name)
-        return Button { toggle(option.name) } label: {
-            HStack(spacing: 14) {
-                Image(systemName: isPicked ? "checkmark.circle.fill" : "circle")
-                    .font(.title2).foregroundStyle(isPicked ? Color.accentText : Color.muted)
-                FigureView(exercise: option.name, isAnimated: true)
-                Text(option.name).font(.callout.weight(.bold)).multilineTextAlignment(.leading)
+    /// 운동 하나. 오른쪽에 고른 순서가, 이름 아래에 마지막으로 한 날과 그때 가장 잘한 세트가 보인다.
+    private func optionRow(_ name: String, _ last: (date: Date, set: WorkoutSet)?) -> some View {
+        let order = picked.firstIndex(of: name)
+        let detail = last.map { "\(daysAgo($0.date)) · \($0.set.longText)" }
+        return Button { toggle(name) } label: {
+            HStack(spacing: 12) {
+                FigureView(exercise: name, size: 56, isAnimated: true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).font(.callout.weight(.bold)).multilineTextAlignment(.leading)
+                    if let detail { Text(detail).font(.footnote).foregroundStyle(Color.muted) }
+                }
                 Spacer(minLength: 0)
+                Text(order.map { "\($0 + 1)" } ?? "")
+                    .font(.subheadline.weight(.black)).foregroundStyle(Color.onAccent)
+                    .frame(width: 30, height: 30)
+                    .background(order == nil ? Color.clear : Color.accentFill, in: Circle())
+                    .overlay { Circle().strokeBorder(order == nil ? Color.muted : .clear, lineWidth: 2) }
             }
-            .padding(.vertical, 8)
+            .padding(.vertical, 6)
             .contentShape(Rectangle())
-            .overlay(alignment: .bottom) { Color.control.frame(height: 1) }
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(isPicked ? .isSelected : [])
+        .accessibilityLabel(name)
+        .accessibilityValue(detail ?? "")
+        .accessibilityAddTraits(order != nil ? .isSelected : [])
     }
 
     private func toggle(_ name: String) {
@@ -374,6 +437,17 @@ struct ExercisePicker: View {
             picked.removeAll { $0 == name }
         } else {
             picked = replacing == nil ? picked + [name] : [name]
+        }
+    }
+}
+
+extension Measure {
+    var name: String {
+        switch self {
+        case .weight: "무게 · 횟수"
+        case .reps: "맨몸 횟수"
+        case .hold: "버티는 시간"
+        case .cardio: "시간 · 거리"
         }
     }
 }
@@ -386,6 +460,7 @@ struct ExerciseMaker: View {
     let onMake: (String) -> Void
     @State private var part = BodyPart.chest
     @State private var icon = EquipmentIcon.standard
+    @State private var measure = Measure.weight
     @State private var error: String?
     @FocusState private var isTyping: Bool
 
@@ -399,6 +474,10 @@ struct ExerciseMaker: View {
                 .frame(minHeight: 50)
                 .background(Color.card, in: RoundedRectangle(cornerRadius: 12))
             Chips(values: BodyPart.allCases, selection: $part, title: \.rawValue)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("적는 것").font(.footnote).foregroundStyle(Color.muted)
+                Chips(values: Measure.allCases, selection: $measure, title: \.name)
+            }
             if let error { Text(error).font(.footnote).foregroundStyle(Color.dangerText) }
             Button("만들고 선택하기", action: create).buttonStyle(FilledButton.primary)
             Text("아이콘").font(.headline).padding(.top, 6)
@@ -423,7 +502,7 @@ struct ExerciseMaker: View {
             error = "이미 있는 운동입니다. 목록에서 검색하세요."
         } else {
             isTyping = false
-            store.updateLibrary { $0.customExercises.append(CatalogExercise(name: name, part: part, icon: icon)) }
+            store.updateLibrary { $0.customExercises.append(CatalogExercise(name: name, part: part, icon: icon, measure: measure)) }
             onMake(name)
             dismiss()
         }

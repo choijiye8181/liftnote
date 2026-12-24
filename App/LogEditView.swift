@@ -1,0 +1,151 @@
+import SwiftUI
+import WorkoutCore
+
+/// 지난 기록 고치기. 저장을 눌러야 바뀐다.
+struct LogEditView: View {
+    @EnvironmentObject private var store: WorkoutStore
+    @Environment(\.dismiss) private var dismiss
+    let log: WorkoutLog
+    @State private var edited: Workout
+    @State private var minutes: Int
+    @State private var field: SetField?
+    @State private var isPicking = false
+    @State private var isLeaving = false
+    private let original: Workout
+    private let originalMinutes: Int
+
+    init(log: WorkoutLog, library: Library) {
+        self.log = log
+        original = library.editable(log)
+        originalMinutes = Int((log.seconds / 60).rounded())
+        _edited = State(initialValue: original)
+        _minutes = State(initialValue: originalMinutes)
+    }
+
+    private var isChanged: Bool { edited.exercises.map(\.sets) != original.exercises.map(\.sets) || minutes != originalMinutes }
+    private var isEmpty: Bool { edited.exercises.allSatisfy(\.sets.isEmpty) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollViewReader { proxy in
+                Page {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("기록 고치기").font(.title2.weight(.black))
+                            Text("\(korean(log.date, "M월 d일 EEEE")) · \(log.name)").font(.footnote).foregroundStyle(Color.muted)
+                        }
+                        Spacer()
+                        Button("닫기") { if isChanged { isLeaving = true } else { dismiss() } }
+                            .font(.callout.weight(.bold)).frame(minWidth: 44, minHeight: 44)
+                    }
+                    time
+                    ForEach(Array(edited.exercises.enumerated()), id: \.element.id) { index, exercise in card(index, exercise) }
+                    Button("+ 운동 추가") {
+                        field = nil
+                        isPicking = true
+                    }
+                    .buttonStyle(FilledButton.secondary)
+                }
+                .onChange(of: field) { _, new in
+                    if let new { withAnimation { proxy.scrollTo(rowID(new.position), anchor: .center) } }
+                }
+            }
+            if let field, edited.contains(field.position) {
+                KeypadView(workout: edited, field: field, move: { self.field = $0 }, setValue: { edited.setValue($0, of: field) })
+                    .id("\(field.position.exercise)-\(field.position.set)-\(field.kind)")
+            } else {
+                Button("저장", action: save)
+                    .buttonStyle(FilledButton(height: 56))
+                    .disabled(isEmpty || !isChanged).opacity(isEmpty || !isChanged ? 0.4 : 1)
+                    .padding(.horizontal, 20).padding(.vertical, 12)
+            }
+        }
+        .foregroundStyle(Color.ink)
+        .presentationBackground(Color.page)
+        .interactiveDismissDisabled(isChanged)
+        .sheet(isPresented: $isPicking) {
+            ExercisePicker { names in edited.exercises += names.map(store.library.newExercise) }
+        }
+        .alert("고친 내용을 버릴까요?", isPresented: $isLeaving) {
+            Button("버리기", role: .destructive) { dismiss() }
+            Button("계속 고치기", role: .cancel) {}
+        }
+    }
+
+    private var time: some View {
+        HStack(spacing: 8) {
+            Text("운동 시간").font(.headline)
+            Spacer(minLength: 0)
+            timeButton("minus", "운동 시간 5분 빼기", -5)
+            Text(formatDuration(TimeInterval(minutes * 60))).font(.headline.monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.7).frame(width: 92)
+            timeButton("plus", "운동 시간 5분 더하기", 5)
+        }
+        .card(padding: 12)
+    }
+
+    private func timeButton(_ icon: String, _ label: String, _ amount: Int) -> some View {
+        Button { minutes = max(1, minutes + amount) } label: {
+            Image(systemName: icon).font(.headline).frame(width: 44, height: 44)
+                .background(Color.control, in: RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private func card(_ index: Int, _ exercise: Exercise) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                FigureView(exercise: exercise.name, size: 44)
+                Text(exercise.name).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                Button {
+                    field = nil
+                    edited.exercises.remove(at: index)
+                } label: {
+                    Image(systemName: "trash").foregroundStyle(Color.dangerText)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(exercise.name) 빼기")
+            }
+            HStack(spacing: 8) {
+                Text("세트").frame(width: 28)
+                ForEach(exercise.kinds, id: \.self) { Text($0.unit).frame(maxWidth: .infinity) }
+                Color.clear.frame(width: 44, height: 1)
+            }
+            .font(.caption).foregroundStyle(Color.muted)
+            ForEach(exercise.sets.indices, id: \.self) { set in
+                let position = Workout.Position(exercise: index, set: set)
+                HStack(spacing: 8) {
+                    Text("\(set + 1)").font(.callout.weight(.bold)).foregroundStyle(Color.muted).frame(width: 28)
+                    ForEach(exercise.kinds, id: \.self) { SetCell(workout: edited, target: SetField(position, $0), field: $field) }
+                    Button {
+                        field = nil
+                        edited.removeSet(position)
+                    } label: {
+                        Image(systemName: "minus.circle").foregroundStyle(Color.dangerText)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(set + 1)세트 삭제")
+                }
+                .id(rowID(position))
+            }
+            Button("+ 세트 추가") {
+                field = nil
+                edited.addSet(to: index)
+            }
+            .buttonStyle(FilledButton(background: .clear, foreground: .link, height: 44))
+        }
+        .card(padding: 14)
+    }
+
+    private func rowID(_ p: Workout.Position) -> String { "\(p.exercise)-\(p.set)" }
+
+    private func save() {
+        let seconds = minutes == originalMinutes ? log.seconds : TimeInterval(minutes * 60)
+        store.updateLibrary { $0.replace(log.id, with: edited, seconds: seconds) }
+        dismiss()
+    }
+}

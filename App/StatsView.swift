@@ -132,7 +132,7 @@ private struct StrengthStats: View {
     /// 대표 종목을 먼저, 그다음 기록이 있는 다른 종목
     private var lifts: [String] {
         let main = ["벤치프레스", "스쿼트", "데드리프트", "오버헤드 프레스"]
-        return main + Set(store.library.logs.flatMap(\.exercises).map(\.name)).subtracting(main).sorted()
+        return main + Set(store.library.logs.flatMap(\.exercises).filter { $0.sets.contains { $0.oneRepMax > 0 } }.map(\.name)).subtracting(main).sorted()
     }
 
     var body: some View {

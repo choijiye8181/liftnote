@@ -44,6 +44,8 @@ private struct LockScreenDemo: View {
                       clockStart: now - 4000, pausedClock: ""))
             box(.init(exercise: "스쿼트", detail: "3 / 3세트 · 82.5kg × 8회", restStartedAt: now, restEndsAt: now + 72, finished: false,
                       clockStart: now - 504, pausedClock: "", accent: "amber"))
+            box(.init(exercise: "플랭크", detail: "2 / 3세트 · 1:00", restStartedAt: now - 20, restEndsAt: now + 40, finished: false,
+                      clockStart: now - 504, pausedClock: "", isHolding: true))
             box(.init(exercise: "모든 세트 완료", detail: "앱에서 운동을 종료해 주세요", finished: true,
                       clockStart: nil, pausedClock: "42:15"))
         }
@@ -68,6 +70,9 @@ struct RootView: View {
     @EnvironmentObject private var store: WorkoutStore
     /// 바꾸면 다른 메뉴도 새 색으로 다시 그린다.
     @AppStorage(DarkAccent.key) private var accent = DarkAccent.blue
+    @AppStorage("bigWorkout") private var isBig = false
+    /// 크게 보기에서 잠깐 목록으로 바꿨는지
+    @State private var showsList = false
     @State private var barHeight: CGFloat = 0
     @State private var menuHeight: CGFloat = 0
     @State private var field = UserDefaults.standard.string(forKey: "demo") == "keypad"
@@ -82,15 +87,16 @@ struct RootView: View {
             menus.disabled(isWorkoutVisible)
             if store.showsWorkout, let workout = store.workout {
                 VStack(spacing: 0) {
-                    WorkoutScreen(workout: workout, field: $field, back: goBack)
+                    WorkoutScreen(workout: workout, field: $field, showsList: $showsList, back: goBack)
                         .environment(\.barHeight, isTyping ? 0 : barHeight)
                         .overlay(alignment: .leading) { backEdge }
                     if isTyping, let field {
-                        KeypadView(workout: workout, field: field, move: { self.field = $0 })
+                        KeypadView(workout: workout, field: field, move: { self.field = $0 },
+                                   setValue: { value in store.edit { $0.setValue(value, of: field) } })
                             .id("\(field.position.exercise)-\(field.position.set)-\(field.kind)")
                     }
                 }
-                .floatingBar { if !isTyping { WorkoutBar(workout: workout).modifier(measured) } }
+                .floatingBar { if !isTyping { WorkoutBar(workout: workout, completesSet: !isBig || showsList).modifier(measured) } }
                 .background(Color.page.ignoresSafeArea())
                 .offset(x: swipe)
                 .transition(.move(edge: .trailing))
@@ -109,6 +115,7 @@ struct RootView: View {
         .onReceive(ticker) { _ in store.checkIdle() }
         .onChange(of: store.isRestOpen) { _, open in if open { field = nil } }
         .onChange(of: isWorkoutVisible) { field = nil }
+        .onChange(of: store.workout == nil) { showsList = false }
     }
 
     /// 숫자 키패드가 떠 있는 동안에는 아래 바를 감춘다.

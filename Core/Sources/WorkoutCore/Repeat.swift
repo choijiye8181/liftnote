@@ -101,6 +101,19 @@ extension Stats {
         return restedParts(at: now).filter { $0.days! >= 5 && parts.contains($0.part) }.map(\.part)
     }
 
+    /// 오늘 권할 루틴과 그 이유. 오래 쉰 부위를 채우는 루틴이 먼저이고, 없으면 가장 오래 하지 않은 루틴이다.
+    public func recommendation(at now: Date) -> (routine: Routine, reason: String)? {
+        let days = { calendar.dateComponents([.day], from: calendar.startOfDay(for: $0), to: calendar.startOfDay(for: now)).day ?? 0 }
+        if let routine = suggestedRoutine(at: now), let part = restedParts(at: now).first(where: { overdueParts(in: routine.exercises, at: now).contains($0.part) }) {
+            return (routine, "\(part.part.rawValue) \(part.days!)일 쉼")
+        }
+        let last = library.routines.filter { !$0.exercises.isEmpty }.map { routine in
+            (routine: routine, date: library.logs.filter { $0.name == routine.name && $0.date <= now }.map(\.date).max())
+        }
+        if let new = last.first(where: { $0.date == nil }) { return (new.routine, "아직 안 해 본 루틴") }
+        return last.min { $0.date! < $1.date! }.map { ($0.routine, days($0.date!) == 1 ? "어제 함" : "\(days($0.date!))일 전에 함") }
+    }
+
     /// 오래 쉰 부위를 가장 많이 채우는 루틴
     public func suggestedRoutine(at now: Date) -> Routine? {
         library.routines.map { ($0, overdueParts(in: $0.exercises, at: now).count) }

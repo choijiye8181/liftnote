@@ -17,7 +17,7 @@ extension Library {
     public mutating func setPlan(_ workout: Workout, on day: Date, calendar: Calendar = .current) {
         removePlan(on: day, calendar: calendar)
         let exercises = workout.exercises.map { exercise in
-            LoggedExercise(name: exercise.name, sets: exercise.sets.map { WorkoutSet(kg: $0.kg, reps: $0.reps) })
+            LoggedExercise(name: exercise.name, sets: exercise.sets.map((exercise.measure ?? .weight).copy))
         }
         plans = (plans ?? []) + [WorkoutPlan(date: calendar.startOfDay(for: day), name: workout.name, exercises: exercises)]
     }
@@ -27,9 +27,7 @@ extension Library {
     }
 
     public func newWorkout(from plan: WorkoutPlan) -> Workout {
-        var workout = Workout(name: plan.name, exercises: plan.exercises.map {
-            Exercise(name: $0.name, restSeconds: rest(for: $0.name), sets: $0.sets)
-        })
+        var workout = Workout(name: plan.name, exercises: plan.exercises.map { exercise($0.name, sets: $0.sets) })
         workout.plannedFor = plan.date
         return workout
     }

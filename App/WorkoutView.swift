@@ -6,9 +6,9 @@ struct WorkoutScreen: View {
     @AppStorage("bigWorkout") private var isBig = false
     let workout: Workout
     @Binding var field: SetField?
-    let back: () -> Void
     /// 크게 보기에서 잠깐 목록으로 바꿨는지
-    @State private var showsList = false
+    @Binding var showsList: Bool
+    let back: () -> Void
 
     var body: some View {
         if isBig, workout.isStarted, !showsList {
@@ -27,7 +27,7 @@ struct WorkoutHeader: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Button(action: back) {
                     Image(systemName: "chevron.left").font(.headline)
                         .frame(width: 44, height: 44)
@@ -38,10 +38,20 @@ struct WorkoutHeader: View {
                 .accessibilityLabel("뒤로")
                 VStack(alignment: .leading, spacing: 0) {
                     Text(workout.name).font(.headline.weight(.black)).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(subtitle).font(.caption).foregroundStyle(Color.muted)
+                    Text(subtitle).font(.caption).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 0)
-                if workout.isStarted { ClockButton(workout: workout) }
+                if workout.isStarted {
+                    ClockButton(workout: workout)
+                    FinishButton(workout: workout) {
+                        Text("종료").font(.subheadline.weight(.bold))
+                            .frame(width: 60, height: 44)
+                            .contentShape(Capsule())
+                            .glass(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("운동 종료")
+                }
             }
             if workout.isStarted, total > 0 { progress }
         }
@@ -50,7 +60,7 @@ struct WorkoutHeader: View {
     private var total: Int { workout.exercises.reduce(0) { $0 + $1.sets.count } }
 
     private var subtitle: String {
-        workout.isStarted ? "\(workout.completedSets) / \(total)세트 · \(formatVolume(workout.volume))"
+        workout.isStarted ? "\(workout.completedSets) / \(total)세트" + (workout.volume > 0 ? " · \(formatVolume(workout.volume))" : "")
             : workout.plannedFor.map { korean($0, "M월 d일 운동 계획") } ?? "운동 계획"
     }
 
@@ -134,6 +144,8 @@ struct WorkoutView: View {
     @State private var isCancelling = false
     @State private var memoName: String?
     @State private var iconFor: Exercise?
+    /// 지난 기록을 보고 있는 종목
+    @State private var historyOf: Exercise?
     /// 펼친 종목
     @State private var opened: UUID?
 
@@ -200,6 +212,10 @@ struct WorkoutView: View {
         }
         .sheet(item: $restSetting) { RestSettingView(name: $0.name).presentationDetents([.height(340)]) }
         .sheet(item: $iconFor) { IconPicker(name: $0.name) }
+        .sheet(item: $historyOf) { ExerciseHistoryView(name: $0.name) }
+        #if DEBUG
+        .onAppear { if UserDefaults.standard.string(forKey: "demo") == "history" { historyOf = workout.exercises.first } }
+        #endif
         .alert("루틴으로 저장", isPresented: $isSavingRoutine) {
             TextField("루틴 이름", text: $routineName)
             Button("저장") {
@@ -229,7 +245,9 @@ struct WorkoutView: View {
         let done = exercise.sets.filter(\.done).count
         let memo = store.library.memo(for: exercise.name)
         var details = [done > 0 ? "\(done) / \(exercise.sets.count)세트" : "\(exercise.sets.count)세트"]
-        if let kg = exercise.sets.map(\.kg).max(), kg > 0 { details.append("\(formatKg(kg))kg") }
+        if let set = exercise.sets.first(where: { !$0.done }) ?? exercise.sets.last, set.kg + Double(set.reps) + Double(set.seconds ?? 0) > 0 {
+            details.append(set.kg > 0 ? "\(formatKg(exercise.sets.map(\.kg).max() ?? 0))kg" : set.longText)
+        }
         if !memo.isEmpty { details.append("메모: \(memo)") }
         return HStack(spacing: 0) {
             HStack(spacing: 12) {
@@ -267,11 +285,12 @@ struct WorkoutView: View {
                     Spacer(minLength: 0)
                 }
                 .modifier(handle)
+                .onTapGesture { showHistory(exercise) }
                 .overlay(alignment: .bottomLeading) { restRow(exercise, last).padding(.leading, 76).offset(y: 6) }
                 menu(exercise, memo)
             }
             if !memo.isEmpty { MemoRow(name: exercise.name, memo: memo) { editMemo(exercise.name) } }
-            row(Text("세트"), Text("지난번"), Text("kg"), Text("회"), Text("완료"))
+            row(exercise.kinds, Text("세트"), Text("지난번"), Text("완료")) { Text($0.unit) }
                 .font(.caption).foregroundStyle(Color.muted)
             VStack(spacing: 0) {
                 ForEach(exercise.sets.indices, id: \.self) { set in
@@ -280,7 +299,7 @@ struct WorkoutView: View {
                         isOpen: Binding(get: { openRow == position }, set: { openRow = $0 ? position : nil }),
                         label: "\(set + 1)세트 삭제", onDelete: { remove(position) }
                     ) {
-                        setRow(position, exercise.sets[set], last: last.flatMap { $0.indices.contains(set) ? $0[set] : nil })
+                        setRow(position, exercise, last: last.flatMap { $0.indices.contains(set) ? $0[set] : nil })
                             .padding(.vertical, 4)
                             .background(workout.isStarted && workout.next == position ? Color.soft : .clear,
                                         in: RoundedRectangle(cornerRadius: 14))
@@ -301,6 +320,16 @@ struct WorkoutView: View {
 
     private func menu(_ exercise: Exercise, _ memo: String) -> some View {
         Menu {
+            Button("지난 기록", systemImage: "chart.line.uptrend.xyaxis") { showHistory(exercise) }
+            if exercise.measure == .reps {
+                let adds = exercise.kinds.contains(.kg)
+                Button(adds ? "무게 칸 없애기" : "무게도 적기", systemImage: adds ? "minus" : "plus") {
+                    field = nil
+                    store.edit { w in
+                        if let index = w.exercises.firstIndex(where: { $0.id == exercise.id }) { w.exercises[index].setAddsWeight(!adds) }
+                    }
+                }
+            }
             Button(memo.isEmpty ? "메모 쓰기" : "메모 고치기", systemImage: "pencil") { editMemo(exercise.name) }
             if store.library.isCustom(exercise.name) {
                 Button("아이콘 바꾸기", systemImage: "square.grid.2x2") {
@@ -344,7 +373,7 @@ struct WorkoutView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("\(exercise.name) 휴식 시간 \(formatClock(exercise.restSeconds))")
             HStack(spacing: 4) {
-                Text(formatVolume(volume)).foregroundStyle(Color.muted)
+                Text(total(exercise)).foregroundStyle(Color.muted)
                 if change != 0 {
                     Text((change > 0 ? "+" : "−") + formatVolume(abs(change)))
                         .foregroundStyle(change > 0 ? Color.link : Color.dangerText)
@@ -354,6 +383,19 @@ struct WorkoutView: View {
             .accessibilityElement(children: .combine)
         }
         .font(.footnote.weight(.bold))
+    }
+
+    /// 적어 둔 세트의 합계. 무게가 없으면 횟수나 시간을 더한다.
+    private func total(_ exercise: Exercise) -> String {
+        if exercise.kinds.contains(.kg) { return formatVolume(exercise.sets.plannedVolume) }
+        if exercise.kinds == [.reps] { return "총 \(exercise.sets.reduce(0) { $0 + $1.reps })회" }
+        let km = (exercise.sets.reduce(0) { $0 + ($1.km ?? 0) } * 100).rounded() / 100
+        return "총 " + WorkoutSet(seconds: exercise.sets.reduce(0) { $0 + ($1.seconds ?? 0) }, km: km).longText
+    }
+
+    private func showHistory(_ exercise: Exercise) {
+        field = nil
+        historyOf = exercise
     }
 
     private func editMemo(_ name: String) {
@@ -377,14 +419,18 @@ struct WorkoutView: View {
         store.edit { $0.exercises.moveItem(from: index, to: target) }
     }
 
-    private func setRow(_ position: Workout.Position, _ set: WorkoutSet, last: WorkoutSet?) -> some View {
-        row(Text("\(position.set + 1)").font(.callout.weight(.bold)).foregroundStyle(Color.muted),
-            Text(last.map { "\(formatKg($0.kg)) × \($0.reps)" } ?? "-").font(.footnote).foregroundStyle(Color.muted)
-                .lineLimit(1).minimumScaleFactor(0.6),
-            cell(SetField(position, .kg), label: "무게"),
-            cell(SetField(position, .reps), label: "횟수"),
-            doneButton(position, isDone: set.done))
-        .id(rowID(position))
+    private func setRow(_ position: Workout.Position, _ exercise: Exercise, last: WorkoutSet?) -> some View {
+        row(exercise.kinds,
+            Text("\(position.set + 1)").font(.callout.weight(.bold)).foregroundStyle(Color.muted),
+            Text(last?.shortText ?? "-").font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.6),
+            doneButton(position, isDone: exercise.sets[position.set].done)) { kind in
+                if workout.held == position, let start = workout.holdStartedAt, let end = workout.holdEndsAt {
+                    HoldCell(start: start, end: end)
+                } else {
+                    SetCell(workout: workout, target: SetField(position, kind), field: $field)
+                }
+            }
+            .id(rowID(position))
     }
 
     /// 키패드로 숫자를 고치는 동안에는 완료 대신 삭제가 나온다.
@@ -412,29 +458,14 @@ struct WorkoutView: View {
         }
     }
 
-    private func row(_ a: some View, _ b: some View, _ c: some View, _ d: some View, _ e: some View) -> some View {
+    private func row(_ kinds: [SetField.Kind], _ number: some View, _ last: some View, _ done: some View,
+                     @ViewBuilder cell: @escaping (SetField.Kind) -> some View) -> some View {
         HStack(spacing: 7) {
-            a.frame(width: 28)
-            b.frame(width: 60)
-            c.frame(maxWidth: .infinity)
-            d.frame(maxWidth: .infinity)
-            e.frame(width: 46)
+            number.frame(width: 28)
+            last.frame(width: kinds == [.seconds, .km] ? 76 : 60)
+            ForEach(kinds, id: \.self) { cell($0).frame(maxWidth: .infinity) }
+            done.frame(width: 46)
         }
         .padding(.horizontal, 4)
-    }
-
-    private func cell(_ target: SetField, label: String) -> some View {
-        Button { field = target } label: {
-            Text(formatKg(workout.value(of: target)))
-                .font(.callout.weight(.bold).monospacedDigit())
-                .lineLimit(1).minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Color.page, in: RoundedRectangle(cornerRadius: 12))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12).strokeBorder(field == target ? Color.accentText : .clear, lineWidth: 2)
-                }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(target.position.set + 1)세트 \(label) \(formatKg(workout.value(of: target)))")
     }
 }

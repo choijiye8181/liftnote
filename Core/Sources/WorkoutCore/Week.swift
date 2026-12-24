@@ -20,6 +20,11 @@ public struct Weeks {
         (0..<7).map { calendar.date(byAdding: .day, value: index * 7 + $0, to: origin)! }
     }
 
+    /// 그 주에 한 운동의 합계
+    public func totals(_ logs: [WorkoutLog], in index: Int) -> Totals {
+        Totals(logs.filter { self.index(of: $0.date) == index })
+    }
+
     /// 요일은 그대로 두고 주만 옮긴 날
     public func move(_ date: Date, to index: Int) -> Date {
         calendar.date(byAdding: .day, value: (index - self.index(of: date)) * 7, to: date)!

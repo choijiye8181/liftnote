@@ -26,7 +26,7 @@ final class SwipeTests: XCTestCase {
     func testSwipingMovesBetweenMenus() {
         let app = launch("home")
         assertSelected("캘린더", in: app)
-        XCTAssertTrue(app.buttons["+ 운동 계획하기"].exists)
+        XCTAssertTrue(app.buttons["직접 고르기"].exists)
         for tab in ["루틴", "분석", "설정"] {
             app.swipeLeft()
             assertSelected(tab, in: app)
@@ -92,7 +92,7 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(create.isHittable, "키보드에 버튼이 가려지면 안 된다")
         XCTAssertLessThan(create.frame.maxY, app.keyboards.firstMatch.frame.minY)
-        app.typeText("운동")
+        app.textFields.matching(NSPredicate(format: "value == %@", "테스트")).firstMatch.typeText("운동")
         create.tap()
         app.buttons["운동 1개 추가하기"].tap()
         let cell = app.buttons["1세트 무게 0"]
@@ -141,6 +141,10 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
         menu.tap()
         app.buttons["운동 교체"].tap()
+        let search = app.textFields["운동 검색"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("디클라인")
         let option = app.buttons["디클라인 벤치프레스"]
         XCTAssertTrue(option.waitForExistence(timeout: 5))
         option.tap()
@@ -262,8 +266,8 @@ final class SwipeTests: XCTestCase {
     /// 가려진 메뉴는 목록에 남아 있더라도 누를 수 없어야 한다.
     private func isUsable(_ button: XCUIElement) -> Bool { button.exists && button.isEnabled && button.isHittable }
 
-    private func planBench(_ app: XCUIApplication) {
-        app.buttons["+ 운동 계획하기"].tap()
+    private func planBench(_ app: XCUIApplication, from button: String = "직접 고르기") {
+        app.buttons[button].tap()
         let search = app.textFields["운동 검색"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -276,24 +280,22 @@ final class SwipeTests: XCTestCase {
     func testPlanningAndStartingHidesMenus() {
         let app = launch("home")
         planBench(app)
-        let start = app.buttons["운동 시작"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["벤치프레스 더 보기"].exists)
-        start.tap()
+        XCTAssertTrue(app.buttons["벤치프레스 더 보기"].waitForExistence(timeout: 5))
+        app.buttons["운동 시작"].tap()
         XCTAssertTrue(app.buttons["운동 종료"].waitForExistence(timeout: 5))
         for tab in ["캘린더", "루틴", "분석", "설정"] { XCTAssertFalse(isUsable(app.buttons[tab]), tab) }
     }
 
     func testPickingRoutineWhilePlanningSelectsItsExercises() {
         let app = launch("home")
-        app.buttons["+ 운동 계획하기"].tap()
+        app.buttons["직접 고르기"].tap()
         let routine = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "등 · 이두")).firstMatch
         XCTAssertTrue(routine.waitForExistence(timeout: 5))
         routine.tap()
         app.buttons["운동 4개 추가하기"].tap()
-        XCTAssertTrue(app.buttons["운동 시작"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["데드리프트 더 보기"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["등 · 이두"].exists)
-        XCTAssertTrue(app.buttons["데드리프트 더 보기"].exists)
+        XCTAssertTrue(app.buttons["운동 시작"].exists)
     }
 
     /// 다음 달 15일에 계획을 저장하고, 고치고, 지운다.
@@ -302,7 +304,7 @@ final class SwipeTests: XCTestCase {
         app.buttons["전체 캘린더"].tap()
         app.buttons["다음 달"].tap()
         app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "월 15일")).firstMatch.tap()
-        planBench(app)
+        planBench(app, from: "+ 운동 계획하기")
         let save = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "월 15일 계획 저장")).firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["운동 시작"].exists)
@@ -320,21 +322,21 @@ final class SwipeTests: XCTestCase {
 
     func testLoadingRoutineOpensPlan() {
         let app = launch("home")
-        app.buttons["루틴 불러오기"].tap()
+        app.buttons["다른 루틴"].tap()
         let routine = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "등 · 이두")).firstMatch
         XCTAssertTrue(routine.waitForExistence(timeout: 5))
         routine.tap()
-        XCTAssertTrue(app.buttons["운동 시작"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["데드리프트 더 보기"].exists)
+        XCTAssertTrue(app.buttons["데드리프트 더 보기"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["운동 시작"].exists)
     }
 
     func testEdgeSwipeCancelsUnstartedWorkout() {
         let app = launch("home")
         planBench(app)
-        XCTAssertTrue(app.buttons["운동 시작"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["벤치프레스 더 보기"].waitForExistence(timeout: 5))
         swipeFromLeftEdge(app)
-        XCTAssertTrue(app.buttons["운동 시작"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["+ 운동 계획하기"].exists)
+        XCTAssertTrue(app.buttons["벤치프레스 더 보기"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["직접 고르기"].exists)
         assertSelected("캘린더", in: app)
     }
 
@@ -375,7 +377,7 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(more.waitForExistence(timeout: 5))
         more.tap()
         app.buttons["이 날만 쉬기"].tap()
-        XCTAssertTrue(app.buttons["+ 운동 계획하기"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["직접 고르기"].waitForExistence(timeout: 5))
     }
 
     /// 완료하면 휴식 팝업이 뜨고, 닫아도 아래에서 계속 쉬는 중이며, 누르면 다시 열린다.
@@ -466,5 +468,105 @@ final class SwipeTests: XCTestCase {
         app.buttons["파란색"].tap()
         app.buttons["분석"].tap()
         XCTAssertTrue(app.staticTexts["부위별 세트"].waitForExistence(timeout: 5))
+    }
+
+    /// 아래의 큰 완료 버튼으로 세트를 넘기고, 쉬는 동안 팝업에서 다음 세트를 고친다.
+    func testThumbCompletesAndRestPopupEditsNextSet() {
+        let app = launch("workout")
+        let complete = app.buttons["지금 세트 완료"]
+        XCTAssertTrue(complete.waitForExistence(timeout: 5))
+        let next = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "3세트 무게 ")).firstMatch
+        let before = Double(next.label.split(separator: " ").last!)!
+        complete.tap()
+        XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["2세트 완료 취소"].exists || app.buttons["2세트 완료"].firstMatch.isSelected)
+        app.buttons["무게 2.5 더하기"].tap()
+        app.buttons["횟수 1 빼기"].tap()
+        app.buttons["건너뛰기"].tap()
+        XCTAssertEqual(Double(next.label.split(separator: " ").last!)!, before + 2.5)
+        XCTAssertTrue(complete.exists)
+    }
+
+    /// 플랭크는 시작을 누르면 시간을 재고, 유산소는 시간과 거리를 적는다.
+    func testHoldTimerAndCardioColumns() {
+        let app = launch("cardio")
+        let start = app.buttons["버티기 시작"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        let stop = app.buttons["지금 세트 완료"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["2세트 시간 1:00"].exists)
+        sleep(3)
+        stop.tap()
+        XCTAssertTrue(app.buttons["건너뛰기"].waitForExistence(timeout: 5))
+        app.buttons["건너뛰기"].tap()
+        let held = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "2세트 시간 0:")).firstMatch
+        XCTAssertTrue(held.waitForExistence(timeout: 5), "멈춘 때까지 버틴 시간이 적힌다")
+        let cardio = app.buttons["러닝머신 펼치기"]
+        for _ in 0..<4 where !cardio.isHittable { app.swipeUp() }
+        cardio.tap()
+        let time = app.buttons["1세트 시간 20:00"]
+        XCTAssertTrue(time.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !time.isHittable { app.swipeUp() }
+        time.tap()
+        for key in ["2", "5", "0", "0", "다음", "4", ".", "2"] { app.buttons[key].firstMatch.tap() }
+        XCTAssertTrue(app.buttons["1세트 시간 25:00"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["1세트 거리 4.2"].exists)
+    }
+
+    func testMenuOpensExerciseHistory() {
+        let app = launch("workout")
+        let menu = app.buttons["벤치프레스 더 보기"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        menu.tap()
+        app.buttons["지난 기록"].tap()
+        let best = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "최고 무게")).firstMatch
+        XCTAssertTrue(best.waitForExistence(timeout: 5))
+        app.buttons["닫기"].firstMatch.tap()
+        XCTAssertTrue(best.waitForNonExistence(timeout: 5))
+    }
+
+    /// 지난 기록의 무게를 고쳐 저장하면 그 날 기록에 바로 보인다.
+    func testEditingPastLog() {
+        let app = launch("home")
+        let last = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "어제 · ")).firstMatch
+        XCTAssertTrue(app.buttons["직접 고르기"].waitForExistence(timeout: 5))
+        for _ in 0..<5 where !(last.exists && last.isHittable) { app.swipeUp() }
+        last.tap()
+        let edit = app.buttons["기록 고치기"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !edit.isHittable { app.swipeDown() }
+        edit.tap()
+        let cell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "1세트 무게 ")).firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 5))
+        cell.tap()
+        for key in ["1", "2", "3"] { app.buttons[key].firstMatch.tap() }
+        XCTAssertTrue(app.buttons["1세트 무게 123"].waitForExistence(timeout: 5))
+        app.buttons["키패드 닫기"].tap()
+        app.buttons["저장"].tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        let changed = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "123×")).firstMatch
+        XCTAssertTrue(changed.waitForExistence(timeout: 5))
+    }
+
+    /// 오늘 추천 루틴은 한 번에 시작된다.
+    func testStartingRecommendedRoutine() {
+        let app = launch("home")
+        let start = app.buttons["운동 시작"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        XCTAssertTrue(app.buttons["운동 종료"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["지금 세트 완료"].exists)
+    }
+
+    /// 고르는 화면 맨 위에 자주 하는 운동과 마지막 기록이 보인다.
+    func testPickerShowsFrequentExercises() {
+        let app = launch("picker")
+        XCTAssertTrue(app.staticTexts["자주 하는 운동"].waitForExistence(timeout: 5))
+        let first = app.buttons.matching(NSPredicate(format: "value CONTAINS %@ AND value CONTAINS %@", "kg ×", "·")).firstMatch
+        XCTAssertTrue(first.exists)
+        first.tap()
+        XCTAssertTrue(first.isSelected)
+        XCTAssertTrue(app.buttons["운동 1개 추가하기"].waitForExistence(timeout: 5))
     }
 }

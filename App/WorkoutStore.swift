@@ -118,6 +118,12 @@ final class WorkoutStore: ObservableObject {
         Task { await askForNotifications() }
     }
 
+    /// 루틴을 준비하고 바로 시작한다.
+    func start(_ routine: Routine) {
+        prepare(name: routine.name, exercises: routine.exercises)
+        start()
+    }
+
     func toggleClock() {
         edit { w in w.isRunning ? w.pause(at: Date()) : w.run(at: Date()) }
     }
@@ -138,6 +144,22 @@ final class WorkoutStore: ObservableObject {
             edit { $0.complete(position, at: Date()) }
             isRestOpen = workout?.restEndsAt != nil
         }
+    }
+
+    /// 아래 바의 큰 버튼. 다음 세트를 완료하고, 버티기면 먼저 시간을 재기 시작한다.
+    func advance() {
+        guard var w = workout else { return }
+        if w.canStartHold {
+            isRestOpen = false
+            edit { $0.startHold(at: Date()) }
+            return
+        }
+        // 시작 버튼이 두 번 눌려 바로 끝나는 일을 막는다.
+        if let start = w.holdStartedAt, Date().timeIntervalSince(start) < 2 { return }
+        guard w.completeNext(at: Date()) else { return }
+        workout = w
+        changed()
+        isRestOpen = workout?.restEndsAt != nil
     }
 
     /// 지금 종목의 휴식을 직접 시작한다.
@@ -306,6 +328,7 @@ final class WorkoutStore: ObservableObject {
 
     /// 잠금화면을 뺀 나머지(저장, 소리, 알림, 화면 꺼짐)를 상태에 맞춘다.
     private func applyChange() {
+        workout?.finishHold(at: Date())
         if let end = workout?.restEndsAt, end <= Date() { workout?.skipRest() }
         if workout?.restEndsAt == nil { isRestOpen = false }
         if savesToDisk {
@@ -318,7 +341,7 @@ final class WorkoutStore: ObservableObject {
     }
 
     private func syncBeeps() {
-        guard let end = workout?.restEndsAt else {
+        guard let end = workout?.holdEndsAt ?? workout?.restEndsAt else {
             scheduledRestEnd = nil
             beeps.stop()
             return
@@ -327,18 +350,22 @@ final class WorkoutStore: ObservableObject {
         scheduledRestEnd = end
         do { try beeps.start() } catch { problem = "비프음을 켜지 못했습니다: \(error.localizedDescription)" }
         beeps.scheduleBeeps(until: end) { [weak self] in
-            Task { await self?.restEnding(at: end) }
+            Task { await self?.timerEnding(at: end) }
         }
     }
 
     /// 마지막 비프음 직후에 불린다.
     /// iOS는 소리를 재생 중인 앱의 잠금화면 갱신을 거절하고, 소리가 꺼진 것을 몇 초 늦게 알아차린다.
     /// 그래서 소리를 먼저 끄고, 받아들여질 때까지 같은 내용을 여러 번 보낸다.
-    private func restEnding(at end: Date) async {
+    private func timerEnding(at end: Date) async {
         let task = UIApplication.shared.beginBackgroundTask()
         defer { UIApplication.shared.endBackgroundTask(task) }
         beeps.stop()
         try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
+        if workout?.holdEndsAt == end {
+            await holdEnded()
+            return
+        }
         guard workout?.restEndsAt == end else { return }
         workout?.skipRest()
         applyChange()
@@ -349,6 +376,21 @@ final class WorkoutStore: ObservableObject {
         }
     }
 
+    /// 버티기를 마쳐 세트를 완료하고 휴식으로 넘어간다.
+    /// 휴식의 소리를 켜면 잠금화면 갱신이 다시 막히므로, 화면이 꺼져 있을 때는 갱신을 먼저 보낸다.
+    private func holdEnded() async {
+        workout?.finishHold(at: Date())
+        if UIApplication.shared.applicationState == .active {
+            isRestOpen = workout?.restEndsAt != nil
+        } else {
+            for _ in 0..<8 {
+                await syncActivity()
+                try? await Task.sleep(for: .seconds(0.5))
+            }
+        }
+        changed()
+    }
+
     private func syncActivity() async {
         guard let w = workout, w.isStarted else {
             for activity in Activity<WorkoutAttributes>.activities {
@@ -356,7 +398,7 @@ final class WorkoutStore: ObservableObject {
             }
             return
         }
-        let content = ActivityContent(state: w.activityState, staleDate: w.restEndsAt)
+        let content = ActivityContent(state: w.activityState, staleDate: w.holdEndsAt ?? w.restEndsAt)
         let current = Activity<WorkoutAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
         if current.isEmpty {
             guard ActivityAuthorizationInfo().areActivitiesEnabled,
@@ -412,7 +454,7 @@ final class WorkoutStore: ObservableObject {
 extension Workout {
     func detail(_ p: Position) -> String {
         let set = exercises[p.exercise].sets[p.set]
-        return "\(p.set + 1) / \(exercises[p.exercise].sets.count)세트 · \(formatKg(set.kg))kg × \(set.reps)회"
+        return "\(p.set + 1) / \(exercises[p.exercise].sets.count)세트 · \(set.longText)"
     }
 
     var activityState: WorkoutAttributes.ContentState {
@@ -423,8 +465,8 @@ extension Workout {
                          finished: true, clockStart: clockStart, pausedClock: clock, accent: DarkAccent.current.rawValue)
         }
         return .init(exercise: exercises[next.exercise].name, detail: detail(next),
-                     restStartedAt: restStartedAt, restEndsAt: restEndsAt, finished: false,
-                     clockStart: clockStart, pausedClock: clock, accent: DarkAccent.current.rawValue)
+                     restStartedAt: holdStartedAt ?? restStartedAt, restEndsAt: holdEndsAt ?? restEndsAt, finished: false,
+                     clockStart: clockStart, pausedClock: clock, accent: DarkAccent.current.rawValue, isHolding: held != nil)
     }
 }
 
@@ -466,12 +508,19 @@ extension WorkoutStore {
             workout?.run(at: Date(timeIntervalSinceNow: -504))
             for set in 0..<2 { workout?.complete(.init(exercise: 0, set: set), at: Date()) }
         }
+        if screen == "cardio" {
+            workout = library.newWorkout(name: "복근 · 유산소", exercises: ["플랭크", "러닝머신", "푸시업"])
+            workout?.run(at: Date(timeIntervalSinceNow: -604))
+            for _ in 0..<2 { workout?.addSet(to: 0) }
+            workout?.complete(.init(exercise: 0, set: 0), at: Date(timeIntervalSinceNow: -60))
+            workout?.skipRest()
+        }
         if screen == "done" {
             workout = library.newWorkout(name: "등", exercises: ["데드리프트", "케이블 킥백"])
             workout?.run(at: Date(timeIntervalSinceNow: -1504))
             while let next = workout?.next { workout?.complete(next, at: Date()) }
         }
-        if ["workout", "keypad", "rest", "remind", "main", "picker", "maker", "swiped", "reorder", "resting"].contains(screen) {
+        if ["workout", "keypad", "rest", "remind", "main", "picker", "maker", "swiped", "reorder", "resting", "history"].contains(screen) {
             showsWorkout = screen != "main"
             var w = library.newWorkout(name: "가슴 · 삼두", exercises: library.routines[0].exercises)
             w.run(at: Date(timeIntervalSinceNow: -2535))
