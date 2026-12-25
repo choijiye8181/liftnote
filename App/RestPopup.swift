@@ -67,6 +67,7 @@ struct RestTimerView: View {
         #if DEBUG
         // 내려가는 도중의 모습을 찍어 보려고 멈춰 둔다. 예: dock60
         if let demo = UserDefaults.standard.string(forKey: "demo"), let stop = Double(demo.replacingOccurrences(of: "dock", with: "")) {
+            dock = 0
             Task {
                 try? await Task.sleep(for: .seconds(2))
                 bar = Place.bar
