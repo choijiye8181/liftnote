@@ -114,17 +114,15 @@ struct WorkoutBar: View {
             HStack(spacing: 10) {
                 if let next { FigureView(exercise: next.exercise.name, size: 40) }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("진행중 운동").font(.caption).foregroundStyle(Color.muted)
-                    Text(next.map { "\($0.exercise.name) \($0.set) / \($0.exercise.sets.count)" } ?? workout.name).font(.subheadline.weight(.bold))
+                    HStack(spacing: 4) {
+                        Text("진행중 운동").font(.headline)
+                        Image(systemName: "chevron.right").font(.caption.weight(.bold))
+                    }
+                    .foregroundStyle(Color.link)
+                    Text(next.map { "\($0.exercise.name) \($0.set) / \($0.exercise.sets.count)" } ?? workout.name).font(.subheadline)
                 }
                 .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
-                HStack(spacing: 4) {
-                    Text("돌아가기")
-                    Image(systemName: "chevron.right").font(.caption.weight(.bold))
-                }
-                .font(.subheadline.weight(.bold)).foregroundStyle(Color.link)
-                .lineLimit(1).fixedSize()
             }
             .frame(maxWidth: .infinity, minHeight: 48)
             .contentShape(Rectangle())
