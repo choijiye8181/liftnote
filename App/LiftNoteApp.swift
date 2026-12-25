@@ -104,7 +104,8 @@ struct RootView: View {
         // 메뉴 위에 운동 화면을 겹친다. 운동하는 동안에는 운동 화면만 보이고 메뉴와 좌우 넘기기가 가려진다.
         ZStack {
             // 가려진 메뉴는 VoiceOver에서도 읽거나 누를 수 없어야 한다. 바깥 묶음에 걸면 안쪽 버튼이 남아서 각각에 건다.
-            menus.disabled(isWorkoutVisible)
+            // 끄면 버튼 색이 흐려지므로 화면이 커지는 동안에는 누르지만 못하게 하고, 다 가린 뒤에 끈다.
+            menus.disabled(isWorkoutVisible && motion.spot == nil).allowsHitTesting(!isWorkoutVisible)
             if store.showsWorkout || motion.spot != nil, let workout = store.workout {
                 VStack(spacing: 0) {
                     WorkoutScreen(workout: workout, field: $field, showsList: $showsList, back: { motion.goBack() })

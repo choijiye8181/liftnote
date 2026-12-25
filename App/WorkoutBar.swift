@@ -216,6 +216,7 @@ struct WorkoutBar: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(isResting ? "휴식 중, 누르면 크게 보기" : "휴식 시작")
         .accessibilityAction { if isResting { store.isRestOpen = true } else { store.startRest() } }
+        .accessibilityHidden(store.isRestOpen)
     }
 
     /// 남은 휴식 시간. 쉬고 있지 않으면 쉴 시간

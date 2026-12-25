@@ -311,13 +311,16 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["지금 세트 완료"].exists)
     }
 
-    /// 운동 화면이 바로 내려갔다가 올라오는 동안 잃는 것이 없고, 기록이 많아도 느려지지 않는다.
-    func testWorkoutSinksAndRisesQuicklyWithYearsOfLogs() {
-        func seconds(_ options: [String]) -> TimeInterval {
-            let app = launch("workout", options)
+    /// 운동 화면이 바로 내려갔다가 올라오는 동안 잃는 것이 없고, 기록이 많아도 화면이 멈추지 않는다.
+    func testWorkoutSinksAndRisesQuicklyWithYearsOfLogs() throws {
+        let file = NSTemporaryDirectory() + "motion.txt"
+        /// 누르고 화면이 바뀌기까지, 움직임이 끝나기까지, 그동안 가장 오래 멈춘 시간
+        func measure(_ options: [String]) throws -> (taps: Double, motion: [Double], longest: [Double]) {
+            try "".write(toFile: file, atomically: true, encoding: .utf8)
+            let app = launch("workout", options + ["-motionFile", file])
             let back = app.buttons["뒤로"], resume = app.buttons["운동으로 돌아가기"]
             XCTAssertTrue(back.waitForExistence(timeout: 10))
-            return (0..<3).map { _ in
+            let taps = (0..<3).map { _ in
                 let start = Date()
                 back.tap()
                 XCTAssertTrue(resume.waitForExistence(timeout: 10))
@@ -327,11 +330,24 @@ final class SwipeTests: XCTestCase {
                 XCTAssertTrue(resume.waitForNonExistence(timeout: 10))
                 XCTAssertTrue(app.buttons["지금 세트 완료"].isHittable)
                 return Date().timeIntervalSince(start)
-            }.min()!
+            }
+            let lines = try String(contentsOfFile: file, encoding: .utf8).split(separator: "\n").map { $0.split(separator: " ").compactMap { Double($0) } }
+            return (taps.min()!, lines.map { $0[0] }, lines.map { $0[1] })
         }
-        let few = seconds([]), many = seconds(["-oldLogs", "600"]), still = seconds(["-motionEffects", "NO"])
-        print("error: SPEED workout few \(few) many \(many) without motion \(still)")
-        XCTAssertLessThan(many, few + 2)
+        func show(_ values: [Double]) -> String { values.map { String(format: "%.2f", $0) }.joined(separator: " ") }
+        // 서버가 잠깐 느려진 것과 헷갈리지 않게 번갈아 두 번씩 잰다.
+        var few: [Double] = [], many: [Double] = []
+        for round in 0..<2 {
+            for (name, options) in [("few", []), ("many", ["-oldLogs", "600"])] {
+                let result = try measure(options)
+                print("error: SPEED workout \(name) \(round) taps \(show([result.taps])) motion \(show(result.motion)) longest \(show(result.longest))")
+                XCTAssertGreaterThanOrEqual(result.longest.count, 5, "움직임을 재지 못함")
+                if name == "few" { few += result.longest } else { many += result.longest }
+            }
+        }
+        let still = try measure(["-oldLogs", "600", "-motionEffects", "NO"])
+        print("error: SPEED workout many without motion taps \(show([still.taps]))")
+        XCTAssertLessThan(many.sorted()[many.count / 2], few.sorted()[few.count / 2] + 0.2)
     }
 
     /// 급하게 여러 번 눌러도 운동이 사라지거나 화면이 겹쳐 남지 않는다.
