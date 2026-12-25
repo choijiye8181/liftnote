@@ -984,6 +984,30 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["새 루틴 만들기"].waitForExistence(timeout: 5))
     }
 
+    /// 운동 목록을 내려 보다가 내 루틴에 다녀와도 목록과 수정 버튼을 그대로 쓸 수 있다.
+    func testReturningToExerciseListKeepsItUsable() {
+        let app = launch("routines", ["-narrow", "YES"])
+        app.buttons["운동 목록"].tap()
+        let edit = app.buttons["케이블 킥백 수정"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 10) && isUsable(edit), "처음 열었을 때 \(edit.frame)")
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssertFalse(isUsable(edit), "내리면 맨 위 줄은 보이지 않는다")
+        app.buttons["내 루틴"].tap()
+        XCTAssertTrue(app.buttons["새 루틴 만들기"].waitForExistence(timeout: 10))
+        app.buttons["운동 목록"].tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 2)
+        let frame = edit.frame, usable = isUsable(edit)
+        let shown = app.buttons.allElementsBoundByIndex.filter { $0.isHittable }.prefix(14).map { "\($0.label) \(Int($0.frame.minY))" }
+        print("error: LIST usable \(usable) \(frame) | " + shown.joined(separator: " | "))
+        // 내려 둔 자리에 있으면 올리면 된다.
+        for _ in 0..<4 where !isUsable(edit) { app.swipeDown() }
+        XCTAssertTrue(isUsable(edit), "올려도 누를 수 없음 \(edit.frame)")
+        edit.tap()
+        XCTAssertTrue(app.buttons["이 운동 삭제"].waitForExistence(timeout: 10))
+    }
+
     /// 루틴 메뉴의 운동 목록에서 직접 만든 운동의 이름을 고치고 지운다.
     func testEditingAndDeletingOwnExerciseFromList() {
         let app = launch("exercises")

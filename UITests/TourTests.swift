@@ -132,7 +132,9 @@ final class TourTests: XCTestCase {
         shoot("report_end")
         for _ in 0..<5 where !app.buttons["닫기"].firstMatch.isHittable { app.swipeDown(velocity: .slow) }
         tap("닫기")
-        tap("몸")
+        // 리포트를 열려고 내렸던 화면을 다시 올린다.
+        for _ in 0..<4 where !app.buttons["몸"].firstMatch.isHittable { app.swipeDown() }
+        tap("몸", scrolls: false)
         tap("체중 변화")
         shoot("body_menu")
         app.buttons["골격근량"].firstMatch.tap()
