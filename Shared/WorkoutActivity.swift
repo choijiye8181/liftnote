@@ -16,6 +16,8 @@ struct WorkoutAttributes: ActivityAttributes {
         var accent: String?
         /// 휴식이 아니라 버티기 시간을 재는 중이면 true
         var isHolding: Bool?
+        /// 할 세트가 없어 다음 운동을 추가하기를 기다리는 중이면 true
+        var isWaiting: Bool?
     }
 
     var workoutName: String

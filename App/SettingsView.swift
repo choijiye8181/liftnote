@@ -72,7 +72,7 @@ struct SettingsView: View {
                 Link("기구 그림: Exercise data by RepDB (repdb.co)", destination: URL(string: "https://repdb.co")!)
                 Text("동작 그림: Open Exercise Illustrations (CC0)")
             }
-            .font(.caption).tint(Color.muted).foregroundStyle(Color.muted).padding(.leading, 4)
+            .font(.system(size: 8)).tint(Color.muted).foregroundStyle(Color.muted).padding(.leading, 4)
         }
         .sheet(isPresented: $isBackupOpen) { BackupView() }
     }

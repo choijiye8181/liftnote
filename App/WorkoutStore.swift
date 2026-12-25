@@ -139,6 +139,13 @@ final class WorkoutStore: ObservableObject {
         start()
     }
 
+    /// 운동을 고르지 않고 바로 시작한다.
+    func startFree() {
+        if workout == nil { workout = .free() }
+        returnToWorkout()
+        start()
+    }
+
     func toggleClock() {
         edit { w in w.isRunning ? w.pause(at: Date()) : w.run(at: Date()) }
     }
@@ -180,12 +187,14 @@ final class WorkoutStore: ObservableObject {
         isRestOpen = workout?.restEndsAt != nil
     }
 
-    /// 지금 종목의 휴식을 직접 시작한다.
+    /// 휴식을 직접 시작하면 셀 시간. 할 세트가 없으면 자유 운동에 정해 둔 시간
+    func restSeconds(in workout: Workout) -> Int {
+        workout.next.map { workout.exercises[$0.exercise].restSeconds } ?? library.rest(for: Workout.freeName)
+    }
+
+    /// 휴식을 직접 시작한다. 완료한 세트나 추가한 운동이 없어도 된다.
     func startRest() {
-        edit { w in
-            let seconds = w.next.map { w.exercises[$0.exercise].restSeconds } ?? 90
-            w.startRest(seconds: seconds, at: Date())
-        }
+        edit { $0.startRest(seconds: restSeconds(in: $0), at: Date()) }
         isRestOpen = true
     }
 
@@ -223,7 +232,8 @@ final class WorkoutStore: ObservableObject {
     }
 
     func finish(useLastActivity: Bool = false) {
-        if let workout, let log = workout.log(at: Date(), useLastActivity: useLastActivity) {
+        if let workout, var log = workout.log(at: Date(), useLastActivity: useLastActivity) {
+            log.name = library.recordName(for: workout)
             let planned = workout.plannedFor
             finished = (workout.stopped(at: Date(), useLastActivity: useLastActivity), log.id, planned.flatMap { library.plan(on: $0) })
             updateLibrary {
@@ -530,6 +540,12 @@ extension Workout {
 
     var activityState: WorkoutAttributes.ContentState {
         let clock = formatClock(Int(elapsed(at: Date())))
+        if isWaiting {
+            return .init(exercise: exercises.isEmpty ? "운동을 추가해 주세요" : "다음 운동을 추가해 주세요",
+                         detail: completedSets > 0 ? "\(completedSets)세트 완료" : "앱에서 운동을 고를 수 있어요",
+                         restStartedAt: restStartedAt, restEndsAt: restEndsAt, finished: true,
+                         clockStart: clockStart, pausedClock: clock, accent: DarkAccent.current.rawValue, isWaiting: true)
+        }
         guard let next else {
             return .init(exercise: exercises.isEmpty ? "운동을 추가해 주세요" : "모든 세트 완료",
                          detail: exercises.isEmpty ? "" : "앱에서 운동을 종료해 주세요",
@@ -593,6 +609,16 @@ extension WorkoutStore {
             workout?.complete(.init(exercise: 0, set: 0), at: Date(timeIntervalSinceNow: -60))
             workout?.skipRest()
         }
+        if ["free", "freerest", "freework"].contains(screen) {
+            workout = .free()
+            workout?.run(at: Date(timeIntervalSinceNow: screen == "freework" ? -1120 : -12))
+            if screen == "freerest" { workout?.startRest(seconds: 90, at: Date()) }
+            if screen == "freework" {
+                workout?.exercises = ["벤치프레스", "랫풀다운"].map(library.newExercise)
+                for _ in 0..<4 { if let next = workout?.next { workout?.complete(next, at: Date()) } }
+                workout?.skipRest()
+            }
+        }
         if screen == "done" {
             workout = library.newWorkout(name: "등", exercises: ["데드리프트", "케이블 킥백"])
             workout?.run(at: Date(timeIntervalSinceNow: -1504))
@@ -612,7 +638,7 @@ extension WorkoutStore {
             if screen == "ahead" { workout = library.newWorkout(from: library.plan(on: day)!) }
         }
         if screen == "plan" { workout = library.newWorkout(name: "가슴 · 삼두", exercises: library.routines[0].exercises) }
-        isRestOpen = screen == "rest"
+        isRestOpen = ["rest", "freerest"].contains(screen)
         isReminding = screen == "remind"
         if screen == "summary", let log = library.logs.last {
             summary = log

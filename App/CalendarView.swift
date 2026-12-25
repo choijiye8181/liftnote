@@ -77,6 +77,7 @@ struct CalendarView: View {
                 Button("+ 운동 계획하기") { isPicking = true }.buttonStyle(FilledButton.primary)
                 Button("루틴 불러오기") { isLoading = true }.buttonStyle(FilledButton.secondary)
             }
+            if isToday, store.workout == nil { FreeStartButton { animate { store.startFree() } } }
             if logs.isEmpty, scheduled == nil, !isToday, !isAhead {
                 Text("이 날은 운동 기록이 없습니다.").font(.subheadline).foregroundStyle(Color.muted)
             }

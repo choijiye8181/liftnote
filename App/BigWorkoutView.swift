@@ -12,6 +12,7 @@ struct BigWorkoutView: View {
     @State private var picked: Workout.Position?
     @State private var memoName: String?
     @State private var historyOf: Exercise?
+    @State private var isPicking = false
     /// 화면이 짧은지(디스플레이 확대). 세트 완료 버튼이 아래 바에 가려지지 않게 조금씩 줄인다.
     @State private var isCompact = false
 
@@ -22,10 +23,12 @@ struct BigWorkoutView: View {
             WorkoutHeader(workout: workout, back: back)
             if let position {
                 set(position)
+            } else if workout.isWaiting {
+                AddExerciseCard(workout: workout, pick: { isPicking = true }) { store.addExercises([$0]) }
             } else {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(workout.exercises.isEmpty ? "운동을 추가해 주세요" : "모든 세트를 마쳤어요").font(.title2.weight(.black))
-                    Text(workout.exercises.isEmpty ? "전체 목록에서 추가할 수 있어요." : "종료를 누르면 오늘 운동 요약이 나와요.")
+                    Text("모든 세트를 마쳤어요").font(.title2.weight(.black))
+                    Text("종료를 누르면 오늘 운동 요약이 나와요.")
                         .font(.subheadline).foregroundStyle(Color.muted)
                 }
                 .card()
@@ -43,6 +46,7 @@ struct BigWorkoutView: View {
         // 세트를 지우거나 종목 순서가 바뀌면 위치가 다른 세트를 가리키므로 놓는다.
         .onChange(of: workout.exercises.map { [$0.name, "\($0.sets.count)"] }) { picked = nil }
         .modifier(MemoAlert(name: $memoName))
+        .sheet(isPresented: $isPicking) { ExercisePicker(showsRoutines: true) { store.addExercises($0) } }
         .sheet(item: $historyOf) { ExerciseHistoryView(name: $0.name) }
     }
 

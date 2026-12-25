@@ -172,6 +172,31 @@ final class TourTests: XCTestCase {
         shoot("cancel")
     }
 
+    func testFree() {
+        launch("home", prefix: "f")
+        tap("자유 운동 시작")
+        shoot("started")
+        tap("휴식 시작", scrolls: false)
+        shoot("rest")
+        tap("휴식 시간 설정", scrolls: false)
+        shoot("rest_setting")
+        tap("완료", scrolls: false)
+        tap("닫기", scrolls: false)
+        shoot("resting")
+        tap("휴식 종료", scrolls: false)
+        app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", " 바로 추가")).firstMatch.tap()
+        shoot("added")
+        for _ in 0..<3 {
+            tap("지금 세트 완료", scrolls: false)
+            if app.buttons["지금 세트 완료"].exists { break }
+            app.buttons["팝업 휴식 종료"].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        shoot("waiting")
+        tap("운동 종료", scrolls: false)
+        shoot("summary")
+    }
+
     func testWorkout() {
         launch("home", prefix: "w")
         tap("운동 시작")

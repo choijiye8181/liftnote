@@ -39,6 +39,44 @@ final class WorkoutTests: XCTestCase {
         XCTAssertEqual(w.completedSets, 3)
     }
 
+    /// 자유 운동은 운동이 없어도 시작하고 쉴 수 있으며, 마지막 세트 뒤에도 쉰다.
+    func testFreeWorkoutRestsWithoutExercisesAndAfterLastSet() throws {
+        var w = Workout.free()
+        XCTAssertFalse(w.isWaiting)
+        w.run(at: start)
+        XCTAssertTrue(w.isWaiting)
+        w.startRest(seconds: 90, at: start)
+        XCTAssertTrue(w.isResting(at: start.addingTimeInterval(60)))
+        XCTAssertNil(w.log(at: start))
+        w.exercises.append(Exercise(name: "벤치프레스", restSeconds: 20, sets: [.init(kg: 70, reps: 10)]))
+        XCTAssertFalse(w.isWaiting)
+        w = try JSONDecoder().decode(Workout.self, from: JSONEncoder().encode(w))
+        XCTAssertTrue(w.completeNext(at: start.addingTimeInterval(100)))
+        XCTAssertEqual(w.restEndsAt, start.addingTimeInterval(120))
+        XCTAssertTrue(w.isWaiting)
+        w.removeExercise(w.exercises[0].id)
+        XCTAssertEqual(w.restEndsAt, start.addingTimeInterval(120))
+
+        var planned = makeWorkout()
+        planned.run(at: start)
+        while planned.next != nil { planned.complete(planned.next!, at: start) }
+        XCTAssertFalse(planned.isWaiting)
+    }
+
+    /// 기록 이름은 완료한 종목의 부위로 짓고, 자유 운동이 아니면 그대로 둔다.
+    func testFreeWorkoutIsNamedAfterCompletedParts() {
+        let library = Library()
+        var w = Workout.free()
+        w.run(at: start)
+        XCTAssertEqual(library.recordName(for: w), "자유 운동")
+        w.exercises = ["벤치프레스", "랫풀다운", "스쿼트"].map(library.newExercise)
+        w.complete(.init(exercise: 0, set: 0), at: start)
+        w.complete(.init(exercise: 1, set: 0), at: start)
+        XCTAssertEqual(library.recordName(for: w), "가슴 · 등")
+        w.isFree = nil
+        XCTAssertEqual(library.recordName(for: w), "자유 운동")
+    }
+
     func testStaysOnExerciseBeingWorkedOn() {
         var w = makeWorkout()
         w.exercises[1].sets.append(.init(kg: 14, reps: 10))

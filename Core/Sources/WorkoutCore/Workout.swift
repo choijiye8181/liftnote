@@ -75,6 +75,8 @@ public struct Workout: Codable, Equatable {
     public var plannedFor: Date?
     /// 세트를 채워 온 지난 기록. 종목마다 다른 날에서 가져왔으면 nil
     public var filledFrom: UUID?
+    /// 고르지 않고 시작해 하나씩 추가하는 운동이면 true. 없던 예전 저장도 읽을 수 있게 선택 항목으로 둔다.
+    public var isFree: Bool?
     /// ‘운동 시작’을 누른 시각. 준비 중이면 nil.
     public private(set) var startedAt: Date?
     public private(set) var restStartedAt: Date?
@@ -96,6 +98,23 @@ public struct Workout: Codable, Equatable {
         self.name = name
         self.exercises = exercises
     }
+
+    // MARK: 자유 운동
+
+    /// 자유 운동의 이름. 쉬는 시간 설정도 이 이름으로 적어 둔다.
+    public static let freeName = "자유 운동"
+
+    public static func free() -> Workout {
+        var workout = Workout(name: freeName, exercises: [])
+        workout.isFree = true
+        return workout
+    }
+
+    /// 시작했지만 할 세트가 없어 다음 운동을 추가하기를 기다리는 중인지
+    public var isWaiting: Bool { isStarted && next == nil && (isFree == true || exercises.isEmpty) }
+
+    /// 할 세트가 남지 않아 휴식도 필요 없는지. 자유 운동은 다음 운동을 더 추가할 수 있어 계속 쉰다.
+    private var needsNoRest: Bool { next == nil && isFree != true }
 
     // MARK: 운동 시간
 
@@ -160,7 +179,7 @@ public struct Workout: Codable, Equatable {
             && exercises[position.exercise].sets.indices.contains(position.set)
     }
 
-    /// 세트를 완료하고 그 종목의 휴식을 시작한다. 마지막 세트 뒤에는 휴식하지 않는다.
+    /// 세트를 완료하고 그 종목의 휴식을 시작한다. 마지막 세트 뒤에는 자유 운동일 때만 휴식한다.
     public mutating func complete(_ position: Position, at now: Date) {
         guard contains(position), !exercises[position.exercise].sets[position.set].done else { return }
         // 재던 시간을 다 채우지 못했으면 버틴 만큼만 적는다.
@@ -171,7 +190,7 @@ public struct Workout: Codable, Equatable {
         exercises[position.exercise].sets[position.set].done = true
         currentExercise = exercises[position.exercise].id
         run(at: now)
-        if next == nil {
+        if needsNoRest {
             skipRest()
         } else {
             startRest(seconds: exercises[position.exercise].restSeconds, at: now)
@@ -209,14 +228,14 @@ public struct Workout: Codable, Equatable {
         guard contains(position) else { return }
         stopHold()
         exercises[position.exercise].sets.remove(at: position.set)
-        if next == nil { skipRest() }
+        if needsNoRest { skipRest() }
     }
 
     /// 종목을 뺀다. 할 세트가 남지 않으면 휴식도 끝낸다.
     public mutating func removeExercise(_ id: UUID) {
         stopHold()
         exercises.removeAll { $0.id == id }
-        if next == nil { skipRest() }
+        if needsNoRest { skipRest() }
     }
 
     /// 직전 세트에 적은 것을 이어받는다.

@@ -57,6 +57,8 @@ private struct LockScreenDemo: View {
                       clockStart: now - 504, pausedClock: "", accent: "amber"))
             box(.init(exercise: "플랭크", detail: "2 / 3세트 · 1:00", restStartedAt: now - 20, restEndsAt: now + 40, finished: false,
                       clockStart: now - 504, pausedClock: "", isHolding: true))
+            box(.init(exercise: "다음 운동을 추가해 주세요", detail: "3세트 완료", restStartedAt: now, restEndsAt: now + 80, finished: true,
+                      clockStart: now - 504, pausedClock: "", isWaiting: true))
             box(.init(exercise: "모든 세트 완료", detail: "앱에서 운동을 종료해 주세요", finished: true,
                       clockStart: nil, pausedClock: "42:15"))
         }

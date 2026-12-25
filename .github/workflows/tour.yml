@@ -15,6 +15,9 @@ on:
       runner:
         description: Mac 서버
         default: macos-26-intel
+      only:
+        description: 이것만 (빈칸으로 구분, 비우면 모두)
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -32,7 +35,8 @@ jobs:
         run: |
           set -o pipefail
           NAME=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')
-          xcodebuild test -only-testing:LiftNoteUITests/TourTests -project LiftNote.xcodeproj -scheme LiftNote \
+          ONLY=""; for T in ${{ inputs.only }}; do ONLY="$ONLY -only-testing:LiftNoteUITests/TourTests/$T"; done
+          xcodebuild test ${ONLY:--only-testing:LiftNoteUITests/TourTests} -project LiftNote.xcodeproj -scheme LiftNote \
             -destination "platform=iOS Simulator,name=$NAME" CODE_SIGNING_ALLOWED=NO | grep -E 'error:|Test Case|Executed'
       - name: 사진 남기기
         if: always()

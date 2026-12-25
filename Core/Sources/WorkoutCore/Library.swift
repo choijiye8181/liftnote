@@ -139,6 +139,12 @@ public struct Library: Codable, Equatable, Sendable {
         return parts.count > 3 ? "전신" : parts.joined(separator: " · ")
     }
 
+    /// 기록에 남길 이름. 자유 운동은 완료한 종목의 부위로 짓는다.
+    public func recordName(for workout: Workout) -> String {
+        let done = workout.exercises.filter { $0.sets.contains(where: \.done) }.map(\.name)
+        return workout.isFree == true && !done.isEmpty ? planName(for: done.withoutRepeats) : workout.name
+    }
+
     public func memo(for name: String) -> String { memos?[name] ?? "" }
 
     /// 빈 글을 저장하면 메모를 지운다.

@@ -69,6 +69,11 @@ struct WorkoutBar: View {
                         rest
                         ClockButton(workout: workout)
                         finish.accessibilityLabel("운동 종료").frame(width: 88)
+                    } else if workout.isWaiting {
+                        // 추가한 운동이 없어도 휴식은 셀 수 있다.
+                        let isResting = workout.restEndsAt != nil
+                        rest.accessibilityHidden(!isResting)
+                        if isResting { stopRest } else { Button("휴식 시작") { store.startRest() }.buttonStyle(FilledButton(height: 56)).frame(width: 104) }
                     } else if workout.next != nil {
                         current
                     } else {
@@ -103,8 +108,14 @@ struct WorkoutBar: View {
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
             .accessibilityElement(children: .combine)
             Button { store.startRest() } label: {
-                Image(systemName: "stopwatch").font(.title3).foregroundStyle(Color.muted)
-                    .frame(width: 44, height: 56).contentShape(Rectangle())
+                VStack(spacing: 2) {
+                    Image(systemName: "stopwatch").font(.body.weight(.semibold))
+                    Text("휴식").font(.caption.weight(.bold))
+                }
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .frame(width: 52, height: 56)
+                .background(Color.ink.opacity(0.13), in: RoundedRectangle(cornerRadius: 14))
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("휴식 시작")
@@ -113,13 +124,17 @@ struct WorkoutBar: View {
         if workout.held != nil {
             Button("버티기 종료") { store.advance() }.buttonStyle(FilledButton(height: 56)).frame(width: 104)
         } else if workout.restEndsAt != nil {
-            Button("휴식 종료") { store.skipRest() }.buttonStyle(FilledButton.stop).frame(width: 104)
+            stopRest
         } else if completesSet {
             Button(workout.canStartHold ? "시작" : "완료") { store.advance() }
                 .buttonStyle(FilledButton(height: 56, font: .title3))
-                .frame(width: 104)
+                .frame(width: 96)
                 .accessibilityLabel(workout.canStartHold ? "버티기 시작" : "지금 세트 완료")
         }
+    }
+
+    private var stopRest: some View {
+        Button("휴식 종료") { store.skipRest() }.buttonStyle(FilledButton.stop).frame(width: 104)
     }
 
     private var holding: some View {
@@ -147,7 +162,7 @@ struct WorkoutBar: View {
                     if isResting {
                         RestCountdown(workout: workout).font(.title.weight(.bold)).foregroundStyle(Color.accentText)
                     } else {
-                        Text(formatClock(workout.next.map { workout.exercises[$0.exercise].restSeconds } ?? 90))
+                        Text(formatClock(store.restSeconds(in: workout)))
                             .font(.title2.weight(.bold).monospacedDigit()).foregroundStyle(Color.muted)
                     }
                 }

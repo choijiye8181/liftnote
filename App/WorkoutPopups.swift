@@ -14,19 +14,17 @@ struct RestTimerView: View {
                 HStack {
                     Text("휴식 타이머").font(.headline.weight(.black))
                     Spacer()
-                    if next != nil {
-                        Button { isSetting = true } label: {
-                            HStack(spacing: 5) {
-                                if let total { Text(formatClock(total)).monospacedDigit() }
-                                Image(systemName: "gearshape")
-                            }
-                            .font(.subheadline.weight(.bold)).foregroundStyle(Color.muted)
-                            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
-                            .contentShape(Rectangle())
+                    Button { isSetting = true } label: {
+                        HStack(spacing: 5) {
+                            if let total { Text(formatClock(total)).monospacedDigit() }
+                            Image(systemName: "gearshape")
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("휴식 시간 설정")
+                        .font(.subheadline.weight(.bold)).foregroundStyle(Color.muted)
+                        .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("휴식 시간 설정")
                 }
                 HStack(spacing: 8) {
                     RestCountdown(workout: workout)
@@ -78,7 +76,7 @@ struct RestTimerView: View {
         }
         .popup(padding: 0, raised: 50)
         .sheet(isPresented: $isSetting) {
-            if let next { RestSettingView(name: next.exercise.name).presentationDetents([.height(340)]) }
+            RestSettingView(name: next?.exercise.name ?? Workout.freeName).presentationDetents([.height(340)])
         }
     }
 

@@ -437,6 +437,41 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["휴식 시작"].waitForExistence(timeout: 5))
     }
 
+    /// 고르지 않고 시작해 휴식만 세고, 운동을 하나씩 추가하며 이어 간다.
+    func testFreeWorkoutStartsEmptyRestsAndAddsExercises() {
+        let app = launch("home")
+        let free = app.buttons["자유 운동 시작"]
+        XCTAssertTrue(free.waitForExistence(timeout: 10))
+        free.tap()
+        XCTAssertTrue(app.staticTexts["지금 할 운동을 추가하세요"].waitForExistence(timeout: 10))
+        app.buttons["휴식 시작"].tap()
+        XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 10))
+        app.buttons["닫기"].tap()
+        XCTAssertTrue(app.buttons["휴식 중, 누르면 크게 보기"].waitForExistence(timeout: 10))
+        app.buttons["휴식 종료"].tap()
+        XCTAssertTrue(app.buttons["휴식 시작"].waitForExistence(timeout: 10))
+        let add = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", " 바로 추가")).firstMatch
+        let name = add.label.replacingOccurrences(of: " 바로 추가", with: "")
+        add.tap()
+        XCTAssertTrue(app.buttons["\(name) 더 보기"].waitForExistence(timeout: 10))
+        // 세트를 완료하지 않고도 쉰다.
+        app.buttons["휴식 시작"].tap()
+        XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 10))
+        app.buttons["팝업 휴식 종료"].tap()
+        // 마지막 세트까지 마쳐도 쉬고, 다음 운동을 기다린다.
+        while app.buttons["지금 세트 완료"].waitForExistence(timeout: 5) {
+            app.buttons["지금 세트 완료"].tap()
+            XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 10))
+            app.buttons["팝업 휴식 종료"].tap()
+            Thread.sleep(forTimeInterval: 1)
+        }
+        XCTAssertTrue(app.buttons["휴식 시작"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["+ 운동 추가"].exists)
+        app.buttons["운동 종료"].tap()
+        XCTAssertTrue(app.staticTexts["오늘 운동 요약"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["자유 운동"].exists, "기록에는 한 부위가 이름으로 남는다")
+    }
+
     /// 한 종목을 마치면 다음 종목이 펼쳐진다.
     func testFinishingExerciseOpensNext() {
         let app = launch("workout")
@@ -758,7 +793,7 @@ final class SwipeTests: XCTestCase {
 
     /// 디스플레이 확대를 켠 아이폰에서도 화면 밖으로 넘치지 않는다.
     func testNarrowScreensDoNotOverflow() {
-        for (demo, names) in [("home", ["전체 캘린더", "운동 시작", "다른 루틴"]), ("repeat", ["운동 시작", "계획 더 보기"]),
+        for (demo, names) in [("home", ["전체 캘린더", "운동 시작", "다른 루틴", "자유 운동 시작"]), ("free", ["+ 운동 추가", "휴식 시작"]), ("freerest", ["휴식 시간 설정", "+10초"]), ("freework", ["휴식 시작", "지금 세트 완료"]), ("repeat", ["운동 시작", "계획 더 보기"]),
                               ("routines", ["새 루틴 만들기", "전신 시작"]), ("workout", ["운동 종료", "벤치프레스 더 보기", "지금 세트 완료"]),
                               ("rest", ["휴식 시간 설정", "+10초", "횟수 1 더하기"]), ("summary", ["이어서 하기", "백업 후 끝내기"]), ("add", ["+ 지난 운동 추가"]), ("edit", ["닫기", "운동 시간 5분 더하기", "1세트 삭제"]),
                               ("exercises", ["+ 운동 만들기", "케이블 킥백 수정"]),

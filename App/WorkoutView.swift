@@ -53,21 +53,23 @@ struct WorkoutHeader: View {
                     .accessibilityLabel("운동 종료")
                 }
             }
-            if workout.isStarted, total > 0 { progress }
+            if workout.isStarted { progress }
         }
     }
 
     private var total: Int { workout.exercises.reduce(0) { $0 + $1.sets.count } }
 
     private var subtitle: String {
-        workout.isStarted ? "\(workout.completedSets) / \(total)세트" + (workout.volume > 0 ? " · \(formatVolume(workout.volume))" : "")
+        workout.isStarted ? total == 0 ? "운동을 추가해 주세요" : "\(workout.completedSets) / \(total)세트" + (workout.volume > 0 ? " · \(formatVolume(workout.volume))" : "")
             : workout.plannedFor.map { korean($0, "M월 d일 운동 계획") } ?? "운동 계획"
     }
 
     /// 세트마다 한 칸. 세트가 많으면 한 줄로 채운다.
     private var progress: some View {
         HStack(spacing: 3) {
-            if total <= 24 {
+            if total == 0 {
+                Capsule().fill(Color.control)
+            } else if total <= 24 {
                 ForEach(0..<total, id: \.self) { index in
                     Capsule().fill(index < workout.completedSets ? Color.accentFill : Color.control)
                 }
@@ -175,14 +177,18 @@ struct WorkoutView: View {
                 ForEach(Array(workout.exercises.enumerated()), id: \.element.id) { index, exercise in
                     if index == openIndex { exerciseCard(index, exercise, handle(index)) } else { closedRow(exercise, handle(index)) }
                 }
-                Button("+ 운동 추가") {
-                    field = nil
-                    isPicking = true
+                if workout.isWaiting, workout.exercises.isEmpty {
+                    AddExerciseCard(workout: workout, pick: { isPicking = true }) { add([$0]) }
+                } else {
+                    Button("+ 운동 추가") {
+                        field = nil
+                        isPicking = true
+                    }
+                    .buttonStyle(workout.exercises.isEmpty || workout.isWaiting ? FilledButton.primary : FilledButton.secondary)
                 }
-                .buttonStyle(workout.exercises.isEmpty ? FilledButton.primary : FilledButton.secondary)
                 if !workout.exercises.isEmpty {
                     Button("루틴으로 저장") {
-                        routineName = workout.name
+                        routineName = workout.isFree == true ? store.library.planName(for: workout.exercises.map(\.name).withoutRepeats) : workout.name
                         isSavingRoutine = true
                     }
                     .buttonStyle(FilledButton.secondary)
@@ -206,11 +212,7 @@ struct WorkoutView: View {
         }
         .modifier(MemoAlert(name: $memoName))
         .sheet(isPresented: $isPicking) {
-            ExercisePicker(showsRoutines: true) { names in
-                let first = workout.exercises.count
-                store.addExercises(names)
-                open(store.workout?.exercises.dropFirst(first).first)
-            }
+            ExercisePicker(showsRoutines: true) { add($0) }
         }
         .sheet(item: $replacing) { exercise in
             ExercisePicker(replacing: exercise.name) { names in
@@ -244,6 +246,13 @@ struct WorkoutView: View {
             Button("운동 취소", role: .destructive) { store.discard() }
             Button("계속하기", role: .cancel) {}
         } message: { Text("지금까지 완료한 세트가 저장되지 않습니다.") }
+    }
+
+    /// 운동을 넣고 그중 첫 종목을 펼친다.
+    private func add(_ names: [String]) {
+        let first = workout.exercises.count
+        store.addExercises(names)
+        open(store.workout?.exercises.dropFirst(first).first)
     }
 
     private func open(_ exercise: Exercise?) {
