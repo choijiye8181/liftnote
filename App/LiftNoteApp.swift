@@ -89,6 +89,10 @@ struct RootView: View {
     @State private var showsList = false
     /// 휴식 팝업이 떠 있으면 0, 아래 바로 내려가 있으면 1
     @State private var restDock: CGFloat = 1
+    @ObservedObject private var motion = WorkoutMotion.shared
+    /// 폰 화면 전체와, 그중 시계 자리를 뺀 화면의 왼쪽 위
+    @State private var full = CGRect.zero
+    @State private var origin = CGPoint.zero
     @State private var barHeight: CGFloat = 0
     @State private var menuHeight: CGFloat = 0
     @State private var field = UserDefaults.standard.string(forKey: "demo") == "keypad"
@@ -101,9 +105,9 @@ struct RootView: View {
         ZStack {
             // 가려진 메뉴는 VoiceOver에서도 읽거나 누를 수 없어야 한다. 바깥 묶음에 걸면 안쪽 버튼이 남아서 각각에 건다.
             menus.disabled(isWorkoutVisible)
-            if store.showsWorkout, let workout = store.workout {
+            if store.showsWorkout || motion.spot != nil, let workout = store.workout {
                 VStack(spacing: 0) {
-                    WorkoutScreen(workout: workout, field: $field, showsList: $showsList, back: goBack)
+                    WorkoutScreen(workout: workout, field: $field, showsList: $showsList, back: { motion.goBack() })
                         .environment(\.barHeight, isTyping ? 0 : barHeight)
                         .overlay(alignment: .leading) { backEdge }
                     if isTyping, let field {
@@ -114,10 +118,24 @@ struct RootView: View {
                 }
                 .floatingBar { if !isTyping { WorkoutBar(workout: workout, completesSet: !isBig || showsList).modifier(measured).modifier(barFade).accessibilityHidden(store.isRestOpen) } }
                 .background(Color.page.ignoresSafeArea())
+                .coordinateSpace(.named(Place.screenSpace))
+                .modifier(Docking(dock: motion.dock, spot: motion.spot, target: motion.target, full: full, origin: origin))
+                .allowsHitTesting(store.showsWorkout)
                 .offset(x: swipe)
                 .transition(.move(edge: .trailing))
+                FlyersView(dock: motion.dock, flyers: motion.flyers, workout: workout)
             }
         }
+        .environment(\.flyers, motion.flyers)
+        .environment(\.isStartingFree, motion.spot == .button)
+        .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: {
+            origin = $0
+            Place.origin = $0
+        }
+        .background { Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { full = $0 }.ignoresSafeArea() }
+        #if DEBUG
+        .onAppear { motion.showDemo() }
+        #endif
         .foregroundStyle(Color.ink)
         .background(Color.page.ignoresSafeArea())
         .overlay { if store.isRestOpen, let workout = store.workout { RestTimerView(workout: workout, dock: $restDock) } }
@@ -138,6 +156,8 @@ struct RootView: View {
     private var isTyping: Bool { field.map { store.workout?.contains($0.position) == true } ?? false }
     /// 휴식 팝업이 떠 있는 동안에는 같은 시간이 두 번 보이지 않게 바를 감춘다.
     private var barFade: Fade { Fade(value: store.isRestOpen ? restDock : 1, from: 0.6, to: 1) }
+    /// 운동 화면이 다 내려올 때쯤 메뉴 위의 바가 나타난다.
+    private var dockFade: Fade { Fade(value: motion.spot == .bar ? motion.dock : 1, from: 0.75, to: 1) }
     private var measured: BarMeasure { BarMeasure(height: $barHeight) }
 
     private var isWorkoutVisible: Bool { store.showsWorkout && store.workout != nil }
@@ -156,7 +176,7 @@ struct RootView: View {
         .accessibilityHidden(isWorkoutVisible)
         .floatingBar {
             VStack(spacing: 8) {
-                if let workout = store.workout, !isWorkoutVisible { WorkoutBar(workout: workout, showsClock: true).id(accent).modifier(barFade).accessibilityHidden(store.isRestOpen) }
+                if let workout = store.workout, !isWorkoutVisible || motion.spot == .bar { WorkoutBar(workout: workout, showsClock: true).id(accent).modifier(barFade).modifier(dockFade).accessibilityHidden(store.isRestOpen) }
                 tabs
             }
             .modifier(BarMeasure(height: $menuHeight))

@@ -27,7 +27,9 @@ struct CalendarView: View {
     /// 마지막으로 앱을 본 날. 날이 바뀌면 오늘로 돌아온다.
     @State private var seen = Date()
     @Environment(\.scenePhase) private var phase
+    @Environment(\.isStartingFree) private var isStartingFree
     private let calendar = Calendar.current
+    private var hasWorkout: Bool { store.workout != nil && !isStartingFree }
 
     var body: some View {
         let stats = Stats(store.library)
@@ -66,7 +68,7 @@ struct CalendarView: View {
                         .frame(minWidth: 44, minHeight: 44).buttonStyle(.plain)
                 }
             }
-            if store.workout != nil {
+            if hasWorkout {
                 // 진행 중인 운동은 아래 바에서 돌아간다.
                 EmptyView()
             } else if let scheduled {
@@ -77,7 +79,7 @@ struct CalendarView: View {
                 Button("+ 운동 계획하기") { isPicking = true }.buttonStyle(FilledButton.primary)
                 Button("루틴 불러오기") { isLoading = true }.buttonStyle(FilledButton.secondary)
             }
-            if isToday, store.workout == nil { FreeStartButton { animate { store.startFree() } } }
+            if isToday, !hasWorkout { FreeStartButton { WorkoutMotion.shared.startFree() }.opacity(isStartingFree ? 0 : 1) }
             if logs.isEmpty, scheduled == nil, !isToday, !isAhead {
                 Text("이 날은 운동 기록이 없습니다.").font(.subheadline).foregroundStyle(Color.muted)
             }
@@ -93,7 +95,7 @@ struct CalendarView: View {
                 }
                 .buttonStyle(FilledButton.secondary)
             }
-            if isToday, store.workout == nil {
+            if isToday, !hasWorkout {
                 thisWeek
                 rested(stats)
                 if logs.isEmpty, let last = store.library.logs.filter({ $0.date < Date() }).max(by: { $0.date < $1.date }) { lastWorkout(last) }
@@ -287,8 +289,8 @@ struct CalendarView: View {
             HStack(spacing: 10) {
                 Button("기록 고치기") { editing = log }
                 Button("다시 하기") { animate { store.prepare(repeating: log) } }
-                    .disabled(store.workout != nil)
-                    .opacity(store.workout == nil ? 1 : 0.4)
+                    .disabled(hasWorkout)
+                    .opacity(hasWorkout ? 0.4 : 1)
             }
             .buttonStyle(FilledButton.secondary)
             ForEach(Array(log.exercises.enumerated()), id: \.offset) { _, exercise in
@@ -302,7 +304,7 @@ struct CalendarView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            if store.workout != nil {
+            if hasWorkout {
                 Text("진행 중인 운동을 끝내거나 취소하면 다시 할 수 있습니다.").font(.caption).foregroundStyle(Color.muted)
             }
         }

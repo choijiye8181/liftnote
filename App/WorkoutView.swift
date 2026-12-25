@@ -38,6 +38,7 @@ struct WorkoutHeader: View {
                 .accessibilityLabel("뒤로")
                 VStack(alignment: .leading, spacing: 0) {
                     Text(workout.name).font(.headline.weight(.black)).lineLimit(1).minimumScaleFactor(0.7)
+                        .modifier(FlyPoint(flyer: .title, isLarge: true))
                     Text(subtitle).font(.caption).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 0)
@@ -311,6 +312,7 @@ struct WorkoutView: View {
                 HStack(spacing: 12) {
                     // 계획할 때만 움직이고, 운동 중에는 한 장으로 멈춰 있다.
                     FigureView(exercise: exercise.name, size: 64, isAnimated: !workout.isStarted)
+                        .modifier(FlyPoint(flyer: .figure, isLarge: true, isOn: exercise.id == nextID))
                     Text(exercise.name).font(.headline.weight(.black)).lineLimit(1).minimumScaleFactor(0.7)
                         .padding(.top, 4)
                         .frame(height: 64, alignment: .top)

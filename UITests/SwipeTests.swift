@@ -311,6 +311,52 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["지금 세트 완료"].exists)
     }
 
+    /// 운동 화면이 바로 내려갔다가 올라오는 동안 잃는 것이 없고, 기록이 많아도 느려지지 않는다.
+    func testWorkoutSinksAndRisesQuicklyWithYearsOfLogs() {
+        func seconds(_ options: [String]) -> TimeInterval {
+            let app = launch("workout", options)
+            let back = app.buttons["뒤로"], resume = app.buttons["운동으로 돌아가기"]
+            XCTAssertTrue(back.waitForExistence(timeout: 10))
+            return (0..<3).map { _ in
+                let start = Date()
+                back.tap()
+                XCTAssertTrue(resume.waitForExistence(timeout: 10))
+                XCTAssertTrue(back.waitForNonExistence(timeout: 10))
+                resume.tap()
+                XCTAssertTrue(back.waitForExistence(timeout: 10))
+                XCTAssertTrue(resume.waitForNonExistence(timeout: 10))
+                XCTAssertTrue(app.buttons["지금 세트 완료"].isHittable)
+                return Date().timeIntervalSince(start)
+            }.min()!
+        }
+        let few = seconds([]), many = seconds(["-oldLogs", "600"])
+        print("error: SPEED workout few \(few) many \(many)")
+        XCTAssertLessThan(many, few + 2)
+    }
+
+    /// 급하게 여러 번 눌러도 운동이 사라지거나 화면이 겹쳐 남지 않는다.
+    func testQuickTapsWhileWorkoutMoves() {
+        let app = launch("workout")
+        let back = app.buttons["뒤로"], resume = app.buttons["운동으로 돌아가기"]
+        XCTAssertTrue(back.waitForExistence(timeout: 10))
+        back.doubleTap()
+        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        XCTAssertTrue(back.waitForNonExistence(timeout: 10))
+        app.buttons["분석"].tap()
+        assertSelected("분석", in: app)
+        resume.tap()
+        XCTAssertTrue(app.buttons["지금 세트 완료"].waitForExistence(timeout: 10))
+        app.buttons["지금 세트 완료"].tap()
+        XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 10))
+        app.buttons["닫기"].tap()
+        XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForNonExistence(timeout: 10))
+        // 쉬는 중에 나가도 바에서 휴식이 이어진다.
+        back.tap()
+        XCTAssertTrue(app.buttons["휴식 중, 누르면 크게 보기"].waitForExistence(timeout: 10))
+        app.buttons["휴식 중, 누르면 크게 보기"].tap()
+        XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 10))
+    }
+
     /// 가려진 메뉴는 목록에 남아 있더라도 누를 수 없어야 한다.
     private func isUsable(_ button: XCUIElement) -> Bool { button.exists && button.isEnabled && button.isHittable }
 

@@ -60,7 +60,7 @@ final class WorkoutStore: ObservableObject {
     private init() {
         #if DEBUG
         if let demo = UserDefaults.standard.string(forKey: "demo") {
-            loadDemo(demo.hasPrefix("dock") ? "rest" : demo)
+            loadDemo(demo.hasPrefix("dock") ? "rest" : demo.hasPrefix("sink") ? "main" : demo)
             return
         }
         #endif

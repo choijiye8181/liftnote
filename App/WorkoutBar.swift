@@ -10,7 +10,7 @@ struct ClockButton: View {
         Button { store.toggleClock() } label: {
             HStack(spacing: 4) {
                 if !workout.isRunning { Image(systemName: "play.fill").font(.caption).foregroundStyle(Color.warmText) }
-                ClockText(workout: workout)
+                ClockText(workout: workout).modifier(FlyPoint(flyer: .clock, isLarge: true))
             }
             .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
             .contentShape(Rectangle())
@@ -61,6 +61,8 @@ struct WorkoutBar: View {
     var completesSet = true
 
     var body: some View {
+        let isMenu = showsClock
+        let space: CoordinateSpace = isMenu ? .global : .named(Place.screenSpace)
         Group {
             if let day = workout.plannedFor, workout.isAhead(of: Date()) {
                 Button(korean(day, "M월 d일 계획 저장")) {
@@ -107,7 +109,9 @@ struct WorkoutBar: View {
         .padding(.trailing, 12)
         .padding(.vertical, 10)
         .glass(RoundedRectangle(cornerRadius: 28))
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { BarPlace.frame = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: space) } action: {
+            if isMenu { Place.menuBar = $0 } else { Place.screenBar = $0.offsetBy(dx: Place.origin.x, dy: Place.origin.y) }
+        }
         .padding(.horizontal, 12)
     }
 
@@ -115,10 +119,10 @@ struct WorkoutBar: View {
     private var returnRow: some View {
         let next = workout.next.map { (set: $0.set + 1, exercise: workout.exercises[$0.exercise]) }
         return Button {
-            withAnimation(.easeOut(duration: 0.25)) { store.returnToWorkout() }
+            WorkoutMotion.shared.returnToWorkout()
         } label: {
             HStack(spacing: 10) {
-                if let next { FigureView(exercise: next.exercise.name, size: 40) }
+                if let next { FigureView(exercise: next.exercise.name, size: 40).modifier(FlyPoint(flyer: .figure, isLarge: false)) }
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
                         Text("진행중 운동").font(.headline)
@@ -131,7 +135,7 @@ struct WorkoutBar: View {
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(workout.isRunning ? "진행시간" : "멈춤").font(.caption).foregroundStyle(Color.muted)
-                    ClockText(workout: workout)
+                    ClockText(workout: workout).modifier(FlyPoint(flyer: .clock, isLarge: false))
                 }
                 .fixedSize()
                 .padding(.trailing, 6)

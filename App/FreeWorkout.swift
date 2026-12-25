@@ -6,26 +6,34 @@ struct FreeStartButton: View {
     let start: () -> Void
 
     var body: some View {
-        Button(action: start) {
-            HStack(spacing: 12) {
-                Image(systemName: "play.fill").font(.callout).foregroundStyle(Color.onAccent)
-                    .frame(width: 40, height: 40)
-                    .background(Color.accentFill, in: Circle())
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("자유 운동 시작").font(.headline.weight(.black))
-                    Text("운동은 하면서 추가해요").font(.footnote)
-                }
-                .lineLimit(1).minimumScaleFactor(0.7)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Color.accentText)
+        Button(action: start) { FreeStartLabel().background(Color.soft, in: RoundedRectangle(cornerRadius: 20)).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .accessibilityLabel("자유 운동 시작")
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { Place.freeButton = $0 }
+    }
+}
+
+/// ‘자유 운동 시작’ 버튼의 그림과 글자
+struct FreeStartLabel: View {
+    /// 버튼이 커질 때는 이름이 따로 옮겨 간다.
+    var hidesTitle = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "play.fill").font(.callout).foregroundStyle(Color.onAccent)
+                .frame(width: 40, height: 40)
+                .background(Color.accentFill, in: Circle())
+            VStack(alignment: .leading, spacing: 1) {
+                Text("자유 운동 시작").font(.headline.weight(.black)).opacity(hidesTitle ? 0 : 1)
+                    .background { if !hidesTitle { Color.clear.modifier(FlyPoint(flyer: .title, isLarge: false)) } }
+                Text("운동은 하면서 추가해요").font(.footnote)
             }
-            .padding(.leading, 12).padding(.trailing, 16)
-            .frame(maxWidth: .infinity, minHeight: 60)
-            .background(Color.soft, in: RoundedRectangle(cornerRadius: 20))
-            .contentShape(Rectangle())
+            .lineLimit(1).minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Color.accentText)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("자유 운동 시작")
+        .padding(.leading, 12).padding(.trailing, 16)
+        .frame(maxWidth: .infinity, minHeight: 60)
     }
 }
 

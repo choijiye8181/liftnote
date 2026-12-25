@@ -1,11 +1,6 @@
 import SwiftUI
 import WorkoutCore
 
-/// 아래 바가 놓인 자리. 휴식 팝업이 여기로 내려가고 여기서 올라온다. 바뀔 때마다 화면을 다시 그릴 필요는 없다.
-@MainActor enum BarPlace {
-    static var frame = CGRect.zero
-}
-
 /// 움직이는 값이 `from`일 때 안 보이고 `to`일 때 다 보인다.
 struct Fade: ViewModifier, Animatable {
     var value: CGFloat
@@ -32,7 +27,7 @@ struct RestTimerView: View {
     @Binding var dock: CGFloat
     @State private var isSetting = false
     @State private var isShown = false
-    @State private var bar = BarPlace.frame
+    @State private var bar = Place.bar
     @State private var size = CGSize.zero
     /// 팝업 안에서 큰 숫자가 놓인 자리
     @State private var number = CGRect.zero
@@ -75,7 +70,7 @@ struct RestTimerView: View {
         if let demo = UserDefaults.standard.string(forKey: "demo"), let stop = Double(demo.replacingOccurrences(of: "dock", with: "")) {
             Task {
                 try? await Task.sleep(for: .seconds(2))
-                bar = BarPlace.frame
+                bar = Place.bar
                 dock = stop / 100
             }
             return
@@ -85,11 +80,11 @@ struct RestTimerView: View {
     }
 
     private func close() {
-        guard !reduceMotion, BarPlace.frame != .zero else {
+        guard !reduceMotion, Place.bar != .zero else {
             store.isRestOpen = false
             return
         }
-        bar = BarPlace.frame
+        bar = Place.bar
         withAnimation(.smooth(duration: 0.4)) { dock = 1 } completion: { store.isRestOpen = false }
     }
 
