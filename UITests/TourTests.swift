@@ -34,7 +34,8 @@ final class TourTests: XCTestCase {
     private func tap(_ label: String, scrolls: Bool = true, line: UInt = #line) {
         let same = app.buttons.matching(NSPredicate(format: "label == %@", label))
         let similar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label))
-        _ = similar.firstMatch.waitForExistence(timeout: 5)
+        // 느린 서버에서 화면이 뜨기 전에 밀어 올리면 찾던 버튼을 지나친다.
+        _ = similar.firstMatch.waitForExistence(timeout: 20)
         let found = same.allElementsBoundByIndex.isEmpty ? similar : same
         let button = found.allElementsBoundByIndex.first(where: \.isHittable) ?? found.firstMatch
         for _ in 0..<5 where scrolls && !button.isHittable { app.swipeUp() }
