@@ -46,7 +46,7 @@ struct FinishButton<Label: View>: View {
 struct WorkoutBar: View {
     @EnvironmentObject private var store: WorkoutStore
     let workout: Workout
-    /// 운동 화면 밖에서는 위쪽에 운동 시간과 종료가 없어 여기에 보인다.
+    /// 운동 화면 밖에서는 위쪽에 운동 시간과 종료가 없어 여기에 보이고, 운동으로 돌아가는 줄도 있다.
     var showsClock = false
     /// 크게 보기에는 화면에 큰 완료 버튼이 있어 여기서는 뺀다.
     var completesSet = true
@@ -61,30 +61,36 @@ struct WorkoutBar: View {
                 .disabled(workout.exercises.isEmpty)
                 .opacity(workout.exercises.isEmpty ? 0.4 : 1)
             } else {
-                HStack(spacing: 10) {
-                    if !workout.isStarted {
-                        rest
-                        Button("운동 시작") { store.start() }.buttonStyle(FilledButton(height: 56)).frame(width: 104)
-                    } else if showsClock {
-                        rest
-                        ClockButton(workout: workout)
-                        finish.accessibilityLabel("운동 종료").frame(width: 88)
-                    } else if workout.isWaiting {
-                        // 추가한 운동이 없어도 휴식은 셀 수 있다.
-                        if workout.restEndsAt != nil {
+                VStack(spacing: 6) {
+                    if showsClock {
+                        returnRow
+                        Color.control.frame(height: 1)
+                    }
+                    HStack(spacing: 10) {
+                        if !workout.isStarted {
                             rest
-                            stopRest
+                            Button("운동 시작") { store.start() }.buttonStyle(FilledButton(height: 56)).frame(width: 104)
+                        } else if showsClock {
+                            rest
+                            ClockButton(workout: workout)
+                            finish.accessibilityLabel("운동 종료").frame(width: 88)
+                        } else if workout.isWaiting {
+                            // 추가한 운동이 없어도 휴식은 셀 수 있다.
+                            if workout.restEndsAt != nil {
+                                rest
+                                stopRest
+                            } else {
+                                restTime.accessibilityElement(children: .combine)
+                                Button("휴식 시작") { store.startRest() }.buttonStyle(FilledButton(height: 56)).frame(width: 104)
+                            }
+                        } else if workout.next != nil {
+                            current
                         } else {
-                            restTime.accessibilityElement(children: .combine)
-                            Button("휴식 시작") { store.startRest() }.buttonStyle(FilledButton(height: 56)).frame(width: 104)
+                            Text(workout.completedSets > 0 ? "모든 세트를 마쳤어요" : "운동을 추가해 주세요").font(.headline)
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                            if isDone { finish.accessibilityLabel("모두 마치고 운동 종료").frame(width: 112) }
                         }
-                    } else if workout.next != nil {
-                        current
-                    } else {
-                        Text(workout.completedSets > 0 ? "모든 세트를 마쳤어요" : "운동을 추가해 주세요").font(.headline)
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                        if isDone { finish.accessibilityLabel("모두 마치고 운동 종료").frame(width: 112) }
                     }
                 }
             }
@@ -94,6 +100,35 @@ struct WorkoutBar: View {
         .padding(.vertical, 10)
         .glass(RoundedRectangle(cornerRadius: 28))
         .padding(.horizontal, 12)
+    }
+
+    /// 진행 중인 운동. 누르면 운동 화면으로 돌아간다.
+    private var returnRow: some View {
+        let next = workout.next.map { (set: $0.set + 1, exercise: workout.exercises[$0.exercise]) }
+        return Button {
+            withAnimation(.easeOut(duration: 0.25)) { store.returnToWorkout() }
+        } label: {
+            HStack(spacing: 10) {
+                if let next { FigureView(exercise: next.exercise.name, size: 40) }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("진행 중 운동").font(.caption).foregroundStyle(Color.muted)
+                    Text(next.map { "\($0.exercise.name) \($0.set) / \($0.exercise.sets.count)" } ?? workout.name).font(.subheadline.weight(.bold))
+                }
+                .lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                HStack(spacing: 4) {
+                    Text("운동으로 돌아가기")
+                    Image(systemName: "chevron.right").font(.caption.weight(.bold))
+                }
+                .font(.subheadline.weight(.bold)).foregroundStyle(Color.link)
+                .lineLimit(1).fixedSize()
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("운동으로 돌아가기")
     }
 
     /// 지금 할 세트나 남은 시간, 그리고 큰 완료 버튼

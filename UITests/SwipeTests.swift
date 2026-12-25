@@ -300,6 +300,14 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["운동 종료"].exists)
         resume.tap()
         XCTAssertTrue(app.buttons["뒤로"].waitForExistence(timeout: 5))
+        // 다른 메뉴에 있어도 아래 바에서 바로 돌아간다.
+        app.buttons["뒤로"].tap()
+        app.buttons["분석"].tap()
+        let back = app.buttons["운동으로 돌아가기"]
+        XCTAssertTrue(back.waitForExistence(timeout: 10))
+        back.tap()
+        XCTAssertTrue(app.buttons["뒤로"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["지금 세트 완료"].exists)
     }
 
     /// 가려진 메뉴는 목록에 남아 있더라도 누를 수 없어야 한다.
@@ -806,7 +814,7 @@ final class SwipeTests: XCTestCase {
     func testNarrowScreensDoNotOverflow() {
         for (demo, names) in [("home", ["전체 캘린더", "운동 시작", "다른 루틴", "자유 운동 시작"]), ("free", ["+ 운동 추가", "휴식 시작"]), ("freerest", ["휴식 시간 설정", "+10초"]), ("freework", ["휴식 시작", "지금 세트 완료"]), ("repeat", ["운동 시작", "계획 더 보기"]),
                               ("routines", ["새 루틴 만들기", "전신 시작"]), ("workout", ["운동 종료", "벤치프레스 더 보기", "지금 세트 완료"]),
-                              ("rest", ["휴식 시간 설정", "+10초", "횟수 1 더하기"]), ("summary", ["이어서 하기", "백업 후 끝내기"]), ("add", ["+ 지난 운동 추가"]), ("edit", ["닫기", "운동 시간 5분 더하기", "1세트 삭제"]),
+                              ("main", ["운동으로 돌아가기", "운동 종료"]), ("rest", ["휴식 시간 설정", "+10초"]), ("summary", ["이어서 하기", "백업 후 끝내기"]), ("add", ["+ 지난 운동 추가"]), ("edit", ["닫기", "운동 시간 5분 더하기", "1세트 삭제"]),
                               ("exercises", ["+ 운동 만들기", "케이블 킥백 수정"]),
                               ("maker", ["닫기", "만들고 선택하기", "트랩바 아이콘"])] {
             let app = launch(demo, ["-narrow", "YES"])
