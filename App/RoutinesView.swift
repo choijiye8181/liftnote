@@ -41,11 +41,17 @@ struct RoutinesView: View {
     @EnvironmentObject private var store: WorkoutStore
     @State private var deleting: Routine?
     @State private var showsExercises = UserDefaults.standard.string(forKey: "demo") == "exercises"
+    /// 운동 목록을 연 횟수
+    @State private var visits = 0
     @State private var editing = UserDefaults.standard.string(forKey: "demo") == "editor"
         ? Library().routines.first : nil
 
     var body: some View {
-        if showsExercises { ExerciseListView(showsExercises: $showsExercises) } else { routines }
+        Group {
+            // 다시 열면 내려 둔 자리가 남아 맨 위의 내가 만든 운동으로 올라가지지 않으므로, 열 때마다 새 목록으로 만든다.
+            if showsExercises { ExerciseListView(showsExercises: $showsExercises).id(visits) } else { routines }
+        }
+        .onChange(of: showsExercises) { _, shows in if shows { visits += 1 } }
     }
 
     private var routines: some View {
