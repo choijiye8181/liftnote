@@ -1229,6 +1229,39 @@ final class SwipeTests: XCTestCase {
         XCTAssertEqual(problems, [])
     }
 
+    /// 목록을 맨 위로 올리는 네 가지 방법을 견준다. 방법을 정하면 지운다.
+    func testComparingListResets() {
+        for way in ["none", "id", "reader", "position"] {
+            for (demo, name) in [("exercises", "케이블 킥백 수정"), ("picker", "가슴 · 삼두, 4종목")] {
+                let app = launch(demo, ["-narrow", "YES", "-listReset", way])
+                continueAfterFailure = true
+                let first = app.buttons[name].firstMatch, bench = app.buttons["벤치프레스"].firstMatch
+                func step(_ button: XCUIElement, _ top: CGFloat, _ step: String) {
+                    let now = button.exists ? "\(button.frame.minY)" : "없음"
+                    print("Test Case 확인용 \(way) \(demo) \(step): 처음 \(top), 지금 \(now)")
+                    app.swipeUp()
+                    let down = button.exists ? "\(button.frame.minY)" : "없음"
+                    print("Test Case 확인용 \(way) \(demo) \(step) 내림 \(down) → " + (stuck(button, top, "\(way) \(demo) \(step) 올림", in: app) ?? "맨 위"))
+                }
+                _ = first.waitForExistence(timeout: 20)
+                Thread.sleep(forTimeInterval: 3)
+                let top = first.frame.minY
+                step(first, top, "그냥")
+                guard app.buttons["가슴"].firstMatch.exists else { app.terminate(); continue }
+                app.buttons["가슴"].firstMatch.tap()
+                _ = bench.waitForExistence(timeout: 20)
+                Thread.sleep(forTimeInterval: 2)
+                step(bench, bench.exists ? bench.frame.minY : 0, "가슴")
+                guard app.buttons["전체"].firstMatch.exists else { app.terminate(); continue }
+                app.swipeUp()
+                app.buttons["전체"].firstMatch.tap()
+                Thread.sleep(forTimeInterval: 3)
+                step(first, top, "전체")
+                app.terminate()
+            }
+        }
+    }
+
     /// 크게 보기에서 세트가 많아도 지금 세트가 세트 줄에 보인다.
     func testBigViewKeepsCurrentSetInSight() {
         let app = launch("big", ["-narrow", "YES"])

@@ -325,7 +325,7 @@ struct WorkoutView: View {
             }
             if !memo.isEmpty { MemoRow(name: exercise.name, memo: memo) { editMemo(exercise.name) } }
             row(exercise.kinds, Text("세트"), Text("지난번"), Text("완료")) { Text($0.unit) }
-                .font(.caption).foregroundStyle(Color.muted)
+                .font(.caption).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.6)
             VStack(spacing: 0) {
                 ForEach(exercise.sets.indices, id: \.self) { set in
                     let position = Workout.Position(exercise: index, set: set)

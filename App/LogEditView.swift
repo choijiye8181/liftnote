@@ -133,7 +133,7 @@ struct LogEditView: View {
                 ForEach(exercise.kinds, id: \.self) { Text($0.unit).frame(maxWidth: .infinity) }
                 Color.clear.frame(width: 44, height: 1)
             }
-            .font(.caption).foregroundStyle(Color.muted)
+            .font(.caption).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.6)
             ForEach(exercise.sets.indices, id: \.self) { set in
                 let position = Workout.Position(exercise: index, set: set)
                 HStack(spacing: 8) {

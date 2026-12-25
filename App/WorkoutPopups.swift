@@ -227,7 +227,7 @@ struct ExercisePicker: View {
             }
             .padding([.horizontal, .top], 20)
             .padding(.bottom, 8)
-            ScrollView {
+            FilteredList(filter: filter, query: query) {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if isBrowsing, showsRoutines, !store.library.routines.isEmpty {
                         Text("내 루틴").font(.headline).padding(.vertical, 8)
@@ -264,7 +264,6 @@ struct ExercisePicker: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, picked.isEmpty ? 0 : 90)
             }
-            .modifier(StartsAtTop(filter: filter, query: query))
             .scrollDismissesKeyboard(.immediately)
         }
         .floatingBar { if !picked.isEmpty { pickedBar } }

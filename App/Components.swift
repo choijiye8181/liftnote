@@ -160,17 +160,26 @@ struct Chips<Value: Hashable>: View {
     }
 }
 
-/// 부위를 고르거나 찾는 말을 바꾸면 내려 둔 목록을 맨 위로 올려, 첫 운동부터 보이게 한다.
-struct StartsAtTop: ViewModifier {
+/// 부위와 찾는 말로 줄이는 목록. 부위나 찾는 말을 바꾸면 내려 둔 목록을 맨 위로 올려, 첫 운동부터 보이게 한다.
+struct FilteredList<Content: View>: View {
     let filter: BodyPart?
     let query: String
+    @ViewBuilder let content: Content
     @State private var place = ScrollPosition(edge: .top)
+    @State private var turns = 0
 
-    func body(content: Content) -> some View {
-        content
-            .scrollPosition($place)
-            .onChange(of: filter) { place.scrollTo(edge: .top) }
-            .onChange(of: query) { place.scrollTo(edge: .top) }
+    var body: some View {
+        let shown = [filter?.rawValue, query]
+        // 어느 방법이 다시 맨 위까지 올라가는지 견주는 동안만 네 가지를 둔다.
+        switch UserDefaults.standard.string(forKey: "listReset") {
+        case "none": ScrollView { content }
+        case "position": ScrollView { content }.scrollPosition($place).onChange(of: shown) { place.scrollTo(edge: .top) }
+        case "id": ScrollView { content }.id(turns).onChange(of: shown) { turns += 1 }
+        default:
+            ScrollViewReader { proxy in
+                ScrollView { content.id("top") }.onChange(of: shown) { proxy.scrollTo("top", anchor: .top) }
+            }
+        }
     }
 }
 
