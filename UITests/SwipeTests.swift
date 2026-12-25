@@ -192,6 +192,47 @@ final class SwipeTests: XCTestCase {
         XCTAssertFalse(menu.exists)
     }
 
+    /// 앞 종목을 건너뛰고 하던 종목을 교체하면, 건너뛴 종목이 아니라 새 종목을 이어서 한다.
+    func testReplacingCurrentExerciseContinuesWithNewOne() {
+        let app = launch("workout")
+        func bar(_ start: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+        }
+        let closed = app.buttons["인클라인 벤치프레스 펼치기"]
+        XCTAssertTrue(closed.waitForExistence(timeout: 20))
+        closed.tap()
+        let menu = app.buttons["인클라인 벤치프레스 더 보기"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 20))
+        app.buttons["1세트 완료"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["팝업 휴식 종료"].waitForExistence(timeout: 20))
+        app.buttons["팝업 휴식 종료"].tap()
+        XCTAssertTrue(bar("인클라인 벤치프레스 2 / ").waitForExistence(timeout: 20))
+        menu.tap()
+        app.buttons["운동 교체"].tap()
+        let search = app.textFields["운동 검색"]
+        XCTAssertTrue(search.waitForExistence(timeout: 20))
+        search.tap()
+        search.typeText("디클라인")
+        app.buttons["디클라인 벤치프레스"].firstMatch.tap()
+        app.buttons["운동 교체하기"].tap()
+        XCTAssertTrue(bar("디클라인 벤치프레스 1 / ").waitForExistence(timeout: 20),
+                      "다음 세트: " + app.staticTexts.allElementsBoundByIndex.map(\.label).filter { $0.contains(" / ") }.joined(separator: " | "))
+    }
+
+    /// 월간 리포트를 내려 닫기가 가려져도 다시 올려 닫을 수 있다.
+    func testScrolledReportCanBeClosed() {
+        let app = launch("report", ["-narrow", "YES"])
+        let close = app.buttons["닫기"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 2)
+        app.swipeUp()
+        print("Test Case 확인용 리포트 내림: 누를 수 있는 버튼 \(app.buttons.allElementsBoundByIndex.contains(where: \.isHittable))")
+        for _ in 0..<10 where !isUsable(close) { pullDown(app) }
+        XCTAssertTrue(isUsable(close))
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 20))
+    }
+
     func testKeypadEntersNumbersAndMovesOn() {
         let app = launch("workout")
         let cell = app.buttons["2세트 무게 70"].firstMatch
@@ -1110,7 +1151,10 @@ final class SwipeTests: XCTestCase {
                 let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
                 if alert.exists { alert.buttons.element(boundBy: 1).tap() }
             }
-            if !app.buttons.allElementsBoundByIndex.contains(where: \.isHittable) {
+            // 내려 둔 창에는 글만 보일 수 있으므로 위로 올려 보고 판단한다.
+            func hasButton() -> Bool { app.buttons.allElementsBoundByIndex.contains(where: \.isHittable) }
+            for _ in 0..<8 where !hasButton() { pullDown(app) }
+            if !hasButton() {
                 report("누를 수 있는 버튼이 없음. 보이는 글: " + app.staticTexts.allElementsBoundByIndex.prefix(12).map(\.label).joined(separator: " | "))
             }
             app.terminate()
