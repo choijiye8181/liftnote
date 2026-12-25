@@ -992,16 +992,129 @@ final class SwipeTests: XCTestCase {
     }
 
     /// 다시 나타난 화면을 맨 위까지 올려 본다. 맨 위 버튼이 처음 자리로 돌아오지 않으면 어디서 멈췄는지 알려 준다.
-    private func stuck(_ button: XCUIElement, _ top: CGFloat, _ step: String, in app: XCUIApplication) -> String? {
+    /// `sideways`면 옆으로 미는 줄을 첫 항목까지 되돌려 본다.
+    private func stuck(_ button: XCUIElement, _ top: CGFloat, _ step: String, in app: XCUIApplication, sideways: Bool = false) -> String? {
         guard button.waitForExistence(timeout: 20) else { return "\(step): 맨 위 버튼이 없음" }
         Thread.sleep(forTimeInterval: 2)
-        var places = [button.frame.minY]
+        func place() -> CGFloat { sideways ? button.frame.minX : button.frame.minY }
+        var places = [place()]
         for _ in 0..<3 where abs(places.last! - top) > 2 {
-            app.swipeDown()
-            places.append(button.frame.minY)
+            if sideways { slide(app, at: button.frame.midY, by: 220) } else { app.swipeDown() }
+            places.append(place())
         }
         print("Test Case 확인용 \(step): 처음 \(top), 돌아온 뒤 \(places)")
         return abs(places.last! - top) > 2 ? "\(step): \(top)에 있던 버튼이 \(places)" : nil
+    }
+
+    /// 높이 `y`에 있는 줄을 옆으로 끈다. 왼쪽으로 끌면 음수
+    private func slide(_ app: XCUIApplication, at y: CGFloat, by distance: CGFloat) {
+        let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: distance > 0 ? 50 : 270, dy: y))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: distance, dy: 0)))
+    }
+
+    /// 메뉴를 내려 둔 채 다른 메뉴에 다녀와도 맨 위까지 올릴 수 있다.
+    func testReturningToMenusKeepsTopReachable() {
+        let app = launch("home", ["-narrow", "YES"])
+        var problems: [String] = []
+        for (menu, first, other) in [("캘린더", "전체 캘린더", "설정"), ("루틴", "새 루틴 만들기", "설정"),
+                                     ("분석", "요약", "캘린더"), ("설정", "운동 화면 목록", "캘린더")] {
+            let button = app.buttons[first].firstMatch
+            XCTAssertTrue(app.buttons[menu].firstMatch.waitForExistence(timeout: 20))
+            app.buttons[menu].firstMatch.tap()
+            XCTAssertTrue(button.waitForExistence(timeout: 20), menu)
+            Thread.sleep(forTimeInterval: 2)
+            let top = button.frame.minY
+            app.swipeUp()
+            XCTAssertLessThan(button.frame.minY, top - 10, "\(menu) 내려가지 않음")
+            app.buttons[other].firstMatch.tap()
+            assertSelected(other, in: app)
+            Thread.sleep(forTimeInterval: 2)
+            app.buttons[menu].firstMatch.tap()
+            assertSelected(menu, in: app)
+            if let problem = stuck(button, top, menu, in: app) { problems.append(problem) }
+        }
+        XCTAssertEqual(problems, [])
+    }
+
+    /// 전체 캘린더를 펼쳤다 접기를 되풀이해도 한 주가 어긋나지 않고 7일씩 넘어간다.
+    func testShowingMonthKeepsWeekInPlace() {
+        let app = launch("home", ["-narrow", "YES"])
+        func day(_ offset: Int) -> XCUIElement { app.buttons.matching(dayLabel(offset)).firstMatch }
+        XCTAssertTrue(day(0).waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 2)
+        // 요일마다 자리가 정해져 있으므로 어느 주로 넘겨도 같은 자리에 있어야 한다.
+        let place = day(0).frame.minX
+        var places: [String] = []
+        func check(_ offset: Int, _ step: String) {
+            _ = day(offset).waitForExistence(timeout: 20)
+            Thread.sleep(forTimeInterval: 2)
+            print("Test Case 확인용 \(step): 처음 \(place), 지금 \(day(offset).frame.minX)")
+            if abs(day(offset).frame.minX - place) > 2 { places.append("\(step) \(day(offset).frame.minX)") }
+        }
+        func toggleMonth() {
+            app.buttons["전체 캘린더"].tap()
+            XCTAssertTrue(app.buttons["다음 달"].waitForExistence(timeout: 20))
+            Thread.sleep(forTimeInterval: 1)
+        }
+        toggleMonth()
+        app.buttons["한 주만 보기"].tap()
+        check(0, "펼쳤다 접음")
+        day(0).swipeLeft()
+        check(7, "다음 주")
+        toggleMonth()
+        app.buttons["오늘로"].tap()
+        app.buttons["한 주만 보기"].tap()
+        check(0, "펼쳐서 오늘로 돌아와 접음")
+        day(0).swipeRight()
+        check(-7, "지난주")
+        XCTAssertEqual(places, [], "처음 \(place)")
+    }
+
+    /// 옆으로 밀어 둔 줄이 사라졌다 다시 나와도 첫 항목까지 되돌릴 수 있다.
+    func testReturningToSlidRowsKeepsFirstReachable() {
+        var problems: [String] = []
+        for (demo, name, leave, come) in [("picker", "가슴 · 삼두, 4종목", "가슴", "전체"), ("strength", "벤치프레스", "요약", "근력")] {
+            let app = launch(demo, ["-narrow", "YES"])
+            let first = app.buttons[name].firstMatch
+            XCTAssertTrue(first.waitForExistence(timeout: 20), name)
+            Thread.sleep(forTimeInterval: 3)
+            let place = first.frame.minX
+            slide(app, at: first.frame.midY, by: -220)
+            XCTAssertLessThan(first.frame.minX, place - 50, "\(name) 옆으로 밀리지 않음")
+            app.buttons[leave].firstMatch.tap()
+            XCTAssertTrue(first.waitForNonExistence(timeout: 20), "\(name) 사라지지 않음")
+            app.buttons[come].firstMatch.tap()
+            if let problem = stuck(first, place, name, in: app, sideways: true) { problems.append(problem) }
+            app.terminate()
+        }
+        XCTAssertEqual(problems, [])
+    }
+
+    /// 목록을 내린 채 부위를 골랐다가 전체로 돌아와도 맨 위까지 올릴 수 있다.
+    func testFilteringScrolledListKeepsTopReachable() {
+        var problems: [String] = []
+        for (demo, name) in [("exercises", "케이블 킥백 수정"), ("picker", "가슴 · 삼두, 4종목")] {
+            let app = launch(demo, ["-narrow", "YES"])
+            let first = app.buttons[name].firstMatch, bench = app.buttons["벤치프레스"].firstMatch
+            XCTAssertTrue(first.waitForExistence(timeout: 20), name)
+            Thread.sleep(forTimeInterval: 3)
+            let top = first.frame.minY
+            app.buttons["가슴"].firstMatch.tap()
+            XCTAssertTrue(first.waitForNonExistence(timeout: 20))
+            Thread.sleep(forTimeInterval: 1)
+            let benchTop = bench.frame.minY
+            app.buttons["전체"].firstMatch.tap()
+            XCTAssertTrue(first.waitForExistence(timeout: 20))
+            app.swipeUp()
+            app.swipeUp()
+            app.buttons["가슴"].firstMatch.tap()
+            if let problem = stuck(bench, benchTop, "\(demo) 가슴", in: app) { problems.append(problem) }
+            app.swipeUp()
+            app.buttons["전체"].firstMatch.tap()
+            if let problem = stuck(first, top, "\(demo) 전체", in: app) { problems.append(problem) }
+            app.terminate()
+        }
+        XCTAssertEqual(problems, [])
     }
 
     /// 운동 목록을 내린 채 나갔다가 돌아와도 맨 위의 뒤로와 종료까지 올릴 수 있다.
