@@ -991,24 +991,30 @@ final class SwipeTests: XCTestCase {
         app.buttons["운동 목록"].tap()
         let edit = app.buttons["케이블 킥백 수정"]
         XCTAssertTrue(edit.waitForExistence(timeout: 10) && isUsable(edit), "처음 열었을 때 \(edit.frame)")
+        /// 목록에서 보이는 줄과 묶음 제목의 자리
+        func shown() -> String {
+            let rows = app.buttons.allElementsBoundByIndex.filter { $0.frame.minY > 300 && $0.frame.minY < 600 }.prefix(3)
+            let titles = app.staticTexts.matching(NSPredicate(format: "label IN %@", ["내가 만든 운동", "기본 운동"])).allElementsBoundByIndex
+            return (titles + rows).map { "\($0.label) \(Int($0.frame.minY))" }.joined(separator: " | ")
+        }
+        print("error: LIST 처음 \(shown())")
         app.swipeUp()
         app.swipeUp()
         XCTAssertFalse(isUsable(edit), "내리면 맨 위 줄은 보이지 않는다")
+        print("error: LIST 내림 \(shown())")
         app.buttons["내 루틴"].tap()
         XCTAssertTrue(app.buttons["새 루틴 만들기"].waitForExistence(timeout: 10))
         app.buttons["운동 목록"].tap()
         XCTAssertTrue(app.buttons["+ 운동 만들기"].waitForExistence(timeout: 10), "운동 목록이 열리지 않음")
         Thread.sleep(forTimeInterval: 3)
-        let shown = app.buttons.allElementsBoundByIndex.prefix(24).map { "\($0.label) \(Int($0.frame.minY))" }
-        print("error: LIST 맨 위 줄 \(edit.exists) | " + shown.joined(separator: " | "))
-        // 내려 둔 자리에 있으면 올리면 된다.
-        var pulls = 0
-        while !isUsable(edit), pulls < 8 {
+        let atTop = isUsable(edit)
+        print("error: LIST 돌아옴, 맨 위 \(atTop) \(shown())")
+        for pull in 1...6 where !isUsable(edit) {
             app.swipeDown()
-            pulls += 1
+            print("error: LIST 올림 \(pull) \(shown())")
         }
-        print("error: LIST 올린 횟수 \(pulls)")
         XCTAssertTrue(isUsable(edit), "올려도 누를 수 없음, 있음 \(edit.exists)")
+        XCTAssertTrue(atTop, "다시 열면 맨 위부터 보인다")
         edit.tap()
         XCTAssertTrue(app.buttons["이 운동 삭제"].waitForExistence(timeout: 10))
     }
