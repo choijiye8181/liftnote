@@ -220,6 +220,8 @@ public struct Workout: Codable, Equatable {
     public mutating func replaceExercise(_ id: UUID, with new: Exercise) {
         guard let index = exercises.firstIndex(where: { $0.id == id }) else { return }
         stopHold()
+        // 하던 종목을 바꾸면 앞에서 건너뛴 종목이 아니라 새 종목을 이어서 한다.
+        if currentExercise == id { currentExercise = new.id }
         exercises[index].sets.removeAll { !$0.done }
         if exercises[index].sets.isEmpty { exercises[index] = new } else { exercises.insert(new, at: index + 1) }
     }

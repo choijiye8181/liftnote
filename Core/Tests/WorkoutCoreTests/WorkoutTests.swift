@@ -317,6 +317,19 @@ final class FeatureTests: XCTestCase {
         XCTAssertEqual(workout.exercises[0].sets.map(\.done), [true])
     }
 
+    func testReplacingCurrentExerciseContinuesWithNewOne() {
+        // 첫 종목을 건너뛰고 둘째 종목을 하다가 바꾸면, 다음 세트는 건너뛴 종목이 아니라 새 종목이다.
+        for done in [1, 0] {
+            var workout = Library().newWorkout(name: "a", exercises: ["스쿼트", "런지", "레그 컬"])
+            workout.exercises[1].sets = [.init(kg: 20, reps: 10), .init(kg: 20, reps: 10)]
+            workout.complete(.init(exercise: 1, set: 0), at: Date())
+            if done == 0 { workout.undo(.init(exercise: 1, set: 0)) }
+            XCTAssertEqual(workout.next, .init(exercise: 1, set: done))
+            workout.replaceExercise(workout.exercises[1].id, with: Library().newExercise("레그프레스"))
+            XCTAssertEqual(workout.next.map { workout.exercises[$0.exercise].name }, "레그프레스")
+        }
+    }
+
     func testPlanNameUsesBodyParts() {
         let library = Library()
         XCTAssertEqual(library.planName(for: ["벤치프레스", "덤벨 플라이", "바벨 컬"]), "가슴 · 팔")
