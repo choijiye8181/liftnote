@@ -71,9 +71,13 @@ struct WorkoutBar: View {
                         finish.accessibilityLabel("운동 종료").frame(width: 88)
                     } else if workout.isWaiting {
                         // 추가한 운동이 없어도 휴식은 셀 수 있다.
-                        let isResting = workout.restEndsAt != nil
-                        rest.accessibilityHidden(!isResting)
-                        if isResting { stopRest } else { Button("휴식 시작") { store.startRest() }.buttonStyle(FilledButton(height: 56)).frame(width: 104) }
+                        if workout.restEndsAt != nil {
+                            rest
+                            stopRest
+                        } else {
+                            restTime.accessibilityElement(children: .combine)
+                            Button("휴식 시작") { store.startRest() }.buttonStyle(FilledButton(height: 56)).frame(width: 104)
+                        }
                     } else if workout.next != nil {
                         current
                     } else {
@@ -155,32 +159,34 @@ struct WorkoutBar: View {
         let isResting = workout.restEndsAt != nil
         return Button {
             if isResting { store.isRestOpen = true } else { store.startRest() }
-        } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("휴식").font(.footnote).foregroundStyle(Color.muted)
-                    if isResting {
-                        RestCountdown(workout: workout).font(.title.weight(.bold)).foregroundStyle(Color.accentText)
-                    } else {
-                        Text(formatClock(store.restSeconds(in: workout)))
-                            .font(.title2.weight(.bold).monospacedDigit()).foregroundStyle(Color.muted)
-                    }
-                }
-                .lineLimit(1).minimumScaleFactor(0.6)
-                if let start = workout.restStartedAt, let end = workout.restEndsAt, start < end {
-                    ProgressView(timerInterval: start...end, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
-                        .tint(Color.accentText)
-                        .id(end)
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-            .contentShape(Rectangle())
-        }
+        } label: { restTime.contentShape(Rectangle()) }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(isResting ? "휴식 중, 누르면 크게 보기" : "휴식 시작")
         .accessibilityAction { if isResting { store.isRestOpen = true } else { store.startRest() } }
+    }
+
+    /// 남은 휴식 시간. 쉬고 있지 않으면 쉴 시간
+    private var restTime: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("휴식").font(.footnote).foregroundStyle(Color.muted)
+                if workout.restEndsAt != nil {
+                    RestCountdown(workout: workout).font(.title.weight(.bold)).foregroundStyle(Color.accentText)
+                } else {
+                    Text(formatClock(store.restSeconds(in: workout)))
+                        .font(.title2.weight(.bold).monospacedDigit()).foregroundStyle(Color.muted)
+                }
+            }
+            .lineLimit(1).minimumScaleFactor(0.6)
+            if let start = workout.restStartedAt, let end = workout.restEndsAt, start < end {
+                ProgressView(timerInterval: start...end, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+                    .tint(Color.accentText)
+                    .id(end)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
     }
 
     private var isDone: Bool { workout.next == nil && workout.completedSets > 0 }

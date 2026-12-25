@@ -32,7 +32,7 @@ struct ExerciseRow<Trailing: View>: View {
             FigureView(exercise: name, size: 56, isAnimated: true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.callout.weight(.bold)).multilineTextAlignment(.leading)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(Color.muted) }
+                if let detail { Text(detail).font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7) }
             }
             Spacer(minLength: 0)
             trailing

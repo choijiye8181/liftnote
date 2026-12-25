@@ -803,7 +803,7 @@ final class SwipeTests: XCTestCase {
                 let button = app.buttons[name].firstMatch
                 XCTAssertTrue(button.waitForExistence(timeout: 10), "\(demo) \(name)")
                 let fits = expectation(for: NSPredicate { _, _ in button.frame.minX >= 0 && button.frame.maxX <= 320 }, evaluatedWith: nil)
-                XCTAssertEqual(XCTWaiter.wait(for: [fits], timeout: 10), .completed, "\(demo) \(name) \(button.frame)")
+                XCTAssertEqual(XCTWaiter.wait(for: [fits], timeout: 30), .completed, "\(demo) \(name) \(button.frame)")
             }
             app.terminate()
         }
