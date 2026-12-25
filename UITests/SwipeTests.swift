@@ -1012,6 +1012,110 @@ final class SwipeTests: XCTestCase {
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: distance, dy: 0)))
     }
 
+    /// 예시 자료 없이 실제로 쓰는 것처럼 켠다. 기록이 시뮬레이터에 저장된다.
+    private func launchReal() -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-narrow", "YES"]
+        app.launch()
+        return app
+    }
+
+    /// 운동하다 앱이 꺼져도 하던 그대로 이어지고, 끝낸 기록은 앱을 껐다 켜도 남는다.
+    func testKillingAppKeepsWorkoutAndLogs() {
+        let app = launchReal()
+        XCTAssertTrue(app.buttons["자유 운동 시작"].firstMatch.waitForExistence(timeout: 30))
+        app.buttons["자유 운동 시작"].firstMatch.tap()
+        // 처음 시작할 때 한 번 묻는 알림 허용 창
+        let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if alert.waitForExistence(timeout: 15) { alert.buttons.element(boundBy: 1).tap() }
+        app.buttons["+ 운동 추가"].firstMatch.tap()
+        let search = app.textFields["운동 검색"]
+        XCTAssertTrue(search.waitForExistence(timeout: 20))
+        search.tap()
+        search.typeText("고블릿")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "고블릿 스쿼트")).firstMatch.tap()
+        app.buttons["운동 1개 추가하기"].tap()
+        let card = app.buttons["고블릿 스쿼트 더 보기"].firstMatch, first = app.buttons["1세트 완료"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 20))
+        first.tap()
+        XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 20))
+
+        // 쉬는 중에 꺼진다.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(card.waitForExistence(timeout: 30), "쉬는 중에 꺼지면 하던 운동이 사라짐")
+        XCTAssertTrue(first.isSelected, "완료한 세트가 풀림")
+        app.buttons["뒤로"].tap()
+        XCTAssertTrue(app.buttons["운동으로 돌아가기"].waitForExistence(timeout: 20))
+
+        // 메뉴로 나가 있을 때 꺼진다.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(card.waitForExistence(timeout: 30), "메뉴에서 꺼지면 하던 운동이 사라짐")
+        app.buttons["운동 종료"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["오늘 운동 요약"].waitForExistence(timeout: 20))
+
+        // 끝내자마자 앱을 끈다.
+        app.buttons["프로그램 끝내기"].tap()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 20))
+        app.launch()
+        XCTAssertTrue(app.buttons["기록 더 보기"].firstMatch.waitForExistence(timeout: 30), "끝낸 기록이 사라짐")
+        XCTAssertFalse(app.buttons["운동 종료"].exists, "끝낸 운동이 다시 나타남")
+    }
+
+    /// 아무 데나 누르고 민다. 앱이 꺼지거나 누를 수 있는 버튼이 하나도 없는 화면에 갇히면 실패하고, 그때까지 한 동작을 알려 준다.
+    func testRandomTouchesKeepAppAlive() {
+        var problems: [String] = []
+        for demo in ["workout", "home", "routines", "exercises", "freework", "big", "stats", "settings", ""].shuffled() {
+            let app = demo.isEmpty ? launchReal() : launch(demo, ["-narrow", "YES"])
+            continueAfterFailure = true
+            _ = app.buttons.firstMatch.waitForExistence(timeout: 30)
+            var trail: [String] = []
+            func report(_ problem: String) {
+                problems.append("\(demo): \(problem)")
+                print("Test Case 확인용 무작위 \(demo): \(problem). 한 동작: " + trail.joined(separator: " "))
+            }
+            for _ in 0..<30 {
+                // 요약에는 일부러 앱을 끄는 버튼이 있어 닫고 간다.
+                if app.buttons["요약 닫기"].exists {
+                    app.buttons["요약 닫기"].tap()
+                    trail.append("요약닫기")
+                    continue
+                }
+                let from = CGVector(dx: .random(in: 0.02...0.98), dy: .random(in: 0.08...0.95))
+                let to = CGVector(dx: .random(in: 0.05...0.95), dy: .random(in: 0.15...0.9))
+                let place = String(format: "%.2f,%.2f", from.dx, from.dy), end = String(format: "%.2f,%.2f", to.dx, to.dy)
+                let start = app.coordinate(withNormalizedOffset: from)
+                switch Int.random(in: 0..<20) {
+                case 0..<12: trail.append("탭(\(place))"); start.tap()
+                case 12..<14: trail.append("두번(\(place))"); start.doubleTap()
+                case 14..<16: trail.append("길게끌기(\(place)→\(end))"); start.press(forDuration: 0.7, thenDragTo: app.coordinate(withNormalizedOffset: to))
+                case 16..<19: trail.append("밀기(\(place)→\(end))"); start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: to))
+                default: trail.append("왼쪽끝밀기"); swipeFromLeftEdge(app)
+                }
+                if app.state == .notRunning { break }
+                if app.state != .runningForeground { app.activate() }
+            }
+            guard app.state != .notRunning else { report("앱이 꺼짐"); continue }
+            if demo.isEmpty {
+                let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+                if alert.exists { alert.buttons.element(boundBy: 1).tap() }
+            }
+            if !app.buttons.allElementsBoundByIndex.contains(where: \.isHittable) {
+                report("누를 수 있는 버튼이 없음. 보이는 글: " + app.staticTexts.allElementsBoundByIndex.prefix(12).map(\.label).joined(separator: " | "))
+            }
+            app.terminate()
+            guard demo.isEmpty else { continue }
+            // 아무렇게나 쓴 뒤에도 저장한 기록을 다시 읽는다.
+            app.launch()
+            if !app.buttons.firstMatch.waitForExistence(timeout: 30) { report("다시 켜지지 않음") }
+            if app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "기록을 읽지 못했습니다")).firstMatch.exists { report("기록을 읽지 못함") }
+            app.terminate()
+        }
+        XCTAssertEqual(problems, [])
+    }
+
     /// 메뉴를 내려 둔 채 다른 메뉴에 다녀와도 맨 위까지 올릴 수 있다.
     func testReturningToMenusKeepsTopReachable() {
         let app = launch("home", ["-narrow", "YES"])
