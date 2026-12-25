@@ -302,6 +302,8 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["뒤로"].waitForExistence(timeout: 5))
         // 다른 메뉴에 있어도 아래 바에서 바로 돌아간다.
         app.buttons["뒤로"].tap()
+        XCTAssertTrue(app.buttons["뒤로"].waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["운동 시간, 누르면 일시정지"].exists, "진행시간은 보이기만 한다")
         app.buttons["분석"].tap()
         XCTAssertTrue(resume.waitForExistence(timeout: 10))
         resume.tap()

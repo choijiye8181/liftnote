@@ -8,19 +8,28 @@ struct ClockButton: View {
 
     var body: some View {
         Button { store.toggleClock() } label: {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                HStack(spacing: 4) {
-                    if !workout.isRunning { Image(systemName: "play.fill").font(.caption) }
-                    Text(formatClock(Int(workout.elapsed(at: context.date)))).font(.title3.weight(.bold).monospacedDigit())
-                }
-                .foregroundStyle(workout.isRunning ? Color.ink : Color.warmText)
-                .lineLimit(1).minimumScaleFactor(0.6)
-                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
-                .contentShape(Rectangle())
+            HStack(spacing: 4) {
+                if !workout.isRunning { Image(systemName: "play.fill").font(.caption).foregroundStyle(Color.warmText) }
+                ClockText(workout: workout)
             }
+            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(workout.isRunning ? "운동 시간, 누르면 일시정지" : "운동 시간 멈춤, 누르면 계속")
+    }
+}
+
+/// 흐르는 운동 시간. 멈춰 있으면 색이 다르다.
+struct ClockText: View {
+    let workout: Workout
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            Text(formatClock(Int(workout.elapsed(at: context.date)))).font(.title3.weight(.bold).monospacedDigit())
+                .foregroundStyle(workout.isRunning ? Color.ink : Color.warmText)
+                .lineLimit(1).minimumScaleFactor(0.6)
+        }
     }
 }
 
@@ -72,11 +81,7 @@ struct WorkoutBar: View {
                             Button("운동 시작") { store.start() }.buttonStyle(FilledButton(height: 56)).frame(width: 104)
                         } else if showsClock {
                             rest
-                            VStack(alignment: .trailing, spacing: 0) {
-                                Text("진행시간").font(.caption).foregroundStyle(Color.muted).padding(.bottom, -8).accessibilityHidden(true)
-                                ClockButton(workout: workout)
-                            }
-                            finish.accessibilityLabel("운동 종료").frame(width: 88)
+                            finish.accessibilityLabel("운동 종료").frame(width: 104)
                         } else if workout.isWaiting {
                             // 추가한 운동이 없어도 휴식은 셀 수 있다.
                             if workout.restEndsAt != nil {
@@ -105,7 +110,7 @@ struct WorkoutBar: View {
         .padding(.horizontal, 12)
     }
 
-    /// 진행 중인 운동. 누르면 운동 화면으로 돌아간다.
+    /// 진행 중인 운동과 진행시간. 어디를 눌러도 운동 화면으로 돌아간다.
     private var returnRow: some View {
         let next = workout.next.map { (set: $0.set + 1, exercise: workout.exercises[$0.exercise]) }
         return Button {
@@ -123,6 +128,12 @@ struct WorkoutBar: View {
                 }
                 .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(workout.isRunning ? "진행시간" : "멈춤").font(.caption).foregroundStyle(Color.muted)
+                    ClockText(workout: workout)
+                }
+                .fixedSize()
+                .padding(.trailing, 6)
             }
             .frame(maxWidth: .infinity, minHeight: 48)
             .contentShape(Rectangle())
