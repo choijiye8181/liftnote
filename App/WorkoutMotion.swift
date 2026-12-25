@@ -5,6 +5,13 @@ import WorkoutCore
 /// 화면 상태는 누르는 즉시 바뀌고, 여기서는 그 위에 겹쳐 보이는 모습만 움직인다.
 @MainActor final class WorkoutMotion: ObservableObject {
     static let shared = WorkoutMotion()
+    /// 설정의 ‘움직임 효과’. 따로 끄지 않았으면 켜져 있다.
+    nonisolated static let key = "motionEffects"
+    /// 끄면 휴식 팝업은 바로 뜨고 닫히고, 운동 화면은 옆으로 드나든다.
+    static var isOn: Bool {
+        let settings = UserDefaults.standard
+        return !UIAccessibility.isReduceMotionEnabled && (settings.object(forKey: key) == nil || settings.bool(forKey: key))
+    }
 
     /// 작아졌을 때의 자리
     enum Spot { case bar, button }
@@ -21,7 +28,7 @@ import WorkoutCore
 
     /// 뒤로 버튼. 시작한 운동은 바로 내려가고, 시작 전이면 옆으로 나간다.
     func goBack() {
-        guard store.workout?.isStarted == true, !UIAccessibility.isReduceMotionEnabled else {
+        guard store.workout?.isStarted == true, Self.isOn else {
             withAnimation(.easeOut(duration: 0.25)) { store.goBack() }
             return
         }
@@ -32,7 +39,7 @@ import WorkoutCore
 
     /// 바를 눌러 운동 화면으로 돌아간다.
     func returnToWorkout() {
-        guard !UIAccessibility.isReduceMotionEnabled, Place.menuBar != .zero else {
+        guard Self.isOn, Place.menuBar != .zero else {
             withAnimation(.easeOut(duration: 0.25)) { store.returnToWorkout() }
             return
         }
@@ -44,7 +51,7 @@ import WorkoutCore
 
     /// 자유 운동을 시작한다. 버튼이 커지면서 운동 화면이 된다.
     func startFree() {
-        guard !UIAccessibility.isReduceMotionEnabled, Place.freeButton != .zero else {
+        guard Self.isOn, Place.freeButton != .zero else {
             withAnimation(.easeOut(duration: 0.25)) { store.startFree() }
             return
         }

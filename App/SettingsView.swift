@@ -7,6 +7,7 @@ struct SettingsView: View {
     @AppStorage(DarkAccent.key) private var accent = DarkAccent.blue
     @AppStorage("lastBackup") private var lastBackup = ""
     @AppStorage("bigWorkout") private var isBig = false
+    @AppStorage(WorkoutMotion.key) private var moves = true
     @State private var isBackupOpen = UserDefaults.standard.string(forKey: "demo") == "backup"
 
     var body: some View {
@@ -25,6 +26,14 @@ struct SettingsView: View {
                         preview("목록", isOn: !isBig, heights: [10, 10, 10, 10, 10]) { isBig = false }
                         preview("크게", isOn: isBig, heights: [28, 22, 20]) { isBig = true }
                     }
+                    Color.control.frame(height: 1)
+                    Toggle(isOn: $moves) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("움직임 효과").font(.callout.weight(.bold))
+                            Text("휴식 팝업과 운동 화면이 아래 바에서 커지고 줄어들어요").font(.caption).foregroundStyle(Color.muted)
+                        }
+                    }
+                    .tint(Color.accentFill)
                 }
                 .padding(.vertical, 12)
             }

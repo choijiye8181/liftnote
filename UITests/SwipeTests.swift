@@ -329,8 +329,8 @@ final class SwipeTests: XCTestCase {
                 return Date().timeIntervalSince(start)
             }.min()!
         }
-        let few = seconds([]), many = seconds(["-oldLogs", "600"])
-        print("error: SPEED workout few \(few) many \(many)")
+        let few = seconds([]), many = seconds(["-oldLogs", "600"]), still = seconds(["-motionEffects", "NO"])
+        print("error: SPEED workout few \(few) many \(many) without motion \(still)")
         XCTAssertLessThan(many, few + 2)
     }
 
@@ -355,6 +355,35 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["휴식 중, 누르면 크게 보기"].waitForExistence(timeout: 10))
         app.buttons["휴식 중, 누르면 크게 보기"].tap()
         XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 10))
+    }
+
+    /// 설정에서 움직임 효과를 꺼도 자유 운동, 휴식 팝업, 나갔다 돌아오기가 그대로 된다.
+    func testTurningMotionOff() {
+        let app = launch("settings")
+        let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "움직임 효과")).firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        XCTAssertEqual(toggle.value as? String, "1", "처음에는 켜져 있다")
+        toggle.switches.firstMatch.tap()
+        XCTAssertEqual(toggle.value as? String, "0")
+        app.buttons["캘린더"].tap()
+        let free = app.buttons["자유 운동 시작"]
+        XCTAssertTrue(free.waitForExistence(timeout: 10))
+        free.tap()
+        XCTAssertTrue(app.buttons["휴식 시작"].waitForExistence(timeout: 10))
+        app.buttons["휴식 시작"].tap()
+        XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 10))
+        app.buttons["닫기"].tap()
+        XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForNonExistence(timeout: 10))
+        app.buttons["뒤로"].tap()
+        XCTAssertTrue(app.buttons["운동으로 돌아가기"].waitForExistence(timeout: 10))
+        app.buttons["운동으로 돌아가기"].tap()
+        XCTAssertTrue(app.buttons["뒤로"].waitForExistence(timeout: 10))
+        // 다른 시험에 남지 않게 되돌린다.
+        app.buttons["뒤로"].tap()
+        app.buttons["설정"].tap()
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        toggle.switches.firstMatch.tap()
+        XCTAssertEqual(toggle.value as? String, "1")
     }
 
     /// 가려진 메뉴는 목록에 남아 있더라도 누를 수 없어야 한다.

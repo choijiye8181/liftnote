@@ -21,7 +21,6 @@ struct Fade: ViewModifier, Animatable {
 /// 아래 바에서 올라와 뜨고, 닫으면 줄어들며 바로 내려간다. 떠 있는 동안 바는 보이지 않는다.
 struct RestTimerView: View {
     @EnvironmentObject private var store: WorkoutStore
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let workout: Workout
     /// 0이면 떠 있고 1이면 바의 자리에 내려가 있다.
     @Binding var dock: CGFloat
@@ -76,11 +75,11 @@ struct RestTimerView: View {
             return
         }
         #endif
-        if reduceMotion || bar == .zero { dock = 0 } else { withAnimation(.smooth(duration: 0.4)) { dock = 0 } }
+        if !WorkoutMotion.isOn || bar == .zero { dock = 0 } else { withAnimation(.smooth(duration: 0.4)) { dock = 0 } }
     }
 
     private func close() {
-        guard !reduceMotion, Place.bar != .zero else {
+        guard WorkoutMotion.isOn, Place.bar != .zero else {
             store.isRestOpen = false
             return
         }
