@@ -220,7 +220,7 @@ final class TourTests: XCTestCase {
         app.swipeDown()
         tap("뒤로")
         shoot("calendar_while_working")
-        tap("진행 중인 운동으로 돌아가기")
+        app.buttons["운동으로 돌아가기"].tap()
         tap("운동 종료", scrolls: false)
         shoot("summary")
         app.swipeUp()

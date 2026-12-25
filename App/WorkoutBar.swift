@@ -128,7 +128,6 @@ struct WorkoutBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("운동으로 돌아가기")
     }
 

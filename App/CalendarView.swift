@@ -66,9 +66,9 @@ struct CalendarView: View {
                         .frame(minWidth: 44, minHeight: 44).buttonStyle(.plain)
                 }
             }
-            if let workout = store.workout {
-                Button("진행 중인 운동으로 돌아가기 · \(workout.name)") { animate { store.returnToWorkout() } }
-                    .buttonStyle(FilledButton.primary)
+            if store.workout != nil {
+                // 진행 중인 운동은 아래 바에서 돌아간다.
+                EmptyView()
             } else if let scheduled {
                 planCard(scheduled)
             } else if isToday, logs.isEmpty, let advice = stats.recommendation(at: Date()) {

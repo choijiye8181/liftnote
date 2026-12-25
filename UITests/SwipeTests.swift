@@ -293,7 +293,7 @@ final class SwipeTests: XCTestCase {
         let app = launch("workout")
         XCTAssertTrue(app.buttons["뒤로"].waitForExistence(timeout: 5))
         swipeFromLeftEdge(app)
-        let resume = app.buttons["진행 중인 운동으로 돌아가기 · 가슴 · 삼두"]
+        let resume = app.buttons["운동으로 돌아가기"]
         XCTAssertTrue(resume.waitForExistence(timeout: 5),
                       "보이는 버튼: " + app.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " | "))
         XCTAssertTrue(app.buttons["뒤로"].waitForNonExistence(timeout: 5))
@@ -303,9 +303,8 @@ final class SwipeTests: XCTestCase {
         // 다른 메뉴에 있어도 아래 바에서 바로 돌아간다.
         app.buttons["뒤로"].tap()
         app.buttons["분석"].tap()
-        let back = app.buttons["운동으로 돌아가기"]
-        XCTAssertTrue(back.waitForExistence(timeout: 10))
-        back.tap()
+        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        resume.tap()
         XCTAssertTrue(app.buttons["뒤로"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["지금 세트 완료"].exists)
     }
