@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       screens:
-        description: 찍을 화면
+        description: 찍을 화면 (none이면 안 찍음)
         default: home repeat month plan ahead workout cardio resting fill big done keypad rest remind picker maker routines exercises editor settings backup stats strength body record report summary history edit
       appearance:
         description: 화면 모드 (light, dark)
@@ -38,6 +38,7 @@ permissions:
   contents: read
 jobs:
   screens:
+    if: inputs.screens != 'none'
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 50
     steps:
@@ -51,11 +52,7 @@ jobs:
             | grep -E 'error:|BUILD'
       - name: 화면 찍기
         run: |
-          ID=$(xcrun simctl list devices available -j | python3 -c "
-          import json,sys
-          d=json.load(sys.stdin)['devices']
-          print([x['udid'] for k in d if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][0])")
-          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
+          ID=$(Tools/simulator.sh)
           xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/LiftNote.app
           xcrun simctl ui "$ID" appearance ${{ inputs.appearance }}
           xcrun simctl ui "$ID" content_size ${{ inputs.size }}
@@ -79,10 +76,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: Tools/project.sh
+      - name: 시뮬레이터 켜기
+        run: |
+          ID=$(Tools/simulator.sh)
+          echo "SIMULATOR=$ID" >> "$GITHUB_ENV"
       - name: 밀기 동작 시험
         run: |
           set -o pipefail
-          NAME=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')
           ONLY=""; for T in ${{ inputs.only }}; do ONLY="$ONLY -only-testing:LiftNoteUITests/SwipeTests/$T"; done
-          xcodebuild test $ONLY -project LiftNote.xcodeproj -scheme LiftNote -destination "platform=iOS Simulator,name=$NAME" \
+          xcodebuild test $ONLY -project LiftNote.xcodeproj -scheme LiftNote -destination "id=$SIMULATOR" \
             ${{ inputs.iterations != '1' && format('-test-iterations {0}', inputs.iterations) || '' }} CODE_SIGNING_ALLOWED=NO | grep -E 'error:|Test Case|Executed|TEST'

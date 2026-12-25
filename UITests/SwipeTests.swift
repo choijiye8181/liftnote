@@ -576,7 +576,7 @@ final class SwipeTests: XCTestCase {
             let shown = app.staticTexts.allElementsBoundByIndex.prefix(12).map(\.label) + app.buttons.allElementsBoundByIndex.prefix(20).map(\.label)
             return XCTFail("톱니를 누를 수 없음, \(waited)초 기다림, 있음 \(setting.exists) | " + shown.joined(separator: " | "))
         }
-        print("error: GEAR 누를 수 있기까지 \(waited)초")
+        print("Test Case 확인용 톱니를 누를 수 있기까지 \(waited)초")
         setting.tap()
         let done = app.buttons["완료"]
         XCTAssertTrue(done.waitForExistence(timeout: 10))
@@ -985,6 +985,80 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["새 루틴 만들기"].waitForExistence(timeout: 5))
     }
 
+    /// 손가락으로 조금만 끌어 올린다.
+    private func nudgeUp(_ app: XCUIApplication) {
+        let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 160, dy: 437))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -45)))
+    }
+
+    /// 다시 나타난 화면을 맨 위까지 올려 본다. 맨 위 버튼이 처음 자리로 돌아오지 않으면 어디서 멈췄는지 알려 준다.
+    private func stuck(_ button: XCUIElement, _ top: CGFloat, _ step: String, in app: XCUIApplication) -> String? {
+        guard button.waitForExistence(timeout: 20) else { return "\(step): 맨 위 버튼이 없음" }
+        Thread.sleep(forTimeInterval: 2)
+        var places = [button.frame.minY]
+        for _ in 0..<3 where abs(places.last! - top) > 2 {
+            app.swipeDown()
+            places.append(button.frame.minY)
+        }
+        print("Test Case 확인용 \(step): 처음 \(top), 돌아온 뒤 \(places)")
+        return abs(places.last! - top) > 2 ? "\(step): \(top)에 있던 버튼이 \(places)" : nil
+    }
+
+    /// 운동 목록을 내린 채 나갔다가 돌아와도 맨 위의 뒤로와 종료까지 올릴 수 있다.
+    func testReturningToWorkoutKeepsTopReachable() {
+        let app = launch("workout", ["-narrow", "YES"])
+        let back = app.buttons["뒤로"], resume = app.buttons["운동으로 돌아가기"]
+        XCTAssertTrue(back.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 2)
+        let top = back.frame.minY
+        nudgeUp(app)
+        XCTAssertLessThan(back.frame.minY, top - 10, "내려가지 않음")
+        back.tap()
+        XCTAssertTrue(resume.waitForExistence(timeout: 20))
+        resume.tap()
+        let little = stuck(back, top, "조금 내리고 뒤로", in: app)
+        app.swipeUp()
+        swipeFromLeftEdge(app)
+        XCTAssertTrue(resume.waitForExistence(timeout: 20))
+        resume.tap()
+        let much = stuck(back, top, "많이 내리고 옆으로 밀어 뒤로", in: app)
+        XCTAssertEqual([little, much].compactMap { $0 }, [])
+    }
+
+    /// 루틴 화면을 조금 내린 채 운동 목록에 다녀와도 맨 위의 새 루틴 버튼까지 올릴 수 있다.
+    func testReturningToRoutinesKeepsTopReachable() {
+        let app = launch("routines", ["-narrow", "YES"])
+        let add = app.buttons["새 루틴 만들기"]
+        XCTAssertTrue(add.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 2)
+        let top = add.frame.minY
+        nudgeUp(app)
+        XCTAssertLessThan(add.frame.minY, top - 10, "내려가지 않음")
+        app.buttons["운동 목록"].tap()
+        XCTAssertTrue(app.buttons["+ 운동 만들기"].waitForExistence(timeout: 20))
+        app.buttons["내 루틴"].tap()
+        XCTAssertNil(stuck(add, top, "내 루틴", in: app))
+    }
+
+    /// 크게 보기와 목록을 오가도 두 화면 모두 맨 위까지 올릴 수 있다.
+    func testSwitchingBigViewKeepsTopReachable() {
+        let app = launch("workout", ["-narrow", "YES", "-bigWorkout", "YES"])
+        let back = app.buttons["뒤로"], list = app.buttons["전체 목록 보기"], big = app.buttons["크게 보기"]
+        XCTAssertTrue(list.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 2)
+        let top = back.frame.minY
+        for _ in 0..<4 where !isUsable(list) { app.swipeUp() }
+        list.tap()
+        let first = stuck(back, top, "크게 보기에서 목록", in: app)
+        nudgeUp(app)
+        big.tap()
+        let second = stuck(back, top, "목록에서 크게 보기", in: app)
+        for _ in 0..<4 where !isUsable(list) { app.swipeUp() }
+        list.tap()
+        let third = stuck(back, top, "다시 목록", in: app)
+        XCTAssertEqual([first, second, third].compactMap { $0 }, [])
+    }
+
     /// 운동 목록을 내려 보다가 내 루틴에 다녀와도 목록과 수정 버튼을 그대로 쓸 수 있다.
     func testReturningToExerciseListKeepsItUsable() {
         let app = launch("routines", ["-narrow", "YES"])
@@ -997,21 +1071,21 @@ final class SwipeTests: XCTestCase {
             let titles = app.staticTexts.matching(NSPredicate(format: "label IN %@", ["내가 만든 운동", "기본 운동"])).allElementsBoundByIndex
             return (titles + rows).map { "\($0.label) \(Int($0.frame.minY))" }.joined(separator: " | ")
         }
-        print("error: LIST 처음 \(shown())")
+        print("Test Case 확인용 목록 처음 \(shown())")
         app.swipeUp()
         app.swipeUp()
         XCTAssertFalse(isUsable(edit), "내리면 맨 위 줄은 보이지 않는다")
-        print("error: LIST 내림 \(shown())")
+        print("Test Case 확인용 목록 내림 \(shown())")
         app.buttons["내 루틴"].tap()
         XCTAssertTrue(app.buttons["새 루틴 만들기"].waitForExistence(timeout: 10))
         app.buttons["운동 목록"].tap()
         XCTAssertTrue(app.buttons["+ 운동 만들기"].waitForExistence(timeout: 10), "운동 목록이 열리지 않음")
         Thread.sleep(forTimeInterval: 3)
         let atTop = isUsable(edit)
-        print("error: LIST 돌아옴, 맨 위 \(atTop) \(shown())")
+        print("Test Case 확인용 목록 돌아옴, 맨 위 \(atTop) \(shown())")
         for pull in 1...6 where !isUsable(edit) {
             app.swipeDown()
-            print("error: LIST 올림 \(pull) \(shown())")
+            print("Test Case 확인용 목록 올림 \(pull) \(shown())")
         }
         XCTAssertTrue(isUsable(edit), "올려도 누를 수 없음, 있음 \(edit.exists)")
         XCTAssertTrue(atTop, "다시 열면 맨 위부터 보인다")
