@@ -107,6 +107,7 @@ struct WorkoutBar: View {
         .padding(.trailing, 12)
         .padding(.vertical, 10)
         .glass(RoundedRectangle(cornerRadius: 28))
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { BarPlace.frame = $0 }
         .padding(.horizontal, 12)
     }
 

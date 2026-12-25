@@ -47,14 +47,13 @@ extension View {
             .background(Color.card, in: RoundedRectangle(cornerRadius: 18))
     }
 
-    /// 화면을 어둡게 하고 가운데에 띄우는 창. `raised`만큼 가운데보다 위에 놓는다.
-    func popup(padding: CGFloat = 20, raised: CGFloat = 0) -> some View {
-        self.padding(padding)
+    /// 화면을 어둡게 하고 가운데에 띄우는 창
+    func popup() -> some View {
+        self.padding(20)
             .frame(maxWidth: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 28))
             .glass(RoundedRectangle(cornerRadius: 28))
             .padding(20)
-            .padding(.bottom, raised * 2)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.black.opacity(0.4).ignoresSafeArea())
             .foregroundStyle(Color.ink)
@@ -166,8 +165,11 @@ struct RestCountdown: View {
     let workout: Workout
 
     var body: some View {
-        if let start = workout.restStartedAt, let end = workout.restEndsAt, start < end {
-            Text(timerInterval: start...end, countsDown: true).monospacedDigit()
+        if let end = workout.restEndsAt {
+            // 팝업과 바가 늘 같은 숫자를 보이도록 끝나는 때에 맞춰 1초마다 바꾼다.
+            TimelineView(.periodic(from: end.addingTimeInterval(-7200), by: 1)) { context in
+                Text(formatClock(max(0, Int((end.timeIntervalSince(context.date) - 0.05).rounded(.up))))).monospacedDigit()
+            }
         } else {
             Text("0:00").monospacedDigit()
         }

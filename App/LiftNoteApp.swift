@@ -87,6 +87,8 @@ struct RootView: View {
     @AppStorage("bigWorkout") private var isBig = false
     /// 크게 보기에서 잠깐 목록으로 바꿨는지
     @State private var showsList = false
+    /// 휴식 팝업이 떠 있으면 0, 아래 바로 내려가 있으면 1
+    @State private var restDock: CGFloat = 1
     @State private var barHeight: CGFloat = 0
     @State private var menuHeight: CGFloat = 0
     @State private var field = UserDefaults.standard.string(forKey: "demo") == "keypad"
@@ -110,7 +112,7 @@ struct RootView: View {
                             .id("\(field.position.exercise)-\(field.position.set)-\(field.kind)")
                     }
                 }
-                .floatingBar { if !isTyping { WorkoutBar(workout: workout, completesSet: !isBig || showsList).modifier(measured) } }
+                .floatingBar { if !isTyping { WorkoutBar(workout: workout, completesSet: !isBig || showsList).modifier(measured).modifier(barFade).accessibilityHidden(store.isRestOpen) } }
                 .background(Color.page.ignoresSafeArea())
                 .offset(x: swipe)
                 .transition(.move(edge: .trailing))
@@ -118,7 +120,7 @@ struct RootView: View {
         }
         .foregroundStyle(Color.ink)
         .background(Color.page.ignoresSafeArea())
-        .overlay { if store.isRestOpen, let workout = store.workout { RestTimerView(workout: workout) } }
+        .overlay { if store.isRestOpen, let workout = store.workout { RestTimerView(workout: workout, dock: $restDock) } }
         .overlay { if store.isReminding, let workout = store.workout { ReminderView(workout: workout) } }
         // 이 화면에는 글자 입력칸이 없다. 위에 뜬 화면의 키보드 때문에 숫자 키패드가 밀려 눌리지 않는 일을 막는다.
         .ignoresSafeArea(.keyboard)
@@ -127,13 +129,15 @@ struct RootView: View {
             Button("확인") {}
         } message: { Text(store.problem ?? "") }
         .onReceive(ticker) { _ in store.checkIdle() }
-        .onChange(of: store.isRestOpen) { _, open in if open { field = nil } }
+        .onChange(of: store.isRestOpen) { _, open in if open { field = nil } else { restDock = 1 } }
         .onChange(of: isWorkoutVisible) { field = nil }
         .onChange(of: store.workout == nil) { showsList = false }
     }
 
     /// 숫자 키패드가 떠 있는 동안에는 아래 바를 감춘다.
     private var isTyping: Bool { field.map { store.workout?.contains($0.position) == true } ?? false }
+    /// 휴식 팝업이 떠 있는 동안에는 같은 시간이 두 번 보이지 않게 바를 감춘다.
+    private var barFade: Fade { Fade(value: store.isRestOpen ? restDock : 1, from: 0.6, to: 1) }
     private var measured: BarMeasure { BarMeasure(height: $barHeight) }
 
     private var isWorkoutVisible: Bool { store.showsWorkout && store.workout != nil }
@@ -152,7 +156,7 @@ struct RootView: View {
         .accessibilityHidden(isWorkoutVisible)
         .floatingBar {
             VStack(spacing: 8) {
-                if let workout = store.workout, !isWorkoutVisible { WorkoutBar(workout: workout, showsClock: true).id(accent) }
+                if let workout = store.workout, !isWorkoutVisible { WorkoutBar(workout: workout, showsClock: true).id(accent).modifier(barFade).accessibilityHidden(store.isRestOpen) }
                 tabs
             }
             .modifier(BarMeasure(height: $menuHeight))
