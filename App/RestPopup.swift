@@ -60,9 +60,9 @@ struct RestTimerView: View {
 
     private func between(_ popup: CGFloat, _ bar: CGFloat) -> CGFloat { popup + (bar - popup) * dock }
 
-    /// 처음 크기를 잰 뒤 바에서 올라온다.
+    /// 처음 크기와 숫자의 자리를 잰 뒤 바에서 올라온다.
     private func rise() {
-        guard !isShown else { return }
+        guard !isShown, size != .zero, number != .zero else { return }
         isShown = true
         #if DEBUG
         // 내려가는 도중의 모습을 찍어 보려고 멈춰 둔다. 예: dock60
@@ -174,9 +174,13 @@ struct RestTimerView: View {
             .font(.system(size: 108, weight: .black))
             .foregroundStyle(Color.accentText)
             .lineLimit(1).minimumScaleFactor(0.5)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("휴식 팝업")) } action: { number = $0 }
             .scaleEffect(1 + (scale - 1) * dock)
             .offset(x: x * dock, y: y * dock)
+            // 옮긴 거리가 섞이면 바의 숫자와 어긋나 둘로 보이므로, 옮기기 전 자리를 재도록 여기에 둔다.
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("휴식 팝업")) } action: {
+                number = $0
+                rise()
+            }
             .frame(maxWidth: .infinity)
             .padding(.vertical, -10)
             .allowsHitTesting(false)
