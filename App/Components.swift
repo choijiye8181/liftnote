@@ -169,7 +169,7 @@ struct FilteredList<Content: View>: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView { content.id(0) }
-
+                .onChange(of: [filter?.rawValue, query]) { proxy.scrollTo(0, anchor: .top) }
         }
     }
 }

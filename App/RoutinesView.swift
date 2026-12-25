@@ -49,7 +49,7 @@ struct RoutinesView: View {
     var body: some View {
         Group {
             // 다시 열면 내려 둔 자리가 남아 맨 위의 내가 만든 운동으로 올라가지지 않으므로, 열 때마다 새 목록으로 만든다.
-            if showsExercises { ExerciseListView(showsExercises: $showsExercises) } else { routines }
+            if showsExercises { ExerciseListView(showsExercises: $showsExercises).id(visits) } else { routines }
         }
         .onChange(of: showsExercises) { _, shows in if shows { visits += 1 } }
     }
