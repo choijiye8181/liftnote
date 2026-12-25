@@ -434,13 +434,12 @@ final class WorkoutStore: ObservableObject {
         }
     }
 
-    /// 마지막 비프음 직후에 불린다.
+    /// 0초에 끝난 소리가 울리기 시작할 때 불린다.
     /// iOS는 소리를 재생 중인 앱의 잠금화면 갱신을 거절하고, 소리가 꺼진 것을 몇 초 늦게 알아차린다.
-    /// 그래서 소리를 먼저 끄고, 받아들여질 때까지 같은 내용을 여러 번 보낸다.
+    /// 그래서 앱 화면은 바로 바꾸고, 잠금화면에는 소리가 다 울려 꺼진 뒤 받아들여질 때까지 같은 내용을 여러 번 보낸다.
     private func timerEnding(at end: Date) async {
         let task = UIApplication.shared.beginBackgroundTask()
         defer { UIApplication.shared.endBackgroundTask(task) }
-        beeps.stop()
         try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
         if workout?.holdEndsAt == end {
             await holdEnded()
@@ -450,6 +449,7 @@ final class WorkoutStore: ObservableObject {
         restEndedAt = Date()
         workout?.skipRest()
         applyChange()
+        await beeps.waitForFinishSound()
         for _ in 0..<20 {
             await syncActivity()
             try? await Task.sleep(for: .seconds(0.5))
@@ -464,6 +464,8 @@ final class WorkoutStore: ObservableObject {
         if UIApplication.shared.applicationState == .active {
             isRestOpen = workout?.restEndsAt != nil
         } else {
+            beeps.stop()
+            await beeps.waitForFinishSound()
             for _ in 0..<8 {
                 await syncActivity()
                 try? await Task.sleep(for: .seconds(0.5))

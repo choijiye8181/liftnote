@@ -1,14 +1,17 @@
 import AVFoundation
 import WorkoutCore
 
-/// 휴식하는 동안만 무음을 반복 재생해 앱이 잠금 중에도 깨어 있게 하고, 휴식 끝에 비프음을 낸다.
-/// iOS는 백그라운드에서 소리를 재생 중인 앱의 잠금화면 갱신을 막으므로, 휴식이 끝나면 반드시 멈춘다.
+/// 휴식하는 동안만 무음을 반복 재생해 앱이 잠금 중에도 깨어 있게 하고, 끝나기 전에는 비프음을, 0초에는 끝났다는 소리를 낸다.
+/// iOS는 백그라운드에서 소리를 재생 중인 앱의 잠금화면 갱신을 막으므로, 끝난 소리가 다 울리면 반드시 멈춘다.
 /// `.playback`이라 무음 모드에서도 울리고, `.mixWithOthers`라 듣던 음악은 끊기지 않는다.
 @MainActor
 final class BeepPlayer {
     private var silence: AVAudioPlayer?
     private var low: AVAudioPlayer?
     private var high: AVAudioPlayer?
+    private var finish: AVAudioPlayer?
+    /// 끝난 소리가 다 울리는 시각. 그 전에는 소리를 끄지 않는다.
+    private var finishEndsAt = Date.distantPast
     private var timers: [DispatchSourceTimer] = []
     private var observer: NSObjectProtocol?
 
@@ -18,12 +21,15 @@ final class BeepPlayer {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playback, options: [.mixWithOthers])
         try session.setActive(true)
-        silence = try AVAudioPlayer(data: Self.tone(frequency: 0, seconds: 1))
+        silence = try AVAudioPlayer(data: Self.tone([], seconds: 1))
         silence?.numberOfLoops = -1
-        low = try AVAudioPlayer(data: Self.tone(frequency: 523.25, seconds: 0.45))
-        high = try AVAudioPlayer(data: Self.tone(frequency: 659.25, seconds: 0.45))
+        low = try AVAudioPlayer(data: Self.tone([(523.25, 0)], seconds: 0.45))
+        high = try AVAudioPlayer(data: Self.tone([(659.25, 0)], seconds: 0.45))
+        // 앞의 짧은 한 음과 헷갈리지 않게 더 높은 두 음을 이어서 길게 울린다.
+        finish = try AVAudioPlayer(data: Self.tone([(783.99, 0), (1046.5, 0.18)], seconds: 0.9, fade: 4))
         low?.prepareToPlay()
         high?.prepareToPlay()
+        finish?.prepareToPlay()
         silence?.play()
 
         // 전화 등으로 끊겼다가 돌아오면 다시 재생한다.
@@ -43,6 +49,11 @@ final class BeepPlayer {
         cancelBeeps()
         // 숫자를 고칠 때마다 불리므로, 켠 적이 없으면 시간이 걸리는 오디오 정리를 하지 않는다.
         guard let silence else { return }
+        let left = finishEndsAt.timeIntervalSinceNow
+        if left > 0 {
+            schedule(after: left) { [weak self] in self?.stop() }
+            return
+        }
         silence.stop()
         self.silence = nil
         if let observer { NotificationCenter.default.removeObserver(observer) }
@@ -52,8 +63,13 @@ final class BeepPlayer {
 
     var isRunning: Bool { silence?.isPlaying ?? false }
 
-    /// `afterLastBeep`는 마지막 비프음이 끝나는 휴식 종료 0.5초 전에 불린다.
-    func scheduleBeeps(until end: Date, afterLastBeep: @escaping @MainActor () -> Void) {
+    /// 끝난 소리가 다 울릴 때까지 기다린다.
+    func waitForFinishSound() async {
+        try? await Task.sleep(for: .seconds(max(0, finishEndsAt.timeIntervalSinceNow) + 0.05))
+    }
+
+    /// `onEnd`는 끝난 소리가 울리기 시작하는 0초에 불린다.
+    func scheduleBeeps(until end: Date, onEnd: @escaping @MainActor () -> Void) {
         cancelBeeps()
         let now = Date()
         for beep in RestBeeps.delays(until: end, from: now) {
@@ -61,7 +77,13 @@ final class BeepPlayer {
                 self?.play(beep.mark == 10 ? self?.low : self?.high)
             }
         }
-        schedule(after: max(0, end.timeIntervalSince(now) - 0.5), afterLastBeep)
+        schedule(after: max(0, end.timeIntervalSince(now))) { [weak self] in
+            if let self, let finish = self.finish {
+                self.play(finish)
+                self.finishEndsAt = Date(timeIntervalSinceNow: finish.duration + 0.1)
+            }
+            onEnd()
+        }
     }
 
     private func cancelBeeps() {
@@ -82,8 +104,8 @@ final class BeepPlayer {
         timers.append(timer)
     }
 
-    /// 부드럽게 시작해 서서히 사라지는 짧은 음을 WAV로 만든다. frequency가 0이면 무음.
-    private static func tone(frequency: Double, seconds: Double) -> Data {
+    /// 부드럽게 시작해 서서히 사라지는 짧은 음을 WAV로 만든다. 음마다 높이와 시작하는 때를 주고, 음이 없으면 무음. fade가 작을수록 여운이 길다.
+    private static func tone(_ notes: [(frequency: Double, start: Double)], seconds: Double, fade: Double = 6) -> Data {
         let rate = 44_100
         let count = Int(Double(rate) * seconds)
         var data = Data()
@@ -97,9 +119,12 @@ final class BeepPlayer {
         data.append(contentsOf: Array("data".utf8)); append(UInt32(count * 2))
         for i in 0..<count {
             let t = Double(i) / Double(rate)
-            let attack = min(1, t / 0.02)
             let release = min(1, (seconds - t) / 0.05)
-            let sample = frequency == 0 ? 0 : sin(2 * .pi * frequency * t) * 0.4 * attack * release * exp(-6 * t)
+            var sample = 0.0
+            for note in notes where t >= note.start {
+                let t = t - note.start
+                sample += sin(2 * .pi * note.frequency * t) * 0.4 * min(1, t / 0.02) * release * exp(-fade * t)
+            }
             append(Int16(sample * Double(Int16.max)))
         }
         return data

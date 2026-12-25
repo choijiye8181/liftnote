@@ -1,7 +1,7 @@
 import SwiftUI
 import WorkoutCore
 
-/// 휴식 팝업. 쉬는 동안 다음 세트를 바로 고칠 수 있고, 가운데보다 조금 위에 뜬다.
+/// 휴식 팝업. 남은 시간을 멀리서도 보이게 크게 띄우고, 가운데보다 조금 위에 뜬다.
 struct RestTimerView: View {
     @EnvironmentObject private var store: WorkoutStore
     let workout: Workout
@@ -26,25 +26,24 @@ struct RestTimerView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("휴식 시간 설정")
                 }
-                HStack(spacing: 8) {
-                    RestCountdown(workout: workout)
-                        .font(.system(size: 62, weight: .black))
-                        .foregroundStyle(Color.accentText)
-                        .lineLimit(1).minimumScaleFactor(0.5)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Group {
-                        Button("−10초") { store.adjustRest(by: -10) }
-                        Button("+10초") { store.adjustRest(by: 10) }
-                    }
-                    .buttonStyle(FilledButton(background: .ink.opacity(0.13), foreground: .ink, height: 56))
-                    .frame(width: 66)
-                }
+                RestCountdown(workout: workout)
+                    .font(.system(size: 108, weight: .black))
+                    .foregroundStyle(Color.accentText)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, -10)
                 if let start = workout.restStartedAt, let end = workout.restEndsAt, start < end {
                     ProgressView(timerInterval: start...end, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
                         .tint(Color.accentText)
                         .id(end)
                         .accessibilityHidden(true)
                 }
+                HStack(spacing: 8) {
+                    Button("−10초") { store.adjustRest(by: -10) }
+                    Button("+10초") { store.adjustRest(by: 10) }
+                }
+                .buttonStyle(FilledButton(background: .ink.opacity(0.13), foreground: .ink, height: 52))
                 if let next {
                     HStack(spacing: 12) {
                         FigureView(exercise: next.exercise.name, size: 46)
@@ -52,15 +51,11 @@ struct RestTimerView: View {
                             Text("다음 세트").font(.footnote).foregroundStyle(Color.muted)
                             Text("\(next.exercise.name) \(next.position.set + 1) / \(next.exercise.sets.count)").font(.headline)
                                 .lineLimit(1).minimumScaleFactor(0.7)
+                            Text(next.exercise.sets[next.position.set].longText).font(.subheadline.weight(.bold)).foregroundStyle(Color.muted)
                         }
                         Spacer(minLength: 0)
                     }
                     .accessibilityElement(children: .combine)
-                    // 좁은 화면에서는 위아래로 놓는다.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 8) { steppers(next.position, next.exercise.kinds) }
-                        VStack(spacing: 8) { steppers(next.position, next.exercise.kinds) }
-                    }
                 }
             }
             .padding(18)
@@ -78,10 +73,6 @@ struct RestTimerView: View {
         .sheet(isPresented: $isSetting) {
             RestSettingView(name: next?.exercise.name ?? Workout.freeName).presentationDetents([.height(340)])
         }
-    }
-
-    private func steppers(_ position: Workout.Position, _ kinds: [SetField.Kind]) -> some View {
-        ForEach(kinds, id: \.self) { SetStepper(workout: workout, target: SetField(position, $0)) }
     }
 
     private var total: Int? {

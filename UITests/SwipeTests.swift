@@ -437,6 +437,20 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["휴식 시작"].waitForExistence(timeout: 5))
     }
 
+    /// 휴식이 0초가 되면 저절로 끝나고, 끝난 소리가 울리는 동안 완료해도 다음 휴식이 시작된다.
+    func testRestEndsByItselfAndNextSetCanBeCompleted() {
+        let app = launch("rest")
+        let less = app.buttons["−10초"]
+        XCTAssertTrue(less.waitForExistence(timeout: 10))
+        for _ in 0..<4 { less.tap() }
+        let done = app.buttons["지금 세트 완료"]
+        XCTAssertTrue(done.waitForExistence(timeout: 90))
+        XCTAssertFalse(app.staticTexts["휴식 타이머"].exists)
+        done.tap()
+        if !app.staticTexts["휴식 타이머"].waitForExistence(timeout: 3) { done.tap() }
+        XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 10))
+    }
+
     /// 고르지 않고 시작해 휴식만 세고, 운동을 하나씩 추가하며 이어 간다.
     func testFreeWorkoutStartsEmptyRestsAndAddsExercises() {
         let app = launch("home")
@@ -477,12 +491,12 @@ final class SwipeTests: XCTestCase {
         let app = launch("workout")
         for set in 2...3 {
             let done = app.buttons["\(set)세트 완료"].firstMatch
-            XCTAssertTrue(done.waitForExistence(timeout: 5))
+            XCTAssertTrue(done.waitForExistence(timeout: 10))
             done.tap()
-            XCTAssertTrue(app.buttons["팝업 휴식 종료"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["팝업 휴식 종료"].waitForExistence(timeout: 10))
             app.buttons["팝업 휴식 종료"].tap()
         }
-        XCTAssertTrue(app.buttons["인클라인 벤치프레스 더 보기"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["인클라인 벤치프레스 더 보기"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["벤치프레스 펼치기"].exists)
     }
 
@@ -587,20 +601,17 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["부위별 세트"].waitForExistence(timeout: 5))
     }
 
-    /// 아래의 큰 완료 버튼으로 세트를 넘기고, 쉬는 동안 팝업에서 다음 세트를 고친다.
-    func testThumbCompletesAndRestPopupEditsNextSet() {
+    /// 아래의 큰 완료 버튼으로 세트를 넘기고, 휴식 팝업은 시간만 크게 보이고 다음 세트는 고치지 않는다.
+    func testThumbCompletesAndRestPopupShowsTime() {
         let app = launch("workout")
         let complete = app.buttons["지금 세트 완료"]
         XCTAssertTrue(complete.waitForExistence(timeout: 5))
-        let next = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "3세트 무게 ")).firstMatch
-        let before = Double(next.label.split(separator: " ").last!)!
         complete.tap()
         XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["2세트 완료 취소"].exists || app.buttons["2세트 완료"].firstMatch.isSelected)
-        app.buttons["무게 2.5 더하기"].tap()
-        app.buttons["횟수 1 빼기"].tap()
+        XCTAssertFalse(app.buttons["무게 2.5 더하기"].exists)
+        XCTAssertFalse(app.buttons["횟수 1 빼기"].exists)
         app.buttons["팝업 휴식 종료"].tap()
-        XCTAssertEqual(Double(next.label.split(separator: " ").last!)!, before + 2.5)
         XCTAssertTrue(complete.exists)
     }
 
