@@ -569,8 +569,13 @@ final class SwipeTests: XCTestCase {
         let setting = app.buttons["휴식 시간 설정"]
         XCTAssertTrue(setting.waitForExistence(timeout: 10))
         let usable = expectation(for: NSPredicate { _, _ in self.isUsable(setting) }, evaluatedWith: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [usable], timeout: 20), .completed,
-                       "톱니를 누를 수 없음: \(setting.frame) 켜짐 \(setting.isEnabled), 닫기 \(app.buttons["닫기"].frame) \(app.buttons["닫기"].isHittable)")
+        if XCTWaiter.wait(for: [usable], timeout: 20) != .completed {
+            let buttons = ["−10초", "+10초", "닫기"].map { "\($0) \(app.buttons[$0].isHittable)" }
+            let texts = app.staticTexts.allElementsBoundByIndex.prefix(12).map { "\($0.label) \($0.frame)" }
+            setting.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let opens = app.buttons["완료"].waitForExistence(timeout: 10)
+            XCTFail("톱니를 누를 수 없음 \(setting.frame), 자리를 누르면 열림 \(opens) | " + (buttons + texts).joined(separator: " | "))
+        }
         setting.tap()
         let done = app.buttons["완료"]
         XCTAssertTrue(done.waitForExistence(timeout: 10))

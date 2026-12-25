@@ -114,6 +114,8 @@ struct RestTimerView: View {
                     .accessibilityLabel("휴식 시간 설정")
                 }
                 .modifier(leaving)
+                // 큰 숫자가 닿는 자리가 이 줄까지 올라와 톱니가 눌리지 않아서 숫자보다 위에 둔다.
+                .zIndex(1)
                 countdown
                 if let start = workout.restStartedAt, let end = workout.restEndsAt, start < end {
                     ProgressView(timerInterval: start...end, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
@@ -177,6 +179,7 @@ struct RestTimerView: View {
             .offset(x: x * dock, y: y * dock)
             .frame(maxWidth: .infinity)
             .padding(.vertical, -10)
+            .allowsHitTesting(false)
     }
 
     private var total: Int? {
