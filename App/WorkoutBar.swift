@@ -72,7 +72,10 @@ struct WorkoutBar: View {
                             Button("운동 시작") { store.start() }.buttonStyle(FilledButton(height: 56)).frame(width: 104)
                         } else if showsClock {
                             rest
-                            ClockButton(workout: workout)
+                            VStack(alignment: .trailing, spacing: 0) {
+                                Text("진행시간").font(.caption).foregroundStyle(Color.muted).padding(.bottom, -8).accessibilityHidden(true)
+                                ClockButton(workout: workout)
+                            }
                             finish.accessibilityLabel("운동 종료").frame(width: 88)
                         } else if workout.isWaiting {
                             // 추가한 운동이 없어도 휴식은 셀 수 있다.
@@ -111,13 +114,13 @@ struct WorkoutBar: View {
             HStack(spacing: 10) {
                 if let next { FigureView(exercise: next.exercise.name, size: 40) }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("진행 중 운동").font(.caption).foregroundStyle(Color.muted)
+                    Text("진행중 운동").font(.caption).foregroundStyle(Color.muted)
                     Text(next.map { "\($0.exercise.name) \($0.set) / \($0.exercise.sets.count)" } ?? workout.name).font(.subheadline.weight(.bold))
                 }
                 .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
                 HStack(spacing: 4) {
-                    Text("운동으로 돌아가기")
+                    Text("돌아가기")
                     Image(systemName: "chevron.right").font(.caption.weight(.bold))
                 }
                 .font(.subheadline.weight(.bold)).foregroundStyle(Color.link)
