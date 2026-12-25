@@ -81,8 +81,9 @@ final class TourTests: XCTestCase {
         for _ in 0..<12 where !(row.exists && row.isHittable) { app.swipeUp() }
         shoot("exercises_row")
         // 다시 열어 맨 위로 간다.
-        tap("내 루틴")
-        tap("운동 목록")
+        tap("내 루틴", scrolls: false)
+        XCTAssertTrue(app.buttons["새 루틴 만들기"].waitForExistence(timeout: 20), "내 루틴으로 넘어가지 않음")
+        tap("운동 목록", scrolls: false)
         tap("케이블 킥백 수정")
         shoot("edit_exercise")
         tap("닫기")

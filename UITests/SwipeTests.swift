@@ -557,6 +557,29 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["휴식 시작"].waitForExistence(timeout: 5))
     }
 
+    /// 휴식 팝업의 톱니를 누르면 휴식 시간을 바꿀 수 있고, 닫으면 팝업으로 돌아온다.
+    func testRestSettingOpensFromPopup() {
+        let app = launch("home", ["-narrow", "YES"])
+        let free = app.buttons["자유 운동 시작"]
+        XCTAssertTrue(free.waitForExistence(timeout: 10))
+        free.tap()
+        let start = app.buttons["휴식 시작"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        let setting = app.buttons["휴식 시간 설정"]
+        XCTAssertTrue(setting.waitForExistence(timeout: 10))
+        let usable = expectation(for: NSPredicate { _, _ in self.isUsable(setting) }, evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [usable], timeout: 20), .completed,
+                       "톱니를 누를 수 없음: \(setting.frame) 켜짐 \(setting.isEnabled), 닫기 \(app.buttons["닫기"].frame) \(app.buttons["닫기"].isHittable)")
+        setting.tap()
+        let done = app.buttons["완료"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        app.buttons["2:00"].tap()
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(isUsable(app.buttons["닫기"]))
+    }
+
     /// 휴식이 0초가 되면 저절로 끝나고, 끝난 소리가 울리는 동안 완료해도 다음 휴식이 시작된다.
     func testRestEndsByItselfAndNextSetCanBeCompleted() {
         let app = launch("rest")
