@@ -997,14 +997,18 @@ final class SwipeTests: XCTestCase {
         app.buttons["내 루틴"].tap()
         XCTAssertTrue(app.buttons["새 루틴 만들기"].waitForExistence(timeout: 10))
         app.buttons["운동 목록"].tap()
-        XCTAssertTrue(edit.waitForExistence(timeout: 10))
-        Thread.sleep(forTimeInterval: 2)
-        let frame = edit.frame, usable = isUsable(edit)
-        let shown = app.buttons.allElementsBoundByIndex.filter { $0.isHittable }.prefix(14).map { "\($0.label) \(Int($0.frame.minY))" }
-        print("error: LIST usable \(usable) \(frame) | " + shown.joined(separator: " | "))
+        XCTAssertTrue(app.buttons["+ 운동 만들기"].waitForExistence(timeout: 10), "운동 목록이 열리지 않음")
+        Thread.sleep(forTimeInterval: 3)
+        let shown = app.buttons.allElementsBoundByIndex.prefix(24).map { "\($0.label) \(Int($0.frame.minY))" }
+        print("error: LIST 맨 위 줄 \(edit.exists) | " + shown.joined(separator: " | "))
         // 내려 둔 자리에 있으면 올리면 된다.
-        for _ in 0..<4 where !isUsable(edit) { app.swipeDown() }
-        XCTAssertTrue(isUsable(edit), "올려도 누를 수 없음 \(edit.frame)")
+        var pulls = 0
+        while !isUsable(edit), pulls < 8 {
+            app.swipeDown()
+            pulls += 1
+        }
+        print("error: LIST 올린 횟수 \(pulls)")
+        XCTAssertTrue(isUsable(edit), "올려도 누를 수 없음, 있음 \(edit.exists)")
         edit.tap()
         XCTAssertTrue(app.buttons["이 운동 삭제"].waitForExistence(timeout: 10))
     }
