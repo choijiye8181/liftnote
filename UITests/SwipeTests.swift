@@ -545,11 +545,11 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()
         XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["휴식 중, 누르면 크게 보기"].waitForNonExistence(timeout: 5), "팝업이 다 올라오면 바는 숨는다")
+        let bar = app.buttons["휴식 중, 누르면 크게 보기"]
+        XCTAssertFalse(isUsable(bar), "팝업이 떠 있는 동안 바는 누를 수 없다")
         app.buttons["닫기"].tap()
         XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForNonExistence(timeout: 5))
-        let bar = app.buttons["휴식 중, 누르면 크게 보기"]
-        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertTrue(bar.waitForExistence(timeout: 5) && isUsable(bar), "닫으면 바에서 계속 센다")
         XCTAssertFalse(app.buttons["지금 세트 완료"].exists, "쉬는 동안에는 완료 버튼이 없어야 한다")
         bar.tap()
         XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 5))

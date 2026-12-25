@@ -118,7 +118,6 @@ struct RootView: View {
                     }
                 }
                 .floatingBar { if !isTyping { WorkoutBar(workout: workout, completesSet: !isBig || showsList).modifier(measured).modifier(barFade).accessibilityHidden(store.isRestOpen) } }
-                .background(Color.page.ignoresSafeArea())
                 .coordinateSpace(.named(Place.screenSpace))
                 .modifier(Docking(dock: motion.dock, spot: motion.spot, target: motion.target, full: full, origin: origin))
                 .allowsHitTesting(store.showsWorkout)

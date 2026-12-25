@@ -224,8 +224,13 @@ struct Docking: ViewModifier, Animatable {
         let radius = between(44, spot == .button ? 20 : 28, dock)
         content
             // 화면이 제자리를 벗어나면 배경이 시계 자리까지 저절로 칠해지지 않아 위쪽에 다른 색 띠가 보인다.
+            // 비쳐 보이는 동안 색이 달라지지 않게 한 겹만 칠한다.
             .background(alignment: .top) {
-                if isMoving { Color.page.frame(height: full.height).offset(y: full.minY - origin.y) }
+                if isMoving {
+                    Color.page.frame(height: full.height).offset(y: full.minY - origin.y)
+                } else {
+                    Color.page.ignoresSafeArea()
+                }
             }
             .opacity(!isMoving ? 1 : spot == .button ? min(1, max(0, (0.65 - dock) / 0.55)) : min(1, max(0, 1.05 - dock * 1.25)))
             .scaleEffect(scale, anchor: .topLeading)
@@ -240,7 +245,7 @@ struct Docking: ViewModifier, Animatable {
                         .fill(Color.card)
                         .overlay { if spot == .button { RoundedRectangle(cornerRadius: radius).fill(Color.soft) } }
                         .overlay(alignment: .top) {
-                            if spot == .button { FreeStartLabel(hidesTitle: true).opacity(max(0, 1 - (1 - dock) * 6)) }
+                            if spot == .button { FreeStartLabel(hidesTitle: true).opacity(max(0, 1 - (1 - dock) * 12)) }
                         }
                         .shadow(color: .black.opacity(0.25), radius: 18, y: 6)
                         .frame(width: box.width, height: box.height)
