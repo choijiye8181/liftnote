@@ -35,7 +35,7 @@ struct LogEditView: View {
         _minutes = State(initialValue: originalMinutes)
     }
 
-    private var isChanged: Bool { log == nil || edited.exercises.map(\.sets) != original.exercises.map(\.sets) || minutes != originalMinutes }
+    private var isChanged: Bool { log == nil || edited.exercises != original.exercises || minutes != originalMinutes }
     /// 새로 적는 운동은 종목을 넣고 뺄 때마다 이름이 따라 바뀐다.
     private var name: String {
         if let log { return log.name }

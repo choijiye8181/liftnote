@@ -199,6 +199,7 @@ struct RootView: View {
     }
 
     private func goBack() {
+        motion.stop()
         withAnimation(.easeOut(duration: 0.25)) { store.goBack() }
     }
 

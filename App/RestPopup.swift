@@ -85,7 +85,10 @@ struct RestTimerView: View {
             return
         }
         bar = Place.bar
-        withAnimation(.smooth(duration: 0.4)) { dock = 1 } completion: { store.isRestOpen = false }
+        withAnimation(.smooth(duration: 0.4)) { dock = 1 } completion: {
+            // 내려가는 사이에 휴식이 새로 시작돼 다시 올라왔으면 닫지 않는다.
+            if dock == 1 { store.isRestOpen = false }
+        }
     }
 
     private var next: (position: Workout.Position, exercise: Exercise)? {

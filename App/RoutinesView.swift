@@ -201,6 +201,8 @@ struct RoutineEditor: View {
     }
 
     private func remove(_ index: Int) {
+        // 빠지는 중인 줄을 또 누르면 없는 자리일 수 있다.
+        guard routine.exercises.indices.contains(index) else { return }
         withAnimation(.easeOut(duration: 0.2)) {
             openRow = nil
             _ = routine.exercises.remove(at: index)

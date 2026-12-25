@@ -45,8 +45,23 @@ import WorkoutCore
         }
         begin(.bar)
         dock = 1
-        store.returnToWorkout()
+        // 커지는 화면 뒤에서 메뉴가 갑자기 바뀌어 보이지 않게, 캘린더로는 다 가린 뒤에 옮긴다.
+        store.returnToWorkout(movesMenu: false)
         move(to: 0)
+    }
+
+    /// 움직임을 바로 그만둔다. 덜 끝났을 때 손으로 밀어 나가면 화면이 남아 있지 않게 한다.
+    func stop() {
+        guard spot != nil else { return }
+        turn += 1
+        finish()
+    }
+
+    private func finish() {
+        spot = nil
+        flyers = []
+        dock = 0
+        if store.showsWorkout { store.tab = .calendar }
     }
 
     /// 자유 운동을 시작한다. 버튼이 커지면서 운동 화면이 된다.
@@ -83,10 +98,7 @@ import WorkoutCore
             }
             #endif
             withAnimation(.smooth(duration: 0.45), completionCriteria: .removed) { dock = end } completion: {
-                guard mine == self.turn else { return }
-                self.spot = nil
-                self.flyers = []
-                self.dock = 0
+                if mine == self.turn { self.finish() }
             }
         }
     }
@@ -210,6 +222,8 @@ struct Docking: ViewModifier, Animatable {
             .offset(x: isMoving ? local.minX + (origin.x - full.minX) * scale : 0,
                     y: isMoving ? local.minY + (origin.y - full.minY) * scale : 0)
             .clipShape(BoxShape(box: isMoving ? local : nil, radius: radius))
+            // 바나 버튼을 두 번 누르면 두 번째가 커지는 화면의 엉뚱한 버튼에 닿는다. 거의 다 커진 뒤부터 받는다.
+            .allowsHitTesting(!isMoving || dock < 0.1)
             .background(alignment: .topLeading) {
                 if isMoving {
                     RoundedRectangle(cornerRadius: radius)

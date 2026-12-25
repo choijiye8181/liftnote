@@ -15,24 +15,31 @@ final class BeepPlayer {
     private var timers: [DispatchSourceTimer] = []
     private var observer: NSObjectProtocol?
 
+    // 소리를 만드는 데 시간이 걸려 휴식할 때마다 새로 만들지 않고 한 번만 만든다.
+    private static let quiet = tone([], seconds: 1)
+    private static let lowTone = tone([(523.25, 0)], seconds: 0.45)
+    private static let highTone = tone([(659.25, 0)], seconds: 0.45)
+    /// 앞의 짧은 한 음과 헷갈리지 않게 더 높은 두 음을 이어서 길게 울린다.
+    private static let finishTone = tone([(783.99, 0), (1046.5, 0.18)], seconds: 0.9, fade: 4)
+
     func start() throws {
         guard !isRunning else { return }
         stop()
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playback, options: [.mixWithOthers])
         try session.setActive(true)
-        silence = try AVAudioPlayer(data: Self.tone([], seconds: 1))
+        silence = try AVAudioPlayer(data: Self.quiet)
         silence?.numberOfLoops = -1
-        low = try AVAudioPlayer(data: Self.tone([(523.25, 0)], seconds: 0.45))
-        high = try AVAudioPlayer(data: Self.tone([(659.25, 0)], seconds: 0.45))
-        // 앞의 짧은 한 음과 헷갈리지 않게 더 높은 두 음을 이어서 길게 울린다.
-        finish = try AVAudioPlayer(data: Self.tone([(783.99, 0), (1046.5, 0.18)], seconds: 0.9, fade: 4))
+        low = try AVAudioPlayer(data: Self.lowTone)
+        high = try AVAudioPlayer(data: Self.highTone)
+        finish = try AVAudioPlayer(data: Self.finishTone)
         low?.prepareToPlay()
         high?.prepareToPlay()
         finish?.prepareToPlay()
         silence?.play()
 
-        // 전화 등으로 끊겼다가 돌아오면 다시 재생한다.
+        // 전화 등으로 끊겼다가 돌아오면 다시 재생한다. 끝난 소리가 울리는 중에 다시 켜면 앞의 것이 남아 있다.
+        if let observer { NotificationCenter.default.removeObserver(observer) }
         observer = NotificationCenter.default.addObserver(
             forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
         ) { [weak self] note in

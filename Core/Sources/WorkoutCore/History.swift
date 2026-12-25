@@ -123,9 +123,15 @@ extension Library {
     public func editable(_ log: WorkoutLog) -> Workout {
         Workout(name: log.name, exercises: log.exercises.map { logged in
             var exercise = exercise(logged.name, sets: logged.sets)
-            // 시간으로 바뀌기 전에 횟수로 적은 기록은 적은 그대로 고친다.
-            if logged.sets.contains(where: { $0.seconds == nil }), exercise.measure == .hold || exercise.measure == .cardio {
-                exercise.measure = .weight
+            // 적는 방식이 바뀌기 전의 기록은 적은 그대로 고친다. 새 방식에 맞추면 시간이나 횟수가 사라진다.
+            let timed = logged.sets.filter { $0.seconds != nil }.count, hasDistance = logged.sets.contains { ($0.km ?? 0) > 0 }
+            let written: Measure? = switch measure(of: logged.name) {
+            case .weight, .reps: timed == 0 ? nil : hasDistance ? .cardio : .hold
+            case .hold: timed < logged.sets.count ? .weight : hasDistance ? .cardio : nil
+            case .cardio: timed < logged.sets.count ? .weight : nil
+            }
+            if let written {
+                exercise.measure = written
                 exercise.sets = logged.sets
             }
             return exercise

@@ -447,6 +447,22 @@ final class MeasureTests: XCTestCase {
         XCTAssertEqual(edited.exercises[0].sets[0].reps, 60)
     }
 
+    /// 내 운동의 ‘적는 것’을 바꾼 뒤에 옛 기록을 고쳐도 시간과 거리가 사라지지 않는다.
+    func testEditingRecordAfterChangingMeasureKeepsTime() {
+        var library = Library()
+        let held = [WorkoutSet(seconds: 45, done: true)], ran = [WorkoutSet(seconds: 1200, km: 3.2, done: true)]
+        for measure in [Measure.weight, .reps] {
+            library.customExercises = [CatalogExercise(name: "내 운동", part: .core, measure: measure)]
+            XCTAssertEqual(library.editable(log(1, "내 운동", held)).exercises[0].kinds, [.seconds])
+            XCTAssertEqual(library.editable(log(1, "내 운동", held)).exercises[0].sets, held)
+            XCTAssertEqual(library.editable(log(1, "내 운동", ran)).exercises[0].kinds, [.seconds, .km])
+            XCTAssertEqual(library.editable(log(1, "내 운동", ran)).exercises[0].sets, ran)
+        }
+        library.customExercises = [CatalogExercise(name: "내 운동", part: .core, measure: .hold)]
+        XCTAssertEqual(library.editable(log(1, "내 운동", ran)).exercises[0].sets, ran)
+        XCTAssertEqual(library.editable(log(1, "내 운동", held)).exercises[0].kinds, [.seconds])
+    }
+
     // MARK: 추천과 이번 주
 
     func testRecommendation() {

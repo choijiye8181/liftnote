@@ -118,13 +118,16 @@ final class WorkoutStore: ObservableObject {
         if workout?.isStarted == true {
             showsWorkout = false
         } else {
-            if let day = workout?.plannedFor, library.plan(on: day) != nil { savePlan() }
+            if let workout, let day = workout.plannedFor, library.plan(on: day) != nil {
+                // 종목을 모두 뺐으면 계획도 없앤다.
+                updateLibrary { workout.exercises.isEmpty ? $0.removePlan(on: day) : $0.setPlan(workout, on: day) }
+            }
             discard()
         }
     }
 
-    func returnToWorkout() {
-        tab = .calendar
+    func returnToWorkout(movesMenu: Bool = true) {
+        if movesMenu { tab = .calendar }
         showsWorkout = true
     }
 

@@ -443,6 +443,25 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["+ 운동 계획하기"].waitForExistence(timeout: 5))
     }
 
+    /// 저장한 계획에서 종목을 모두 빼고 나가면 계획도 없어진다.
+    func testEmptyingPlanRemovesIt() {
+        let app = launch("ahead")
+        for name in ["데드리프트", "랫풀다운", "바벨 로우", "바벨 컬"] {
+            let menu = app.buttons["\(name) 더 보기"], closed = app.buttons["\(name) 펼치기"]
+            XCTAssertTrue(menu.waitForExistence(timeout: 5) || closed.exists, name)
+            if !menu.exists { closed.tap() }
+            XCTAssertTrue(menu.waitForExistence(timeout: 5), name)
+            menu.tap()
+            XCTAssertTrue(app.buttons["운동 삭제"].waitForExistence(timeout: 5))
+            app.buttons["운동 삭제"].tap()
+            XCTAssertTrue(menu.waitForNonExistence(timeout: 5), name)
+        }
+        app.buttons["뒤로"].tap()
+        XCTAssertTrue(app.buttons["뒤로"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["전체 캘린더"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "계획 있음")).count, 0)
+    }
+
     func testLoadingRoutineOpensPlan() {
         let app = launch("home")
         app.buttons["다른 루틴"].tap()

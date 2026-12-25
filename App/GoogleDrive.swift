@@ -78,9 +78,13 @@ final class GoogleDrive: ObservableObject {
     func backUp(_ library: Library, overwrite: Bool, using session: WebAuthenticationSession) async throws -> Library? {
         if !isConnected { try await connect(using: session) }
         let file = try await findBackup()
-        if !overwrite, let file, let remote = try? await read(file),
-           library.missingLogs(from: remote, deleted: AutoBackup.shared.deleted) > 0 {
-            return remote
+        if !overwrite, let file {
+            do {
+                let remote = try await read(file)
+                if library.missingLogs(from: remote, deleted: AutoBackup.shared.deleted) > 0 { return remote }
+            } catch is DecodingError {
+                // 깨져서 읽을 수 없는 백업만 묻지 않고 바꾼다. 인터넷이 끊겨 확인하지 못했으면 올리지 않는다.
+            }
         }
         try await upload(encoded(library), replacing: file)
         return nil
