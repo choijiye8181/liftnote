@@ -157,6 +157,7 @@ struct BodyStats: View {
                     }
                     .foregroundStyle(Color.ink)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .frame(minHeight: 44)
                 }
                 .accessibilityLabel("\(metric.rawValue) 변화, 다른 항목 고르기")

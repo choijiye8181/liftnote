@@ -40,7 +40,7 @@ jobs:
           set -o pipefail
           ONLY=""; for T in ${{ inputs.only }}; do ONLY="$ONLY -only-testing:LiftNoteUITests/TourTests/$T"; done
           xcodebuild test ${ONLY:--only-testing:LiftNoteUITests/TourTests} -project LiftNote.xcodeproj -scheme LiftNote \
-            -destination "id=$SIMULATOR" CODE_SIGNING_ALLOWED=NO | grep -E 'error:|Test Case|Executed'
+            -destination "id=$SIMULATOR" CODE_SIGNING_ALLOWED=NO | grep --line-buffered -E 'error:|Test Case|Executed'
       - name: 사진 남기기
         if: always()
         run: |

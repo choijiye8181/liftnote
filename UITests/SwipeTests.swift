@@ -1230,8 +1230,13 @@ final class SwipeTests: XCTestCase {
     }
 
     /// 목록을 맨 위로 올리는 네 가지 방법을 견준다. 방법을 정하면 지운다.
-    func testComparingListResets() {
-        for way in ["none", "id", "reader", "position"] {
+    func testListResetNone() { compareListReset(["none"]) }
+    func testListResetId() { compareListReset(["id"]) }
+    func testListResetReader() { compareListReset(["reader"]) }
+    func testListResetPosition() { compareListReset(["position"]) }
+
+    private func compareListReset(_ ways: [String]) {
+        for way in ways {
             for (demo, name) in [("exercises", "케이블 킥백 수정"), ("picker", "가슴 · 삼두, 4종목")] {
                 let app = launch(demo, ["-narrow", "YES", "-listReset", way])
                 continueAfterFailure = true
