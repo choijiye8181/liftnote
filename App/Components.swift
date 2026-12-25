@@ -165,20 +165,11 @@ struct FilteredList<Content: View>: View {
     let filter: BodyPart?
     let query: String
     @ViewBuilder let content: Content
-    @State private var place = ScrollPosition(edge: .top)
-    @State private var turns = 0
 
     var body: some View {
-        let shown = [filter?.rawValue, query]
-        // 어느 방법이 다시 맨 위까지 올라가는지 견주는 동안만 네 가지를 둔다.
-        switch UserDefaults.standard.string(forKey: "listReset") {
-        case "none": ScrollView { content }
-        case "position": ScrollView { content }.scrollPosition($place).onChange(of: shown) { place.scrollTo(edge: .top) }
-        case "id": ScrollView { content }.id(turns).onChange(of: shown) { turns += 1 }
-        default:
-            ScrollViewReader { proxy in
-                ScrollView { content.id("top") }.onChange(of: shown) { proxy.scrollTo("top", anchor: .top) }
-            }
+        ScrollViewReader { proxy in
+            ScrollView { content.id(0) }
+
         }
     }
 }

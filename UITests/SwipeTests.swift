@@ -995,17 +995,23 @@ final class SwipeTests: XCTestCase {
     /// `sideways`면 옆으로 미는 줄을 첫 항목까지 되돌려 본다.
     private func stuck(_ button: XCUIElement, _ top: CGFloat, _ step: String, in app: XCUIApplication, sideways: Bool = false) -> String? {
         // 긴 목록은 보이는 줄만 있으므로 맨 위 줄이 없으면 올려 보고 찾는다.
-        if !button.waitForExistence(timeout: 20) { for _ in 0..<4 where !button.exists { app.swipeDown() } }
+        if !button.waitForExistence(timeout: 20) { for _ in 0..<10 where !button.exists { pullDown(app) } }
         guard button.exists else { return "\(step): 맨 위 버튼이 없음" }
         Thread.sleep(forTimeInterval: 2)
         func place() -> CGFloat { sideways ? button.frame.minX : button.frame.minY }
         var places = [place()]
-        for _ in 0..<3 where abs(places.last! - top) > 2 {
-            if sideways { slide(app, at: button.frame.midY, by: 220) } else { app.swipeDown() }
+        for _ in 0..<10 where abs(places.last! - top) > 2 {
+            if sideways { slide(app, at: button.frame.midY, by: 220) } else { pullDown(app) }
             places.append(place())
         }
         print("Test Case 확인용 \(step): 처음 \(top), 돌아온 뒤 \(places)")
         return abs(places.last! - top) > 2 ? "\(step): \(top)에 있던 버튼이 \(places)" : nil
+    }
+
+    /// 화면 가운데를 잡고 아래로 끌어 위쪽 내용을 본다. `swipeDown`은 위에 고정된 검색칸에서 시작해 그 아래 목록이 움직이지 않는다.
+    private func pullDown(_ app: XCUIApplication) {
+        let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 160, dy: 360))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 240)))
     }
 
     /// 높이 `y`에 있는 줄을 옆으로 끈다. 왼쪽으로 끌면 음수
@@ -1229,44 +1235,6 @@ final class SwipeTests: XCTestCase {
         XCTAssertEqual(problems, [])
     }
 
-    /// 목록을 맨 위로 올리는 네 가지 방법을 견준다. 방법을 정하면 지운다.
-    func testListResetNone() { compareListReset(["none"]) }
-    func testListResetId() { compareListReset(["id"]) }
-    func testListResetReader() { compareListReset(["reader"]) }
-    func testListResetPosition() { compareListReset(["position"]) }
-
-    private func compareListReset(_ ways: [String]) {
-        for way in ways {
-            for (demo, name) in [("exercises", "케이블 킥백 수정"), ("picker", "가슴 · 삼두, 4종목")] {
-                let app = launch(demo, ["-narrow", "YES", "-listReset", way])
-                continueAfterFailure = true
-                let first = app.buttons[name].firstMatch, bench = app.buttons["벤치프레스"].firstMatch
-                func step(_ button: XCUIElement, _ top: CGFloat, _ step: String) {
-                    let now = button.exists ? "\(button.frame.minY)" : "없음"
-                    print("Test Case 확인용 \(way) \(demo) \(step): 처음 \(top), 지금 \(now)")
-                    app.swipeUp()
-                    let down = button.exists ? "\(button.frame.minY)" : "없음"
-                    print("Test Case 확인용 \(way) \(demo) \(step) 내림 \(down) → " + (stuck(button, top, "\(way) \(demo) \(step) 올림", in: app) ?? "맨 위"))
-                }
-                _ = first.waitForExistence(timeout: 20)
-                Thread.sleep(forTimeInterval: 3)
-                let top = first.frame.minY
-                step(first, top, "그냥")
-                guard app.buttons["가슴"].firstMatch.exists else { app.terminate(); continue }
-                app.buttons["가슴"].firstMatch.tap()
-                _ = bench.waitForExistence(timeout: 20)
-                Thread.sleep(forTimeInterval: 2)
-                step(bench, bench.exists ? bench.frame.minY : 0, "가슴")
-                guard app.buttons["전체"].firstMatch.exists else { app.terminate(); continue }
-                app.swipeUp()
-                app.buttons["전체"].firstMatch.tap()
-                Thread.sleep(forTimeInterval: 3)
-                step(first, top, "전체")
-                app.terminate()
-            }
-        }
-    }
-
     /// 크게 보기에서 세트가 많아도 지금 세트가 세트 줄에 보인다.
     func testBigViewKeepsCurrentSetInSight() {
         let app = launch("big", ["-narrow", "YES"])
@@ -1372,8 +1340,8 @@ final class SwipeTests: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
         let atTop = isUsable(edit)
         print("Test Case 확인용 목록 돌아옴, 맨 위 \(atTop) \(shown())")
-        for pull in 1...6 where !isUsable(edit) {
-            app.swipeDown()
+        for pull in 1...10 where !isUsable(edit) {
+            pullDown(app)
             print("Test Case 확인용 목록 올림 \(pull) \(shown())")
         }
         XCTAssertTrue(isUsable(edit), "올려도 누를 수 없음, 있음 \(edit.exists)")
