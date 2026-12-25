@@ -99,6 +99,7 @@ struct ExerciseListView: View {
                 .padding(.top, 6)
                 .padding(.bottom, barHeight + 20)
             }
+            .modifier(StartsAtTop(filter: filter, query: query))
             .scrollDismissesKeyboard(.immediately)
         }
         .sheet(isPresented: $isMaking) { ExerciseMaker(name: query, button: "만들기") { _ in } }

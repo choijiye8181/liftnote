@@ -134,27 +134,31 @@ struct BigWorkoutView: View {
         .accessibilityLabel(label)
     }
 
-    /// 이 종목의 세트들. 누르면 그 세트를 보고 고친다.
+    /// 이 종목의 세트들. 누르면 그 세트를 보고 고친다. 좁은 화면에는 세 개쯤만 보이므로 지금 세트를 따라간다.
     private func sets(_ position: Workout.Position, _ exercise: Exercise) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(exercise.sets.indices, id: \.self) { index in
-                    let set = exercise.sets[index]
-                    let isShown = index == position.set
-                    Button {
-                        field = nil
-                        picked = .init(exercise: position.exercise, set: index)
-                    } label: {
-                        chip(set.shortText, isDone: set.done)
-                            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(isShown ? Color.accentText : .clear, lineWidth: 2) }
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(exercise.sets.indices, id: \.self) { index in
+                        let set = exercise.sets[index]
+                        let isShown = index == position.set
+                        Button {
+                            field = nil
+                            picked = .init(exercise: position.exercise, set: index)
+                        } label: {
+                            chip(set.shortText, isDone: set.done)
+                                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(isShown ? Color.accentText : .clear, lineWidth: 2) }
+                        }
+                        .accessibilityLabel("\(index + 1)세트 보기" + (set.done ? ", 완료" : ""))
+                        .accessibilityAddTraits(isShown ? .isSelected : [])
                     }
-                    .accessibilityLabel("\(index + 1)세트 보기" + (set.done ? ", 완료" : ""))
-                    .accessibilityAddTraits(isShown ? .isSelected : [])
+                    Button { store.edit { $0.addSet(to: position.exercise) } } label: { chip("+ 세트", isDone: false) }
+                        .accessibilityLabel("세트 추가")
                 }
-                Button { store.edit { $0.addSet(to: position.exercise) } } label: { chip("+ 세트", isDone: false) }
-                    .accessibilityLabel("세트 추가")
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
+            .onAppear { proxy.scrollTo(position.set, anchor: .center) }
+            .onChange(of: position) { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(position.set, anchor: .center) } }
         }
     }
 

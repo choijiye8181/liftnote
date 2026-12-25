@@ -264,6 +264,7 @@ struct ExercisePicker: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, picked.isEmpty ? 0 : 90)
             }
+            .modifier(StartsAtTop(filter: filter, query: query))
             .scrollDismissesKeyboard(.immediately)
         }
         .floatingBar { if !picked.isEmpty { pickedBar } }

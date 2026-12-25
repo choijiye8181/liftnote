@@ -160,6 +160,20 @@ struct Chips<Value: Hashable>: View {
     }
 }
 
+/// 부위를 고르거나 찾는 말을 바꾸면 내려 둔 목록을 맨 위로 올려, 첫 운동부터 보이게 한다.
+struct StartsAtTop: ViewModifier {
+    let filter: BodyPart?
+    let query: String
+    @State private var place = ScrollPosition(edge: .top)
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($place)
+            .onChange(of: filter) { place.scrollTo(edge: .top) }
+            .onChange(of: query) { place.scrollTo(edge: .top) }
+    }
+}
+
 /// 휴식 남은 시간. 0에서 멈춘다.
 struct RestCountdown: View {
     let workout: Workout

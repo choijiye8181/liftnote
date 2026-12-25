@@ -994,7 +994,9 @@ final class SwipeTests: XCTestCase {
     /// 다시 나타난 화면을 맨 위까지 올려 본다. 맨 위 버튼이 처음 자리로 돌아오지 않으면 어디서 멈췄는지 알려 준다.
     /// `sideways`면 옆으로 미는 줄을 첫 항목까지 되돌려 본다.
     private func stuck(_ button: XCUIElement, _ top: CGFloat, _ step: String, in app: XCUIApplication, sideways: Bool = false) -> String? {
-        guard button.waitForExistence(timeout: 20) else { return "\(step): 맨 위 버튼이 없음" }
+        // 긴 목록은 보이는 줄만 있으므로 맨 위 줄이 없으면 올려 보고 찾는다.
+        if !button.waitForExistence(timeout: 20) { for _ in 0..<4 where !button.exists { app.swipeDown() } }
+        guard button.exists else { return "\(step): 맨 위 버튼이 없음" }
         Thread.sleep(forTimeInterval: 2)
         func place() -> CGFloat { sideways ? button.frame.minX : button.frame.minY }
         var places = [place()]
@@ -1194,8 +1196,8 @@ final class SwipeTests: XCTestCase {
         XCTAssertEqual(problems, [])
     }
 
-    /// 목록을 내린 채 부위를 골랐다가 전체로 돌아와도 맨 위까지 올릴 수 있다.
-    func testFilteringScrolledListKeepsTopReachable() {
+    /// 목록을 내린 채 부위를 고르면 그 부위의 첫 운동부터 보이고, 그 뒤에도 맨 위까지 올릴 수 있다.
+    func testFilteringScrolledListStartsAtTop() {
         var problems: [String] = []
         for (demo, name) in [("exercises", "케이블 킥백 수정"), ("picker", "가슴 · 삼두, 4종목")] {
             let app = launch(demo, ["-narrow", "YES"])
@@ -1205,20 +1207,52 @@ final class SwipeTests: XCTestCase {
             let top = first.frame.minY
             app.buttons["가슴"].firstMatch.tap()
             XCTAssertTrue(first.waitForNonExistence(timeout: 20))
+            XCTAssertTrue(bench.waitForExistence(timeout: 20))
             Thread.sleep(forTimeInterval: 1)
             let benchTop = bench.frame.minY
             app.buttons["전체"].firstMatch.tap()
             XCTAssertTrue(first.waitForExistence(timeout: 20))
-            app.swipeUp()
-            app.swipeUp()
-            app.buttons["가슴"].firstMatch.tap()
-            if let problem = stuck(bench, benchTop, "\(demo) 가슴", in: app) { problems.append(problem) }
-            app.swipeUp()
-            app.buttons["전체"].firstMatch.tap()
-            if let problem = stuck(first, top, "\(demo) 전체", in: app) { problems.append(problem) }
+            for (part, button, place) in [("가슴", bench, benchTop), ("전체", first, top)] {
+                let step = "\(demo) \(part)"
+                app.swipeUp()
+                app.swipeUp()
+                app.buttons[part].firstMatch.tap()
+                Thread.sleep(forTimeInterval: 3)
+                let now = button.exists ? button.frame.minY : .infinity
+                print("Test Case 확인용 \(step): 처음 \(place), 고른 뒤 \(now)")
+                if abs(now - place) > 2 { problems.append("\(step): \(place)에 있던 첫 운동이 \(now)") }
+                app.swipeUp()
+                if let problem = stuck(button, place, step, in: app) { problems.append(problem) }
+            }
             app.terminate()
         }
         XCTAssertEqual(problems, [])
+    }
+
+    /// 크게 보기에서 세트가 많아도 지금 세트가 세트 줄에 보인다.
+    func testBigViewKeepsCurrentSetInSight() {
+        let app = launch("big", ["-narrow", "YES"])
+        func check(_ set: Int, line: UInt = #line) {
+            let chip = app.buttons["\(set)세트 보기"].firstMatch
+            XCTAssertTrue(chip.waitForExistence(timeout: 20), "\(set)세트", line: line)
+            Thread.sleep(forTimeInterval: 1.5)
+            print("Test Case 확인용 \(set)세트 \(chip.frame)")
+            XCTAssertTrue(chip.frame.minX >= 0 && chip.frame.maxX <= 320, "\(set)세트가 화면 밖 \(chip.frame)", line: line)
+        }
+        func complete() {
+            app.buttons["세트 완료"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["팝업 휴식 종료"].waitForExistence(timeout: 20))
+            app.buttons["팝업 휴식 종료"].tap()
+        }
+        check(3)
+        for _ in 0..<2 { app.buttons["세트 추가"].firstMatch.tap() }
+        for set in 4...5 {
+            complete()
+            check(set)
+        }
+        // 다음 종목은 첫 세트부터 보인다.
+        complete()
+        check(1)
     }
 
     /// 운동 목록을 내린 채 나갔다가 돌아와도 맨 위의 뒤로와 종료까지 올릴 수 있다.

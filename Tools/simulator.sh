@@ -7,6 +7,16 @@ import json, re, sys
 devices = json.load(sys.stdin)['devices']
 versions = sorted((k for k in devices if 'iOS' in k), key=lambda k: [int(n) for n in re.findall(r'\d+', k)], reverse=True)
 print([d['udid'] for k in versions for d in devices[k] if d['name'].startswith('iPhone')][0])")
-xcrun simctl boot "$ID" >&2
-xcrun simctl bootstatus "$ID" -b >&2
+# 켜기가 가끔 끝나지 않는다. 12분이 지나면 끄고 다시 켠다.
+for TRY in 1 2 3; do
+    xcrun simctl boot "$ID" >&2 || true
+    xcrun simctl bootstatus "$ID" -b >&2 &
+    BOOT=$!
+    for _ in $(seq 72); do kill -0 $BOOT 2>/dev/null || break; sleep 10; done
+    if ! kill -0 $BOOT 2>/dev/null; then wait $BOOT && break || continue; fi
+    echo "시뮬레이터가 켜지지 않아 다시 켬 ($TRY)" >&2
+    kill -9 $BOOT || true
+    killall -9 com.apple.CoreSimulator.CoreSimulatorService >&2 || true
+    sleep 5
+done
 echo "$ID"
