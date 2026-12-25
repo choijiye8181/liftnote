@@ -568,14 +568,15 @@ final class SwipeTests: XCTestCase {
         start.tap()
         let setting = app.buttons["휴식 시간 설정"]
         XCTAssertTrue(setting.waitForExistence(timeout: 10))
-        let usable = expectation(for: NSPredicate { _, _ in self.isUsable(setting) }, evaluatedWith: nil)
-        if XCTWaiter.wait(for: [usable], timeout: 20) != .completed {
-            let buttons = ["−10초", "+10초", "닫기"].map { "\($0) \(app.buttons[$0].isHittable)" }
-            let texts = app.staticTexts.allElementsBoundByIndex.prefix(12).map { "\($0.label) \($0.frame)" }
-            setting.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            let opens = app.buttons["완료"].waitForExistence(timeout: 10)
-            XCTFail("톱니를 누를 수 없음 \(setting.frame), 자리를 누르면 열림 \(opens) | " + (buttons + texts).joined(separator: " | "))
+        let opened = Date()
+        while !isUsable(setting), setting.exists, Date().timeIntervalSince(opened) < 40 { Thread.sleep(forTimeInterval: 0.5) }
+        let waited = Int(Date().timeIntervalSince(opened))
+        if !isUsable(setting) {
+            // 서버가 느려 휴식이 먼저 끝났는지, 떠 있는데도 눌리지 않는지 구별한다.
+            let shown = app.staticTexts.allElementsBoundByIndex.prefix(12).map(\.label) + app.buttons.allElementsBoundByIndex.prefix(20).map(\.label)
+            return XCTFail("톱니를 누를 수 없음, \(waited)초 기다림, 있음 \(setting.exists) | " + shown.joined(separator: " | "))
         }
+        print("error: GEAR 누를 수 있기까지 \(waited)초")
         setting.tap()
         let done = app.buttons["완료"]
         XCTAssertTrue(done.waitForExistence(timeout: 10))
