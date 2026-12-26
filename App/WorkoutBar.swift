@@ -60,7 +60,7 @@ struct WorkoutBar: View {
     let workout: Workout
     /// 운동 화면 밖에서는 위쪽에 운동 시간과 종료가 없어 여기에 보이고, 운동으로 돌아가는 줄도 있다.
     var showsClock = false
-    /// 메뉴에서 목록을 내려 한 줄로 작아졌는지
+    /// 메뉴에서 목록을 내려 원으로 작아졌는지
     var isSmall = false
     /// 크게 보기에는 화면에 큰 완료 버튼이 있어 여기서는 뺀다.
     var completesSet = true
@@ -68,7 +68,7 @@ struct WorkoutBar: View {
     var body: some View {
         let isMenu = showsClock
         let space: CoordinateSpace = isMenu ? .global : .named(Place.screenSpace)
-        Group {
+        ZStack {
             if let day = workout.plannedFor, workout.isAhead(of: Date()) {
                 Button(korean(day, "M월 d일 계획 저장")) {
                     withAnimation(.easeOut(duration: 0.25)) { store.savePlan() }
@@ -77,19 +77,61 @@ struct WorkoutBar: View {
                 .disabled(workout.exercises.isEmpty)
                 .opacity(workout.exercises.isEmpty ? 0.4 : 1)
                 .modifier(Edges())
+            } else if isSmall {
+                circle.transition(.opacity)
             } else {
                 VStack(spacing: 0) {
                     if showsClock { returnRow }
-                    if !isSmall { controls.modifier(Edges()).transition(.opacity) }
+                    controls.modifier(Edges())
                 }
+                // 원으로 줄어드는 동안 글자가 눌려 보이지 않게 먼저 사라진다.
+                .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.12))))
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: isSmall ? 22 : 28))
-        .glass(RoundedRectangle(cornerRadius: isSmall ? 22 : 28))
+        .frame(maxHeight: isSmall ? Self.circleSize : nil)
+        .clipShape(RoundedRectangle(cornerRadius: isSmall ? Self.circleSize / 2 : 28))
+        .glass(RoundedRectangle(cornerRadius: isSmall ? Self.circleSize / 2 : 28))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: space) } action: {
             if isMenu { Place.menuBar = $0 } else { Place.screenBar = $0.offsetBy(dx: Place.origin.x, dy: Place.origin.y) }
         }
-        .padding(.horizontal, 12)
+        // 메뉴에서는 메뉴 단추들과 함께 자리를 잡는다.
+        .padding(.horizontal, isMenu ? 0 : 12)
+    }
+
+    static let circleSize: CGFloat = 60
+
+    /// 메뉴 왼쪽에 작아진 모습. 쉬는 중이면 남은 시간과 그만큼 줄어드는 테두리가, 아니면 진행시간이 보인다. 누르면 원래 크기로 돌아온다.
+    private var circle: some View {
+        Button { BarShrink.shared.set(false) } label: {
+            ZStack {
+                LiveBackground()
+                if let start = workout.restStartedAt, let end = workout.restEndsAt, start < end {
+                    TimelineView(.periodic(from: end.addingTimeInterval(-7200), by: 1)) { context in
+                        let left = end.timeIntervalSince(context.date) / end.timeIntervalSince(start)
+                        Circle().inset(by: 2.5).stroke(Color.onLive.opacity(0.15), lineWidth: 5)
+                        Circle().inset(by: 2.5).trim(from: 0, to: min(1, max(0, left)))
+                            .stroke(Color.onLive, lineWidth: 5).rotationEffect(.degrees(-90))
+                    }
+                    time("휴식") { RestCountdown(workout: workout).font(.system(size: 16, weight: .black)) }
+                } else {
+                    time(workout.isRunning ? "운동" : "멈춤") { ClockText(workout: workout, font: .system(size: 16), color: .onLive) }
+                }
+            }
+            .frame(width: Self.circleSize, height: Self.circleSize)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("운동으로 돌아가기")
+    }
+
+    private func time(_ title: String, @ViewBuilder _ number: () -> some View) -> some View {
+        VStack(spacing: 0) {
+            Text(title).font(.system(size: 11, weight: .semibold))
+            number()
+        }
+        .lineLimit(1).minimumScaleFactor(0.6)
+        .foregroundStyle(Color.onLive)
+        .padding(.horizontal, 7)
     }
 
     private struct Edges: ViewModifier {
@@ -127,46 +169,33 @@ struct WorkoutBar: View {
     }
 
     /// 진행 중인 운동과 진행시간. 형광색이라 어느 메뉴에서나 눈에 띄고, 어디를 눌러도 운동 화면으로 돌아간다.
-    /// 작아졌을 때는 휴식 시간도 이 줄에 보이고, 누르면 먼저 원래 크기로 돌아온다.
     private var returnRow: some View {
         let next = workout.next.map { (set: $0.set + 1, exercise: workout.exercises[$0.exercise]) }
         return Button {
-            if isSmall { BarShrink.shared.set(false) } else { WorkoutMotion.shared.returnToWorkout() }
+            WorkoutMotion.shared.returnToWorkout()
         } label: {
-            HStack(spacing: isSmall ? 8 : 10) {
-                if let next { FigureView(exercise: next.exercise.name, size: isSmall ? 28 : 40).modifier(FlyPoint(flyer: .figure, isLarge: false)) }
+            HStack(spacing: 10) {
+                if let next { FigureView(exercise: next.exercise.name, size: 40).modifier(FlyPoint(flyer: .figure, isLarge: false)) }
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
-                        Text("진행중 운동").font(isSmall ? .subheadline.weight(.bold) : .headline)
+                        Text("진행중 운동").font(.headline)
                         Image(systemName: "chevron.right").font(.caption.weight(.bold))
                     }
-                    if !isSmall {
-                        Text(next.map { "\($0.exercise.name) \($0.set) / \($0.exercise.sets.count)" } ?? workout.name).font(.subheadline)
-                            .transition(.opacity)
-                    }
+                    Text(next.map { "\($0.exercise.name) \($0.set) / \($0.exercise.sets.count)" } ?? workout.name).font(.subheadline)
                 }
                 .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
-                if isSmall, workout.restEndsAt != nil {
-                    HStack(spacing: 4) {
-                        Text("휴식").font(.footnote)
-                        RestCountdown(workout: workout).font(.subheadline.weight(.bold))
-                    }
-                    .fixedSize()
-                    .transition(.opacity)
-                }
                 VStack(alignment: .trailing, spacing: 1) {
-                    if !isSmall { Text(workout.isRunning ? "진행시간" : "멈춤").font(.caption).transition(.opacity) }
-                    ClockText(workout: workout, font: isSmall ? .subheadline : .title3, color: .onLive)
-                        .modifier(FlyPoint(flyer: .clock, isLarge: false))
+                    Text(workout.isRunning ? "진행시간" : "멈춤").font(.caption)
+                    ClockText(workout: workout, color: .onLive).modifier(FlyPoint(flyer: .clock, isLarge: false))
                 }
                 .fixedSize()
             }
             .foregroundStyle(Color.onLive)
-            .padding(.leading, isSmall ? 10 : 14)
-            .padding(.trailing, isSmall ? 14 : 18)
-            .padding(.vertical, isSmall ? 4 : 8)
-            .frame(maxWidth: .infinity, minHeight: isSmall ? 44 : 64)
+            .padding(.leading, 14)
+            .padding(.trailing, 18)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 64)
             .background { LiveBackground() }
             .contentShape(Rectangle())
         }

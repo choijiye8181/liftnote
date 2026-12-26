@@ -453,15 +453,19 @@ final class SwipeTests: XCTestCase {
             let resume = app.buttons["운동으로 돌아가기"], finish = app.buttons["운동 종료"], tab = app.buttons["설정"]
             XCTAssertTrue(finish.waitForExistence(timeout: 30))
             Thread.sleep(forTimeInterval: 2)
-            let big = resume.frame.height, bigTab = tab.frame.height
+            let big = resume.frame, bigTab = tab.frame
             app.buttons["분석"].tap()
             assertSelected("분석", in: app)
             app.swipeUp()
             XCTAssertTrue(finish.waitForNonExistence(timeout: 10), "내려도 작아지지 않음")
             Thread.sleep(forTimeInterval: 1)
-            print("Test Case 확인용 바 \(effects): 큰 줄 \(big) 작은 줄 \(resume.frame.height), 메뉴 \(bigTab) → \(tab.frame.height)")
-            XCTAssertLessThan(resume.frame.height, big - 10)
-            XCTAssertLessThan(tab.frame.height, bigTab - 10)
+            print("Test Case 확인용 바 \(effects): 큰 줄 \(big) 원 \(resume.frame), 메뉴 \(bigTab) → \(tab.frame)")
+            // 메뉴 왼쪽에 나란히 놓인 원이 된다.
+            XCTAssertEqual(resume.frame.width, 60, accuracy: 1)
+            XCTAssertEqual(resume.frame.height, 60, accuracy: 1)
+            XCTAssertEqual(resume.frame.midY, tab.frame.midY, accuracy: 1)
+            XCTAssertLessThan(resume.frame.maxX, app.buttons["캘린더"].frame.minX)
+            XCTAssertLessThan(tab.frame.width, bigTab.width - 8)
             // 끝까지 내린 채로 두면 그대로 작다.
             for _ in 0..<6 { app.swipeUp(velocity: .fast) }
             for _ in 0..<5 {
@@ -472,7 +476,7 @@ final class SwipeTests: XCTestCase {
             XCTAssertTrue(finish.waitForExistence(timeout: 10), "올려도 커지지 않음")
             app.swipeUp()
             XCTAssertTrue(finish.waitForNonExistence(timeout: 10))
-            // 작은 바는 한 번 누르면 커지고, 한 번 더 누르면 운동으로 간다.
+            // 원은 한 번 누르면 커지고, 한 번 더 누르면 운동으로 간다.
             resume.tap()
             XCTAssertTrue(finish.waitForExistence(timeout: 10))
             Thread.sleep(forTimeInterval: 1)
@@ -488,7 +492,7 @@ final class SwipeTests: XCTestCase {
             app.buttons["뒤로"].tap()
             XCTAssertTrue(finish.waitForExistence(timeout: 10))
             Thread.sleep(forTimeInterval: 1)
-            XCTAssertEqual(resume.frame.height, big, accuracy: 1)
+            XCTAssertEqual(resume.frame, big)
             app.terminate()
         }
     }

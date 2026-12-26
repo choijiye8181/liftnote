@@ -182,9 +182,11 @@ struct RootView: View {
         .accessibilityHidden(isWorkoutVisible)
         .floatingBar {
             ShrinkReader { isSmall in
-                VStack(spacing: isSmall ? 6 : 8) {
-                    if let workout = store.workout, !isWorkoutVisible || motion.spot == .bar { WorkoutBar(workout: workout, showsClock: true, isSmall: isSmall).id(accent).modifier(barFade).modifier(dockFade).accessibilityHidden(store.isRestOpen) }
-                    tabs(isSmall)
+                let isShown = store.workout != nil && (!isWorkoutVisible || motion.spot == .bar)
+                let hasCircle = isSmall && isShown && store.workout?.isAhead(of: Date()) == false
+                MenuBarLayout(isSmall: isSmall, hasCircle: hasCircle) {
+                    if let workout = store.workout, !isWorkoutVisible || motion.spot == .bar { WorkoutBar(workout: workout, showsClock: true, isSmall: hasCircle).id(accent).modifier(barFade).modifier(dockFade).accessibilityHidden(store.isRestOpen) }
+                    tabs(isSmall, height: !isSmall ? 56 : hasCircle ? WorkoutBar.circleSize - 8 : 36)
                 }
                 .modifier(BarMeasure(height: $menuHeight, isMenu: true))
             }
@@ -212,7 +214,7 @@ struct RootView: View {
     }
 
     /// 작아지면 그림만 남는다. 작아진 채로도 바로 다른 메뉴로 갈 수 있다.
-    private func tabs(_ isSmall: Bool) -> some View {
+    private func tabs(_ isSmall: Bool, height: CGFloat) -> some View {
         HStack(spacing: 0) {
             ForEach(WorkoutStore.Tab.allCases, id: \.self) { tab in
                 Button {
@@ -225,7 +227,7 @@ struct RootView: View {
                         if !isSmall { Text(tab.rawValue).font(.caption2.weight(menu.tab == tab ? .bold : .medium)).transition(.opacity) }
                     }
                     .foregroundStyle(menu.tab == tab ? Color.link : Color.muted)
-                    .frame(maxWidth: .infinity, minHeight: isSmall ? 36 : 56)
+                    .frame(maxWidth: .infinity, minHeight: height)
                     .background(menu.tab == tab ? Color.ink.opacity(0.1) : .clear, in: Capsule())
                     .contentShape(Rectangle())
                 }
@@ -237,8 +239,6 @@ struct RootView: View {
         .buttonStyle(.plain)
         .padding(4)
         .glass(Capsule())
-        .frame(maxWidth: isSmall ? 220 : .infinity)
-        .padding(.horizontal, 16)
     }
 }
 
