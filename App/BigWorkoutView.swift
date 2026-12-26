@@ -46,7 +46,9 @@ struct BigWorkoutView: View {
         // 세트를 지우거나 종목 순서가 바뀌면 위치가 다른 세트를 가리키므로 놓는다.
         .onChange(of: workout.exercises.map { [$0.name, "\($0.sets.count)"] }) { picked = nil }
         .modifier(MemoAlert(name: $memoName))
-        .sheet(isPresented: $isPicking) { ExercisePicker(showsRoutines: true) { store.addExercises($0) } }
+        .sheet(isPresented: $isPicking) {
+            ExercisePicker(taken: Set(workout.exercises.map(\.name)), showsRoutines: true) { store.addExercises($0) }
+        }
         .sheet(item: $historyOf) { ExerciseHistoryView(name: $0.name) }
     }
 

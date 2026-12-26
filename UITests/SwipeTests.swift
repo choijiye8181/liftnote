@@ -46,6 +46,36 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["고블릿 스쿼트 휴식 시간 1:30"].waitForExistence(timeout: 5))
     }
 
+    /// 이미 있는 운동은 추가할 수 없고, 루틴을 고르면 없는 운동만 들어간다.
+    func testExerciseAlreadyInListCannotBeAdded() {
+        let app = launch("picker")
+        func routine(_ start: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+        }
+        let same = routine("가슴 · 삼두, "), mixed = routine("전신, ")
+        XCTAssertTrue(same.waitForExistence(timeout: 20))
+        XCTAssertFalse(same.isEnabled)
+        for _ in 0..<4 where !isUsable(mixed) {
+            same.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).press(forDuration: 0.05, thenDragTo: same.coordinate(withNormalizedOffset: CGVector(dx: -0.2, dy: 0.5)))
+            Thread.sleep(forTimeInterval: 1)
+        }
+        mixed.tap()
+        // 전신 여섯 종목 가운데 벤치프레스는 이미 있다.
+        let add = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "운동 [0-9]+개 추가하기")).firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 20))
+        print("Test Case 확인용 루틴 추가: \(add.label)")
+        XCTAssertNotEqual(add.label, "운동 6개 추가하기")
+        mixed.tap()
+        XCTAssertTrue(add.waitForNonExistence(timeout: 20))
+        let search = app.textFields["운동 검색"]
+        search.tap()
+        search.typeText("덤벨 플라이")
+        let taken = app.buttons["덤벨 플라이"].firstMatch
+        XCTAssertTrue(taken.waitForExistence(timeout: 20))
+        XCTAssertFalse(taken.isEnabled)
+        XCTAssertEqual(taken.value as? String, "이미 있음")
+    }
+
     /// 종목 순서를 더 보기 버튼의 위아래 위치로 확인한다.
     func testLongPressDragReordersExercises() {
         let app = launch("workout")

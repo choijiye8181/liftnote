@@ -315,12 +315,15 @@ struct ExercisePicker: View {
     }
 
     private func routineCard(_ routine: Routine) -> some View {
-        let isPicked = !routine.exercises.isEmpty && routine.exercises.allSatisfy(picked.contains)
+        // 이미 목록에 있는 운동은 빼고 고른다.
+        let new = routine.exercises.filter { !taken.contains($0) }
+        let isPicked = !new.isEmpty && new.allSatisfy(picked.contains)
+        let isTaken = new.isEmpty && !routine.exercises.isEmpty
         return Button {
             if isPicked {
                 picked.removeAll(where: routine.exercises.contains)
             } else {
-                for name in routine.exercises where !picked.contains(name) { picked.append(name) }
+                for name in new where !picked.contains(name) { picked.append(name) }
             }
         } label: {
             VStack(alignment: .leading, spacing: 8) {
@@ -329,7 +332,7 @@ struct ExercisePicker: View {
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(routine.name).font(.subheadline.weight(.bold)).lineLimit(1)
-                    Text("\(routine.exercises.count)종목").font(.caption).foregroundStyle(Color.muted)
+                    Text(isTaken ? "이미 있음" : "\(routine.exercises.count)종목").font(.caption).foregroundStyle(Color.muted)
                 }
             }
             .padding(12)
@@ -338,6 +341,7 @@ struct ExercisePicker: View {
             .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(isPicked ? Color.accentText : .clear, lineWidth: 2) }
         }
         .buttonStyle(.plain)
+        .disabled(isTaken)
         .accessibilityLabel("\(routine.name), \(routine.exercises.count)종목")
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }

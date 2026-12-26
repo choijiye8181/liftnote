@@ -213,7 +213,7 @@ struct WorkoutView: View {
         }
         .modifier(MemoAlert(name: $memoName))
         .sheet(isPresented: $isPicking) {
-            ExercisePicker(showsRoutines: true) { add($0) }
+            ExercisePicker(taken: Set(workout.exercises.map(\.name)), showsRoutines: true) { add($0) }
         }
         .sheet(item: $replacing) { exercise in
             ExercisePicker(replacing: exercise.name, taken: Set(workout.exercises.map(\.name))) { names in
