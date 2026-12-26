@@ -189,6 +189,8 @@ struct ExercisePicker: View {
     @EnvironmentObject private var store: WorkoutStore
     @Environment(\.dismiss) private var dismiss
     var replacing: String?
+    /// 이미 목록에 있어 고를 수 없는 운동
+    var taken: Set<String> = []
     /// 저장한 루틴도 함께 보이고, 고르면 그 종목들이 한꺼번에 선택된다.
     var showsRoutines = false
     let onPick: ([String]) -> Void
@@ -344,18 +346,24 @@ struct ExercisePicker: View {
     private func optionRow(_ name: String, _ last: (date: Date, set: WorkoutSet)?) -> some View {
         let order = picked.firstIndex(of: name)
         let detail = last.map(ExerciseRow<EmptyView>.detail)
+        let isTaken = taken.contains(name)
         return Button { toggle(name) } label: {
             ExerciseRow(name: name, detail: detail) {
-                Text(order.map { "\($0 + 1)" } ?? "")
-                    .font(.subheadline.weight(.black)).foregroundStyle(Color.onAccent)
-                    .frame(width: 30, height: 30)
-                    .background(order == nil ? Color.clear : Color.accentFill, in: Circle())
-                    .overlay { Circle().strokeBorder(order == nil ? Color.muted : .clear, lineWidth: 2) }
+                if isTaken {
+                    Text("이미 있음").font(.footnote.weight(.bold)).foregroundStyle(Color.muted).fixedSize()
+                } else {
+                    Text(order.map { "\($0 + 1)" } ?? "")
+                        .font(.subheadline.weight(.black)).foregroundStyle(Color.onAccent)
+                        .frame(width: 30, height: 30)
+                        .background(order == nil ? Color.clear : Color.accentFill, in: Circle())
+                        .overlay { Circle().strokeBorder(order == nil ? Color.muted : .clear, lineWidth: 2) }
+                }
             }
         }
         .buttonStyle(.plain)
+        .disabled(isTaken)
         .accessibilityLabel(name)
-        .accessibilityValue(detail ?? "")
+        .accessibilityValue(isTaken ? "이미 있음" : detail ?? "")
         .accessibilityAddTraits(order != nil ? .isSelected : [])
     }
 

@@ -220,7 +220,7 @@ final class WorkoutStore: ObservableObject {
         edit { $0.exercises += new }
     }
 
-    /// 새로 넣은 종목을 돌려준다. 같은 운동이 이미 있을 수 있어 이름으로는 찾지 못한다.
+    /// 새로 넣은 종목을 돌려준다.
     func replaceExercise(_ id: UUID, with name: String) -> Exercise {
         let new = library.newExercise(name)
         edit { $0.replaceExercise(id, with: new) }
@@ -631,7 +631,7 @@ extension WorkoutStore {
             workout?.run(at: Date(timeIntervalSinceNow: -1504))
             while let next = workout?.next { workout?.complete(next, at: Date()) }
         }
-        if ["workout", "keypad", "rest", "remind", "main", "picker", "maker", "swiped", "reorder", "resting", "history", "fill"].contains(screen) {
+        if ["workout", "keypad", "rest", "remind", "main", "picker", "maker", "swiped", "reorder", "resting", "history", "fill", "replace"].contains(screen) {
             showsWorkout = screen != "main"
             var w = library.newWorkout(name: "가슴 · 삼두", exercises: library.routines[0].exercises)
             w.run(at: Date(timeIntervalSinceNow: -2535))

@@ -216,7 +216,7 @@ struct WorkoutView: View {
             ExercisePicker(showsRoutines: true) { add($0) }
         }
         .sheet(item: $replacing) { exercise in
-            ExercisePicker(replacing: exercise.name) { names in
+            ExercisePicker(replacing: exercise.name, taken: Set(workout.exercises.map(\.name))) { names in
                 guard let name = names.first else { return }
                 open(store.replaceExercise(exercise.id, with: name))
             }
@@ -226,7 +226,11 @@ struct WorkoutView: View {
         .sheet(isPresented: $isFilling) { PastFillView(workout: workout) }
         .sheet(item: $historyOf) { ExerciseHistoryView(name: $0.name) }
         #if DEBUG
-        .onAppear { if UserDefaults.standard.string(forKey: "demo") == "history" { historyOf = workout.exercises.first } }
+        .onAppear {
+            let demo = UserDefaults.standard.string(forKey: "demo")
+            if demo == "history" { historyOf = workout.exercises.first }
+            if demo == "replace" { replacing = workout.exercises.first }
+        }
         #endif
         .alert("루틴으로 저장", isPresented: $isSavingRoutine) {
             TextField("루틴 이름", text: $routineName)

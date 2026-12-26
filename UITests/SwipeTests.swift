@@ -192,8 +192,8 @@ final class SwipeTests: XCTestCase {
         XCTAssertFalse(menu.exists)
     }
 
-    /// 뒤에 이미 있는 운동으로 교체해도 새로 넣은 카드가 펼쳐진다.
-    func testReplacingWithExerciseAlreadyInListOpensNewCard() {
+    /// 목록에 이미 있는 운동으로는 교체할 수 없다.
+    func testExerciseAlreadyInListCannotReplace() {
         let app = launch("workout")
         let closed = app.buttons["인클라인 벤치프레스 펼치기"]
         XCTAssertTrue(closed.waitForExistence(timeout: 20))
@@ -206,14 +206,12 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 20))
         search.tap()
         search.typeText("덤벨 플라이")
-        app.buttons["덤벨 플라이"].firstMatch.tap()
-        app.buttons["운동 교체하기"].tap()
-        let new = app.buttons["덤벨 플라이 더 보기"].firstMatch, old = app.buttons["덤벨 플라이 펼치기"].firstMatch
-        XCTAssertTrue(new.waitForExistence(timeout: 20))
-        XCTAssertTrue(old.waitForExistence(timeout: 20))
-        Thread.sleep(forTimeInterval: 1)
-        print("Test Case 확인용 펼친 카드 \(new.frame.minY), 원래 있던 카드 \(old.frame.minY)")
-        XCTAssertLessThan(new.frame.minY, old.frame.minY, "새로 넣은 카드가 아니라 원래 있던 카드가 펼쳐짐")
+        let taken = app.buttons["덤벨 플라이"].firstMatch
+        XCTAssertTrue(taken.waitForExistence(timeout: 20))
+        XCTAssertFalse(taken.isEnabled)
+        XCTAssertEqual(taken.value as? String, "이미 있음")
+        taken.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertFalse(app.buttons["운동 교체하기"].waitForExistence(timeout: 3))
     }
 
     /// 앞 종목을 건너뛰고 하던 종목을 교체하면, 건너뛴 종목이 아니라 새 종목을 이어서 한다.
