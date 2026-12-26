@@ -37,6 +37,7 @@ extension Color {
 
     /// 메뉴 위에서 진행중인 운동을 알리는 형광색과 그 위의 글자. 밝은 화면과 어두운 화면이 같다.
     static let live = adaptive(0xC6F432, dark: 0xC6F432)
+    static let liveFaded = adaptive(0xEEF8C9, dark: 0xEEF8C9)
     static let onLive = adaptive(0x1B2406, dark: 0x1B2406)
 
     static let page = adaptive(0xDDE0E5, dark: 0x1F252B)

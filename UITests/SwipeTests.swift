@@ -5,7 +5,7 @@ final class SwipeTests: XCTestCase {
     private func launch(_ demo: String, _ options: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", demo] + options
+        app.launchArguments = ["-demo", demo] + (options.contains("-breathes") ? [] : ["-breathes", "NO"]) + options
         app.launch()
         return app
     }
@@ -491,6 +491,34 @@ final class SwipeTests: XCTestCase {
             XCTAssertEqual(resume.frame.height, big, accuracy: 1)
             app.terminate()
         }
+    }
+
+    /// 진행중 운동 줄의 형광색이 옅어졌다 돌아오고, 움직임 효과를 끄면 가만히 있는다.
+    func testLiveRowBreathes() {
+        /// 줄 왼쪽 위 빈 곳의 파란색 값(0~255)을 여러 번 잰다. 라임색은 50, 옅을 때는 190쯤이다.
+        func blues(_ effects: String) -> [Int] {
+            let app = launch("main", ["-breathes", "YES", "-motionEffects", effects])
+            let row = app.buttons["운동으로 돌아가기"]
+            XCTAssertTrue(row.waitForExistence(timeout: 60))
+            Thread.sleep(forTimeInterval: 2)
+            let frame = row.frame
+            let values = (0..<20).map { _ -> Int in
+                Thread.sleep(forTimeInterval: 0.13)
+                let picture = XCUIScreen.main.screenshot().image
+                let scale = CGFloat(picture.cgImage!.width) / app.frame.width
+                let spot = picture.cgImage!.cropping(to: CGRect(x: frame.midX * scale, y: (frame.minY + 3) * scale, width: 4, height: 4))!
+                var pixel = [UInt8](repeating: 0, count: 4)
+                CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(spot, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+                return Int(pixel[2])
+            }
+            app.terminate()
+            return values
+        }
+        let moving = blues("YES"), still = blues("NO")
+        print("Test Case 확인용 숨쉬기 켬 \(moving) 끔 \(still)")
+        XCTAssertGreaterThan(moving.max()! - moving.min()!, 60)
+        XCTAssertLessThan(still.max()! - still.min()!, 5)
     }
 
     /// 운동 화면의 완료 바는 내려도 작아지지 않는다.
@@ -1180,7 +1208,7 @@ final class SwipeTests: XCTestCase {
     private func launchReal() -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-narrow", "YES"]
+        app.launchArguments = ["-narrow", "YES", "-breathes", "NO"]
         app.launch()
         return app
     }

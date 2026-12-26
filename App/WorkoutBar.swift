@@ -167,7 +167,7 @@ struct WorkoutBar: View {
             .padding(.trailing, isSmall ? 14 : 18)
             .padding(.vertical, isSmall ? 4 : 8)
             .frame(maxWidth: .infinity, minHeight: isSmall ? 44 : 64)
-            .background(Color.live)
+            .background { LiveBackground() }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

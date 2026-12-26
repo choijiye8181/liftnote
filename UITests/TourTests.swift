@@ -15,7 +15,7 @@ final class TourTests: XCTestCase {
         // 작업에서 고른 화면 모드와 폭. TEST_RUNNER_를 붙여 넘긴 값이 여기로 온다.
         let options = ProcessInfo.processInfo.environment
         app.launchArguments = ["-demo", demo, "-appearance", options["TOUR_APPEARANCE"] ?? "어둡게", "-narrow", options["TOUR_NARROW"] ?? "NO",
-                               "-darkAccent", options["TOUR_ACCENT"] ?? "blue", "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"] + extra
+                               "-darkAccent", options["TOUR_ACCENT"] ?? "blue", "-breathes", "NO", "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"] + extra
         app.launch()
         _ = app.buttons.firstMatch.waitForExistence(timeout: 20)
         Thread.sleep(forTimeInterval: 7)

@@ -86,3 +86,47 @@ struct ShrinkReader<Content: View>: View {
 
     var body: some View { content(shrink.isSmall) }
 }
+
+/// 진행중 운동 줄의 형광 바탕. 2초마다 옅어졌다 돌아온다. ‘움직임 효과’를 끄면 멈춘다.
+struct LiveBackground: View {
+    @AppStorage(WorkoutMotion.key) private var moves = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        #if DEBUG
+        // 끝나지 않는 움직임이 있으면 화면 시험이 누를 때마다 기다려서, 시험에서는 필요할 때만 켠다.
+        let isAllowed = UserDefaults.standard.string(forKey: "breathes") != "NO"
+        #else
+        let isAllowed = true
+        #endif
+        Color.live.overlay { Breath(isOn: moves && !reduceMotion && isAllowed) }
+    }
+}
+
+/// 옅은 색을 천천히 덮었다 걷는다. 앱이 화면을 다시 그리지 않고 시스템이 움직이게 해 배터리를 아낀다.
+private struct Breath: UIViewRepresentable {
+    let isOn: Bool
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = UIColor(Color.liveFaded)
+        view.layer.opacity = 0
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        guard isOn else { return view.layer.removeAnimation(forKey: "breath") }
+        guard view.layer.animation(forKey: "breath") == nil else { return }
+        let breath = CABasicAnimation(keyPath: "opacity")
+        breath.fromValue = 0
+        breath.toValue = 0.9
+        breath.duration = 1
+        breath.autoreverses = true
+        breath.repeatCount = .infinity
+        breath.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        // 다른 앱에 다녀와도 이어서 움직인다.
+        breath.isRemovedOnCompletion = false
+        view.layer.add(breath, forKey: "breath")
+    }
+}
