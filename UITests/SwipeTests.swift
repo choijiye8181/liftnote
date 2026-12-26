@@ -312,8 +312,35 @@ final class SwipeTests: XCTestCase {
     func testClosingSummaryShowsCalendar() {
         let app = launch("workout")
         app.buttons["운동 종료"].tap()
-        app.buttons["요약 닫기"].tap()
+        app.buttons["요약 완료"].tap()
         assertSelected("캘린더", in: app)
+        XCTAssertTrue(app.buttons["기록 더 보기"].firstMatch.waitForExistence(timeout: 10), "오늘 기록이 안 보임")
+        XCTAssertFalse(app.buttons["운동으로 돌아가기"].exists)
+        app.buttons["분석"].tap()
+        assertSelected("분석", in: app)
+    }
+
+    /// 요약의 ✕와 ‘계속 하기’는 방금 끝낸 운동으로 돌아간다. 다시 끝내도 기록은 하나다.
+    func testSummaryCloseContinuesWorkout() {
+        let app = launch("workout", ["-narrow", "YES"])
+        for name in ["요약 닫고 운동 계속 하기", "계속 하기"] {
+            XCTAssertTrue(app.buttons["운동 종료"].waitForExistence(timeout: 30))
+            app.buttons["운동 종료"].tap()
+            let button = app.buttons[name]
+            XCTAssertTrue(button.waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1)
+            for shown in ["요약 완료", "프로그램 끝내기", "백업 후 끝내기", "계속 하기"] {
+                XCTAssertTrue(isUsable(app.buttons[shown]), shown)
+            }
+            button.tap()
+            XCTAssertTrue(app.staticTexts["오늘 운동 요약"].waitForNonExistence(timeout: 10), name)
+            XCTAssertTrue(app.buttons["지금 세트 완료"].waitForExistence(timeout: 10), name)
+            XCTAssertTrue(app.buttons["1세트 완료"].firstMatch.isSelected, "마친 세트가 풀림")
+        }
+        app.buttons["운동 종료"].tap()
+        app.buttons["요약 완료"].tap()
+        XCTAssertTrue(app.buttons["기록 더 보기"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "기록 더 보기").count, 1, "기록이 겹침")
     }
 
     func testSavingWeightShowsItInStats() {
@@ -1106,7 +1133,7 @@ final class SwipeTests: XCTestCase {
     func testReopeningFinishedWorkout() {
         let app = launch("workout")
         app.buttons["운동 종료"].tap()
-        let reopen = app.buttons["이어서 하기"]
+        let reopen = app.buttons["계속 하기"]
         XCTAssertTrue(reopen.waitForExistence(timeout: 5))
         reopen.tap()
         XCTAssertTrue(app.buttons["지금 세트 완료"].waitForExistence(timeout: 5))
@@ -1191,7 +1218,7 @@ final class SwipeTests: XCTestCase {
     func testNarrowScreensDoNotOverflow() {
         for (demo, names) in [("home", ["전체 캘린더", "운동 시작", "다른 루틴", "자유 운동 시작"]), ("free", ["+ 운동 추가", "휴식 시작"]), ("freerest", ["휴식 시간 설정", "+10초"]), ("freework", ["휴식 시작", "지금 세트 완료"]), ("repeat", ["운동 시작", "계획 더 보기"]),
                               ("routines", ["새 루틴 만들기", "전신 시작"]), ("workout", ["운동 종료", "벤치프레스 더 보기", "지금 세트 완료"]),
-                              ("main", ["운동으로 돌아가기"]), ("rest", ["휴식 시간 설정", "+10초"]), ("summary", ["이어서 하기", "백업 후 끝내기"]), ("add", ["+ 지난 운동 추가"]), ("edit", ["닫기", "운동 시간 5분 더하기", "1세트 삭제"]),
+                              ("main", ["운동으로 돌아가기"]), ("rest", ["휴식 시간 설정", "+10초"]), ("summary", ["계속 하기", "요약 완료", "백업 후 끝내기"]), ("add", ["+ 지난 운동 추가"]), ("edit", ["닫기", "운동 시간 5분 더하기", "1세트 삭제"]),
                               ("exercises", ["+ 운동 만들기", "케이블 킥백 수정"]),
                               ("maker", ["닫기", "만들고 선택하기", "트랩바 아이콘"])] {
             let app = launch(demo, ["-narrow", "YES"])
@@ -1322,8 +1349,8 @@ final class SwipeTests: XCTestCase {
             }
             for _ in 0..<30 {
                 // 요약에는 일부러 앱을 끄는 버튼이 있어 닫고 간다.
-                if app.buttons["요약 닫기"].exists {
-                    app.buttons["요약 닫기"].tap()
+                if app.buttons["요약 완료"].exists {
+                    app.buttons["요약 완료"].tap()
                     trail.append("요약닫기")
                     continue
                 }

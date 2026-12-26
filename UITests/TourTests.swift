@@ -248,7 +248,15 @@ final class TourTests: XCTestCase {
         shoot("summary")
         app.swipeUp()
         shoot("summary_end")
-        tap("요약 닫기")
+        tap("요약 완료")
         shoot("home_after")
+    }
+
+    /// 운동을 끝낸 요약
+    func testSummary() {
+        launch("summary", prefix: "s")
+        shoot("summary")
+        tap("요약 완료")
+        shoot("after")
     }
 }

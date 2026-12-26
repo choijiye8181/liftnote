@@ -73,12 +73,14 @@ struct SummaryView: View {
                         Text(log.name).font(.subheadline).foregroundStyle(Color.muted)
                     }
                     Spacer()
-                    Button { dismiss() } label: {
+                    // 끝낸 것을 무르는 단추라 ‘계속 하기’와 같다.
+                    Button { if store.canReopen(log) { store.reopen() } else { dismiss() } } label: {
                         Image(systemName: "xmark").font(.title3).frame(width: 44, height: 44, alignment: .trailing)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("요약 닫기")
+                    .accessibilityLabel("요약 닫고 운동 계속 하기")
+                    .disabled(isBusy)
                 }
                 VStack(spacing: 4) {
                     Text("총 운동 시간").font(.footnote)
@@ -108,19 +110,20 @@ struct SummaryView: View {
                     Text(message).font(.footnote.weight(.bold)).foregroundStyle(Color.dangerText)
                         .multilineTextAlignment(.center)
                 } else if !isBusy { autoBackup }
-                if store.canReopen(log) {
-                    Button("이어서 하기") { store.reopen() }.buttonStyle(FilledButton(background: .clear, foreground: .link, height: 44))
-                        .disabled(isBusy)
-                }
-                HStack(spacing: 10) {
-                    Button("프로그램 끝내기") { Task { await store.quit() } }
-                        .buttonStyle(FilledButton(background: .control, foreground: .ink, height: 56))
-                    Button("백업 후 끝내기") { backUpAndQuit(overwrite: false) }
-                        .buttonStyle(FilledButton(height: 56))
+                Group {
+                    Button("완료") { dismiss() }.buttonStyle(FilledButton(height: 56)).accessibilityIdentifier("요약 완료")
+                    HStack(spacing: 10) {
+                        Button("프로그램 끝내기") { Task { await store.quit() } }
+                        Button("백업 후 끝내기") { backUpAndQuit(overwrite: false) }
+                    }
+                    .buttonStyle(FilledButton(background: .control, foreground: .ink, height: 48))
+                    if store.canReopen(log) {
+                        Button("계속 하기") { store.reopen() }.buttonStyle(FilledButton(background: .clear, foreground: .link, height: 44))
+                    }
                 }
                 .disabled(isBusy).opacity(isBusy ? 0.5 : 1)
             }
-            .padding(20)
+            .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 8)
         }
         .foregroundStyle(Color.ink)
         .background(Color.page.ignoresSafeArea())
