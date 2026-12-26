@@ -201,6 +201,31 @@ final class TourTests: XCTestCase {
         shoot("summary")
     }
 
+    /// 형광 줄과 작아진 바
+    func testBars() {
+        launch("resting", prefix: "b")
+        tap("뒤로")
+        shoot("big")
+        tap("분석", scrolls: false)
+        app.swipeUp()
+        shoot("small_resting")
+        tap("루틴", scrolls: false)
+        tap("운동 목록", scrolls: false)
+        app.swipeUp()
+        shoot("small_list")
+        for _ in 0..<2 { app.swipeUp() }
+        app.buttons["운동으로 돌아가기"].tap()
+        shoot("tapped")
+        tap("휴식 중, 누르면 크게 보기", scrolls: false)
+        shoot("popup")
+        app.buttons["팝업 휴식 종료"].firstMatch.tap()
+        launch("stats", prefix: "bi")
+        app.swipeUp()
+        shoot("small_idle")
+        for _ in 0..<4 { app.swipeUp() }
+        shoot("idle_end")
+    }
+
     func testWorkout() {
         launch("home", prefix: "w")
         tap("운동 시작")

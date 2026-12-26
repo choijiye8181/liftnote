@@ -287,7 +287,12 @@ struct FlyersView: View, Animatable {
                     .position(x: spot.midX, y: spot.midY)
             }
             if let spot = box(.clock) {
-                ClockText(workout: workout).fixedSize()
+                // 형광 줄에서는 짙은 글자, 운동 화면에서는 그 화면의 글자색
+                ZStack {
+                    ClockText(workout: workout).opacity(1 - dock)
+                    ClockText(workout: workout, color: .onLive).opacity(dock)
+                }
+                    .fixedSize()
                     .frame(width: spot.width, height: spot.height, alignment: .trailing)
                     .position(x: spot.midX, y: spot.midY)
             }

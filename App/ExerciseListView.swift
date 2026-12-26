@@ -79,7 +79,7 @@ struct ExerciseListView: View {
             }
             .padding([.horizontal, .top], 20)
             .padding(.bottom, 8)
-            FilteredList(filter: filter, query: query) {
+            FilteredList(filter: filter, query: query, hasBar: true) {
                 VStack(alignment: .leading, spacing: 10) {
                     if !own.isEmpty || store.library.customExercises.isEmpty {
                         Text("내가 만든 운동").font(.headline)

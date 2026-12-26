@@ -23,11 +23,14 @@ struct ClockButton: View {
 /// 흐르는 운동 시간. 멈춰 있으면 색이 다르다.
 struct ClockText: View {
     let workout: Workout
+    var font = Font.title3
+    /// 형광 바탕 위에서는 멈춰도 같은 색이다.
+    var color: Color?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            Text(formatClock(Int(workout.elapsed(at: context.date)))).font(.title3.weight(.bold).monospacedDigit())
-                .foregroundStyle(workout.isRunning ? Color.ink : Color.warmText)
+            Text(formatClock(Int(workout.elapsed(at: context.date)))).font(font.weight(.bold).monospacedDigit())
+                .foregroundStyle(color ?? (workout.isRunning ? Color.ink : Color.warmText))
                 .lineLimit(1).minimumScaleFactor(0.6)
         }
     }
@@ -57,6 +60,8 @@ struct WorkoutBar: View {
     let workout: Workout
     /// 운동 화면 밖에서는 위쪽에 운동 시간과 종료가 없어 여기에 보이고, 운동으로 돌아가는 줄도 있다.
     var showsClock = false
+    /// 메뉴에서 목록을 내려 한 줄로 작아졌는지
+    var isSmall = false
     /// 크게 보기에는 화면에 큰 완료 버튼이 있어 여기서는 뺀다.
     var completesSet = true
 
@@ -71,76 +76,98 @@ struct WorkoutBar: View {
                 .buttonStyle(FilledButton(height: 56))
                 .disabled(workout.exercises.isEmpty)
                 .opacity(workout.exercises.isEmpty ? 0.4 : 1)
+                .modifier(Edges())
             } else {
-                VStack(spacing: 6) {
-                    if showsClock {
-                        returnRow
-                        Color.control.frame(height: 1)
-                    }
-                    HStack(spacing: 10) {
-                        if !workout.isStarted {
-                            rest
-                            Button("운동 시작") { store.start() }.buttonStyle(FilledButton(height: 56)).frame(width: 104)
-                        } else if showsClock {
-                            rest
-                            finish.accessibilityLabel("운동 종료").frame(width: 104)
-                        } else if workout.isWaiting {
-                            // 추가한 운동이 없어도 휴식은 셀 수 있다.
-                            if workout.restEndsAt != nil {
-                                rest
-                                stopRest
-                            } else {
-                                restTime.accessibilityElement(children: .combine)
-                                Button("휴식 시작") { store.startRest() }.buttonStyle(FilledButton(height: 56)).frame(width: 104)
-                            }
-                        } else if workout.next != nil {
-                            current
-                        } else {
-                            Text(workout.completedSets > 0 ? "모든 세트를 마쳤어요" : "운동을 추가해 주세요").font(.headline)
-                                .lineLimit(1).minimumScaleFactor(0.7)
-                                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                            if isDone { finish.accessibilityLabel("모두 마치고 운동 종료").frame(width: 112) }
-                        }
-                    }
+                VStack(spacing: 0) {
+                    if showsClock { returnRow }
+                    if !isSmall { controls.modifier(Edges()).transition(.opacity) }
                 }
             }
         }
-        .padding(.leading, 18)
-        .padding(.trailing, 12)
-        .padding(.vertical, 10)
-        .glass(RoundedRectangle(cornerRadius: 28))
+        .clipShape(RoundedRectangle(cornerRadius: isSmall ? 22 : 28))
+        .glass(RoundedRectangle(cornerRadius: isSmall ? 22 : 28))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: space) } action: {
             if isMenu { Place.menuBar = $0 } else { Place.screenBar = $0.offsetBy(dx: Place.origin.x, dy: Place.origin.y) }
         }
         .padding(.horizontal, 12)
     }
 
-    /// 진행 중인 운동과 진행시간. 어디를 눌러도 운동 화면으로 돌아간다.
+    private struct Edges: ViewModifier {
+        func body(content: Content) -> some View {
+            content.padding(.leading, 18).padding(.trailing, 12).padding(.vertical, 10)
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 10) {
+            if !workout.isStarted {
+                rest
+                Button("운동 시작") { store.start() }.buttonStyle(FilledButton(height: 56)).frame(width: 104)
+            } else if showsClock {
+                rest
+                finish.accessibilityLabel("운동 종료").frame(width: 104)
+            } else if workout.isWaiting {
+                // 추가한 운동이 없어도 휴식은 셀 수 있다.
+                if workout.restEndsAt != nil {
+                    rest
+                    stopRest
+                } else {
+                    restTime.accessibilityElement(children: .combine)
+                    Button("휴식 시작") { store.startRest() }.buttonStyle(FilledButton(height: 56)).frame(width: 104)
+                }
+            } else if workout.next != nil {
+                current
+            } else {
+                Text(workout.completedSets > 0 ? "모든 세트를 마쳤어요" : "운동을 추가해 주세요").font(.headline)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                if isDone { finish.accessibilityLabel("모두 마치고 운동 종료").frame(width: 112) }
+            }
+        }
+    }
+
+    /// 진행 중인 운동과 진행시간. 형광색이라 어느 메뉴에서나 눈에 띄고, 어디를 눌러도 운동 화면으로 돌아간다.
+    /// 작아졌을 때는 휴식 시간도 이 줄에 보이고, 누르면 먼저 원래 크기로 돌아온다.
     private var returnRow: some View {
         let next = workout.next.map { (set: $0.set + 1, exercise: workout.exercises[$0.exercise]) }
         return Button {
-            WorkoutMotion.shared.returnToWorkout()
+            if isSmall { BarShrink.shared.set(false) } else { WorkoutMotion.shared.returnToWorkout() }
         } label: {
-            HStack(spacing: 10) {
-                if let next { FigureView(exercise: next.exercise.name, size: 40).modifier(FlyPoint(flyer: .figure, isLarge: false)) }
+            HStack(spacing: isSmall ? 8 : 10) {
+                if let next { FigureView(exercise: next.exercise.name, size: isSmall ? 28 : 40).modifier(FlyPoint(flyer: .figure, isLarge: false)) }
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
-                        Text("진행중 운동").font(.headline)
+                        Text("진행중 운동").font(isSmall ? .subheadline.weight(.bold) : .headline)
                         Image(systemName: "chevron.right").font(.caption.weight(.bold))
                     }
-                    .foregroundStyle(Color.link)
-                    Text(next.map { "\($0.exercise.name) \($0.set) / \($0.exercise.sets.count)" } ?? workout.name).font(.subheadline)
+                    if !isSmall {
+                        Text(next.map { "\($0.exercise.name) \($0.set) / \($0.exercise.sets.count)" } ?? workout.name).font(.subheadline)
+                            .transition(.opacity)
+                    }
                 }
                 .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
+                if isSmall, workout.restEndsAt != nil {
+                    HStack(spacing: 4) {
+                        Text("휴식").font(.footnote)
+                        RestCountdown(workout: workout).font(.subheadline.weight(.bold))
+                    }
+                    .fixedSize()
+                    .transition(.opacity)
+                }
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(workout.isRunning ? "진행시간" : "멈춤").font(.caption).foregroundStyle(Color.muted)
-                    ClockText(workout: workout).modifier(FlyPoint(flyer: .clock, isLarge: false))
+                    if !isSmall { Text(workout.isRunning ? "진행시간" : "멈춤").font(.caption).transition(.opacity) }
+                    ClockText(workout: workout, font: isSmall ? .subheadline : .title3, color: .onLive)
+                        .modifier(FlyPoint(flyer: .clock, isLarge: false))
                 }
                 .fixedSize()
-                .padding(.trailing, 6)
             }
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .foregroundStyle(Color.onLive)
+            .padding(.leading, isSmall ? 10 : 14)
+            .padding(.trailing, isSmall ? 14 : 18)
+            .padding(.vertical, isSmall ? 4 : 8)
+            .frame(maxWidth: .infinity, minHeight: isSmall ? 44 : 64)
+            .background(Color.live)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

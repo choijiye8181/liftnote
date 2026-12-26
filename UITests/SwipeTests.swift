@@ -446,6 +446,66 @@ final class SwipeTests: XCTestCase {
         XCTAssertLessThan(many.sorted()[many.count / 2], few.sorted()[few.count / 2] + 0.2)
     }
 
+    /// 메뉴에서 목록을 내리면 바가 작아지고, 올리거나 누르면 커진다. 끝까지 내려도 커졌다 작아졌다 하지 않는다.
+    func testMenuBarShrinksAndGrowsBack() {
+        for effects in ["YES", "NO"] {
+            let app = launch("main", ["-narrow", "YES", "-motionEffects", effects])
+            let resume = app.buttons["운동으로 돌아가기"], finish = app.buttons["운동 종료"], tab = app.buttons["설정"]
+            XCTAssertTrue(finish.waitForExistence(timeout: 30))
+            Thread.sleep(forTimeInterval: 2)
+            let big = resume.frame.height, bigTab = tab.frame.height
+            app.buttons["분석"].tap()
+            assertSelected("분석", in: app)
+            app.swipeUp()
+            XCTAssertTrue(finish.waitForNonExistence(timeout: 10), "내려도 작아지지 않음")
+            Thread.sleep(forTimeInterval: 1)
+            print("Test Case 확인용 바 \(effects): 큰 줄 \(big) 작은 줄 \(resume.frame.height), 메뉴 \(bigTab) → \(tab.frame.height)")
+            XCTAssertLessThan(resume.frame.height, big - 10)
+            XCTAssertLessThan(tab.frame.height, bigTab - 10)
+            // 끝까지 내린 채로 두면 그대로 작다.
+            for _ in 0..<6 { app.swipeUp(velocity: .fast) }
+            for _ in 0..<5 {
+                Thread.sleep(forTimeInterval: 0.7)
+                XCTAssertFalse(finish.exists, "목록 끝에서 저절로 커짐")
+            }
+            pullDown(app)
+            XCTAssertTrue(finish.waitForExistence(timeout: 10), "올려도 커지지 않음")
+            app.swipeUp()
+            XCTAssertTrue(finish.waitForNonExistence(timeout: 10))
+            // 작은 바는 한 번 누르면 커지고, 한 번 더 누르면 운동으로 간다.
+            resume.tap()
+            XCTAssertTrue(finish.waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertTrue(isUsable(tab), "작은 바를 눌렀는데 운동 화면으로 감")
+            app.swipeUp()
+            XCTAssertTrue(finish.waitForNonExistence(timeout: 10))
+            // 작아진 메뉴도 바로 눌린다.
+            tab.tap()
+            assertSelected("설정", in: app)
+            XCTAssertTrue(finish.waitForExistence(timeout: 10))
+            resume.tap()
+            XCTAssertTrue(app.buttons["지금 세트 완료"].waitForExistence(timeout: 10))
+            app.buttons["뒤로"].tap()
+            XCTAssertTrue(finish.waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertEqual(resume.frame.height, big, accuracy: 1)
+            app.terminate()
+        }
+    }
+
+    /// 운동 화면의 완료 바는 내려도 작아지지 않는다.
+    func testWorkoutBarKeepsItsSize() {
+        let app = launch("workout", ["-narrow", "YES"])
+        let done = app.buttons["지금 세트 완료"]
+        XCTAssertTrue(done.waitForExistence(timeout: 30))
+        Thread.sleep(forTimeInterval: 1)
+        let before = done.frame
+        app.swipeUp()
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(done.frame, before)
+    }
+
     /// 급하게 여러 번 눌러도 운동이 사라지거나 화면이 겹쳐 남지 않는다.
     func testQuickTapsWhileWorkoutMoves() {
         let app = launch("workout")

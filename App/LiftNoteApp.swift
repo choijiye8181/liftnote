@@ -147,7 +147,12 @@ struct RootView: View {
             Button("확인") {}
         } message: { Text(store.problem ?? "") }
         .onReceive(ticker) { _ in store.checkIdle() }
-        .onChange(of: store.isRestOpen) { _, open in if open { field = nil } else { restDock = 1 } }
+        .onChange(of: store.isRestOpen) { _, open in
+            BarShrink.shared.reset()
+            if open { field = nil } else { restDock = 1 }
+        }
+        .onChange(of: menu.tab) { BarShrink.shared.set(false) }
+        .onChange(of: [isWorkoutVisible, store.workout == nil]) { BarShrink.shared.reset() }
         .onChange(of: isWorkoutVisible) { field = nil }
         .onChange(of: store.workout == nil) { showsList = false }
     }
@@ -172,14 +177,17 @@ struct RootView: View {
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
         .environment(\.barHeight, menuHeight)
+        .environment(\.shrinksBar, true)
         .ignoresSafeArea(.container, edges: .bottom)
         .accessibilityHidden(isWorkoutVisible)
         .floatingBar {
-            VStack(spacing: 8) {
-                if let workout = store.workout, !isWorkoutVisible || motion.spot == .bar { WorkoutBar(workout: workout, showsClock: true).id(accent).modifier(barFade).modifier(dockFade).accessibilityHidden(store.isRestOpen) }
-                tabs
+            ShrinkReader { isSmall in
+                VStack(spacing: isSmall ? 6 : 8) {
+                    if let workout = store.workout, !isWorkoutVisible || motion.spot == .bar { WorkoutBar(workout: workout, showsClock: true, isSmall: isSmall).id(accent).modifier(barFade).modifier(dockFade).accessibilityHidden(store.isRestOpen) }
+                    tabs(isSmall)
+                }
+                .modifier(BarMeasure(height: $menuHeight, isMenu: true))
             }
-            .modifier(BarMeasure(height: $menuHeight))
         }
     }
 
@@ -203,17 +211,21 @@ struct RootView: View {
         withAnimation(.easeOut(duration: 0.25)) { store.goBack() }
     }
 
-    private var tabs: some View {
+    /// 작아지면 그림만 남는다. 작아진 채로도 바로 다른 메뉴로 갈 수 있다.
+    private func tabs(_ isSmall: Bool) -> some View {
         HStack(spacing: 0) {
             ForEach(WorkoutStore.Tab.allCases, id: \.self) { tab in
-                Button { withAnimation { menu.tab = tab } } label: {
+                Button {
+                    BarShrink.shared.set(false)
+                    withAnimation { menu.tab = tab }
+                } label: {
                     VStack(spacing: 4) {
                         Image(systemName: tab.icon).font(.system(size: 20, weight: menu.tab == tab ? .bold : .regular))
                             .frame(height: 24)
-                        Text(tab.rawValue).font(.caption2.weight(menu.tab == tab ? .bold : .medium))
+                        if !isSmall { Text(tab.rawValue).font(.caption2.weight(menu.tab == tab ? .bold : .medium)).transition(.opacity) }
                     }
                     .foregroundStyle(menu.tab == tab ? Color.link : Color.muted)
-                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .frame(maxWidth: .infinity, minHeight: isSmall ? 36 : 56)
                     .background(menu.tab == tab ? Color.ink.opacity(0.1) : .clear, in: Capsule())
                     .contentShape(Rectangle())
                 }
@@ -225,6 +237,7 @@ struct RootView: View {
         .buttonStyle(.plain)
         .padding(4)
         .glass(Capsule())
+        .frame(maxWidth: isSmall ? 220 : .infinity)
         .padding(.horizontal, 16)
     }
 }
@@ -232,8 +245,12 @@ struct RootView: View {
 /// 떠 있는 바의 높이를 잰다.
 private struct BarMeasure: ViewModifier {
     @Binding var height: CGFloat
+    /// 작아지는 메뉴 바인지. 큰 바의 높이만 남긴다.
+    var isMenu = false
 
     func body(content: Content) -> some View {
-        content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
+            if !isMenu || BarShrink.shared.isSettled { height = new }
+        }
     }
 }

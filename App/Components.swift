@@ -16,6 +16,7 @@ struct Page<Content: View>: View {
                 .padding(20)
                 .padding(.bottom, hasBar ? barHeight : 0)
         }
+        .modifier(ShrinksBar(hasBar: hasBar))
         // 내리면 글자가 폰의 시계와 겹치지 않게 맨 위를 바탕색으로 가린다.
         .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Color.page) }
     }
@@ -164,11 +165,14 @@ struct Chips<Value: Hashable>: View {
 struct FilteredList<Content: View>: View {
     let filter: BodyPart?
     let query: String
+    /// 아래에 메뉴가 떠 있는 화면인지
+    var hasBar = false
     @ViewBuilder let content: Content
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView { content.id(0) }
+                .modifier(ShrinksBar(hasBar: hasBar))
                 .onChange(of: [filter?.rawValue, query]) { proxy.scrollTo(0, anchor: .top) }
         }
     }

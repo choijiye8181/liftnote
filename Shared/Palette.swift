@@ -35,6 +35,10 @@ extension Color {
     static var warm: Color { .adaptive(0xEADFCF, dark: isAmber ? 0x524C40 : 0x4B3B27) }
     static var warmText: Color { .adaptive(0x7A4A12, dark: isAmber ? 0xF0B252 : 0xF2C48D) }
 
+    /// 메뉴 위에서 진행중인 운동을 알리는 형광색과 그 위의 글자. 밝은 화면과 어두운 화면이 같다.
+    static let live = adaptive(0xC6F432, dark: 0xC6F432)
+    static let onLive = adaptive(0x1B2406, dark: 0x1B2406)
+
     static let page = adaptive(0xDDE0E5, dark: 0x1F252B)
     static let card = adaptive(0xF1F3F5, dark: 0x2A333C)
     static let control = adaptive(0xD0D5DC, dark: 0x3B4753)

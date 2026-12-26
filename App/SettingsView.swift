@@ -30,7 +30,7 @@ struct SettingsView: View {
                     Toggle(isOn: $moves) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("움직임 효과").font(.callout.weight(.bold))
-                            Text("휴식 팝업과 운동 화면이 아래 바에서 커지고 줄어들어요").font(.caption).foregroundStyle(Color.muted)
+                            Text("휴식 팝업, 운동 화면, 아래 바가 부드럽게 커지고 줄어들어요").font(.caption).foregroundStyle(Color.muted)
                         }
                     }
                     .tint(Color.accentFill)
