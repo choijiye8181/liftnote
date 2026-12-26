@@ -62,7 +62,7 @@ struct BigWorkoutView: View {
             Button {
                 field = nil
                 historyOf = exercise
-            } label: { FigureView(exercise: exercise.name, size: isCompact ? 76 : 104).modifier(FlyPoint(flyer: .figure, isLarge: true)) }
+            } label: { FigureView(exercise: exercise.name, size: isCompact ? 76 : 104) }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(exercise.name) 지난 기록")
             VStack(alignment: .leading, spacing: 4) {

@@ -1,7 +1,7 @@
 import SwiftUI
 import WorkoutCore
 
-/// 운동 화면이 줄어들며 아래의 ‘진행중 운동’ 바로 내려가고, 그 바나 ‘자유 운동 시작’ 버튼에서 커지는 움직임.
+/// 운동 화면이 줄어들며 메뉴 왼쪽의 원으로 내려가고, 그 원이나 ‘자유 운동 시작’ 버튼에서 커지는 움직임.
 /// 화면 상태는 누르는 즉시 바뀌고, 여기서는 그 위에 겹쳐 보이는 모습만 움직인다.
 @MainActor final class WorkoutMotion: ObservableObject {
     static let shared = WorkoutMotion()
@@ -37,7 +37,7 @@ import WorkoutCore
         move(to: 1)
     }
 
-    /// 바를 눌러 운동 화면으로 돌아간다.
+    /// 원을 눌러 운동 화면으로 돌아간다.
     func returnToWorkout() {
         guard Self.isOn, Place.menuBar != .zero else {
             withAnimation(.easeOut(duration: 0.25)) { store.returnToWorkout() }
@@ -132,7 +132,7 @@ import WorkoutCore
     nonisolated static let screenSpace = "운동 화면"
     /// 폰의 시계 자리를 뺀 화면의 왼쪽 위
     static var origin = CGPoint.zero
-    /// 메뉴 위에 뜬 바와 운동 화면의 바
+    /// 메뉴 왼쪽의 원과 운동 화면의 바
     static var menuBar = CGRect.zero
     static var screenBar = CGRect.zero
     static var freeButton = CGRect.zero
@@ -145,15 +145,11 @@ import WorkoutCore
 
 /// 작은 쪽과 화면 사이를 옮겨 가는 것
 enum Flyer: CaseIterable {
-    case figure, clock, title
+    case title
 
     @MainActor static func ready(for spot: WorkoutMotion.Spot) -> Set<Flyer> {
-        let wanted: [Flyer] = spot == .bar ? [.figure, .clock] : [.title]
-        return Set(wanted.filter { flyer in
-            guard Place.small[flyer] != nil, let large = Place.large[flyer]?.frame else { return false }
-            // 목록을 내려서 안 보이는 그림은 옮기지 않는다.
-            return flyer != .figure || (large.midY > 60 && large.midY + Place.origin.y < Place.screenBar.minY)
-        })
+        guard spot == .button else { return [] }
+        return Set(allCases.filter { Place.small[$0] != nil && Place.large[$0] != nil })
     }
 }
 
@@ -221,7 +217,7 @@ struct Docking: ViewModifier, Animatable {
         let box = isMoving ? between(full, target, dock) : full
         let scale = isMoving ? box.width / full.width : 1
         let local = box.offsetBy(dx: -origin.x, dy: -origin.y)
-        let radius = between(44, spot == .button ? 20 : 28, dock)
+        let radius = between(44, spot == .button ? 20 : WorkoutCircle.size / 2, dock)
         content
             // 화면이 제자리를 벗어나면 배경이 시계 자리까지 저절로 칠해지지 않아 위쪽에 다른 색 띠가 보인다.
             // 비쳐 보이는 동안 색이 달라지지 않게 한 겹만 칠한다.
@@ -244,6 +240,8 @@ struct Docking: ViewModifier, Animatable {
                     RoundedRectangle(cornerRadius: radius)
                         .fill(Color.card)
                         .overlay { if spot == .button { RoundedRectangle(cornerRadius: radius).fill(Color.soft) } }
+                        // 메뉴의 형광 원으로 줄어들며 그 색이 된다.
+                        .overlay { if spot == .bar { RoundedRectangle(cornerRadius: radius).fill(Color.live).opacity(dock) } }
                         .overlay(alignment: .top) {
                             if spot == .button { FreeStartLabel(hidesTitle: true).opacity(max(0, 1 - (1 - dock) * 12)) }
                         }
@@ -267,7 +265,7 @@ private struct BoxShape: Shape {
     }
 }
 
-/// 옮겨 가는 그림, 운동 시간, 이름
+/// 옮겨 가는 이름
 struct FlyersView: View, Animatable {
     var dock: CGFloat
     let flyers: Set<Flyer>
@@ -281,21 +279,6 @@ struct FlyersView: View, Animatable {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.clear
-            if let spot = box(.figure), let next = workout.next {
-                FigureView(exercise: workout.exercises[next.exercise].name, size: 64)
-                    .scaleEffect(spot.width / 64)
-                    .position(x: spot.midX, y: spot.midY)
-            }
-            if let spot = box(.clock) {
-                // 형광 줄에서는 짙은 글자, 운동 화면에서는 그 화면의 글자색
-                ZStack {
-                    ClockText(workout: workout).opacity(1 - dock)
-                    ClockText(workout: workout, color: .onLive).opacity(dock)
-                }
-                    .fixedSize()
-                    .frame(width: spot.width, height: spot.height, alignment: .trailing)
-                    .position(x: spot.midX, y: spot.midY)
-            }
             if let spot = box(.title) {
                 Text(workout.name).font(.headline.weight(.black)).fixedSize()
                     .frame(width: spot.width, height: spot.height, alignment: .leading)

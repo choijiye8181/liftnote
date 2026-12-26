@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// 메뉴에서 목록을 내리면 아래 바가 작아지고, 올리거나 바를 누르면 원래 크기로 돌아온다.
+/// 운동하지 않을 때 목록을 내리면 메뉴가 작아지고, 올리거나 누르면 원래 크기로 돌아온다.
+/// 운동 중에는 메뉴 왼쪽에 원이 있고 크기가 바뀌지 않는다.
 @MainActor final class BarShrink: ObservableObject {
     static let shared = BarShrink()
 
@@ -14,7 +15,7 @@ import SwiftUI
 
     func set(_ small: Bool) {
         // 화면을 보지 않고 쓸 때는 버튼이 사라지지 않아야 한다.
-        guard small != isSmall, !small || !UIAccessibility.isVoiceOverRunning else { return }
+        guard small != isSmall, !small || (WorkoutStore.shared.workout == nil && !UIAccessibility.isVoiceOverRunning) else { return }
         guard WorkoutMotion.isOn else {
             isSmall = small
             return
@@ -87,43 +88,7 @@ struct ShrinkReader<Content: View>: View {
     var body: some View { content(shrink.isSmall) }
 }
 
-/// 진행중 운동 바와 메뉴 단추들의 자리. 보통은 위아래로 놓고, 작아지면 원을 메뉴 왼쪽에 나란히 놓는다.
-struct MenuBarLayout: Layout {
-    let isSmall: Bool
-    let hasCircle: Bool
-
-    /// 폭이 `width`일 때 각각의 자리. 마지막이 메뉴 단추들이다.
-    private func frames(_ width: CGFloat, _ subviews: Subviews) -> [CGRect] {
-        guard let tabs = subviews.last else { return [] }
-        if hasCircle, subviews.count > 1 {
-            let side = WorkoutBar.circleSize
-            return [CGRect(x: 12, y: 0, width: side, height: side),
-                    CGRect(x: 20 + side, y: 0, width: max(0, width - 32 - side), height: side)]
-        }
-        var top: CGFloat = 0
-        var result = subviews.dropLast().map { bar in
-            let height = bar.sizeThatFits(.init(width: width - 24, height: nil)).height
-            defer { top += height + 8 }
-            return CGRect(x: 12, y: top, width: width - 24, height: height)
-        }
-        let wide = isSmall ? 220 : width - 32
-        result.append(CGRect(x: (width - wide) / 2, y: top, width: wide, height: tabs.sizeThatFits(.init(width: wide, height: nil)).height))
-        return result
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 320
-        return CGSize(width: width, height: frames(width, subviews).map(\.maxY).max() ?? 0)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (view, frame) in zip(subviews, frames(bounds.width, subviews)) {
-            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: .init(frame.size))
-        }
-    }
-}
-
-/// 진행중 운동 줄의 형광 바탕. 2초마다 옅어졌다 돌아온다. ‘움직임 효과’를 끄면 멈춘다.
+/// 운동 중임을 알리는 원의 형광 바탕. 2초마다 옅어졌다 돌아온다. ‘움직임 효과’를 끄면 멈춘다.
 struct LiveBackground: View {
     @AppStorage(WorkoutMotion.key) private var moves = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

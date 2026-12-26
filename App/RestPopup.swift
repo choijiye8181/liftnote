@@ -76,11 +76,14 @@ struct RestTimerView: View {
             return
         }
         #endif
-        if !WorkoutMotion.isOn || bar == .zero { dock = 0 } else { withAnimation(.smooth(duration: 0.4)) { dock = 0 } }
+        if !WorkoutMotion.isOn || !hasBar { dock = 0 } else { withAnimation(.smooth(duration: 0.4)) { dock = 0 } }
     }
 
+    /// 메뉴에서는 내려갈 바가 없다.
+    private var hasBar: Bool { store.showsWorkout && Place.bar != .zero }
+
     private func close() {
-        guard WorkoutMotion.isOn, Place.bar != .zero else {
+        guard WorkoutMotion.isOn, hasBar else {
             store.isRestOpen = false
             return
         }

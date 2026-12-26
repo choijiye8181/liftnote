@@ -182,12 +182,14 @@ struct RootView: View {
         .accessibilityHidden(isWorkoutVisible)
         .floatingBar {
             ShrinkReader { isSmall in
-                let isShown = store.workout != nil && (!isWorkoutVisible || motion.spot == .bar)
-                let hasCircle = isSmall && isShown && store.workout?.isAhead(of: Date()) == false
-                MenuBarLayout(isSmall: isSmall, hasCircle: hasCircle) {
-                    if let workout = store.workout, !isWorkoutVisible || motion.spot == .bar { WorkoutBar(workout: workout, showsClock: true, isSmall: hasCircle).id(accent).modifier(barFade).modifier(dockFade).accessibilityHidden(store.isRestOpen) }
-                    tabs(isSmall, height: !isSmall ? 56 : hasCircle ? WorkoutBar.circleSize - 8 : 36)
+                let hasCircle = store.workout != nil && (!isWorkoutVisible || motion.spot == .bar)
+                HStack(spacing: 8) {
+                    if hasCircle, let workout = store.workout {
+                        WorkoutCircle(workout: workout).modifier(barFade).modifier(dockFade).accessibilityHidden(store.isRestOpen || isWorkoutVisible)
+                    }
+                    tabs(isSmall, height: isSmall ? 36 : hasCircle ? WorkoutCircle.size - 8 : 56)
                 }
+                .padding(.horizontal, hasCircle ? 12 : 16)
                 .modifier(BarMeasure(height: $menuHeight, isMenu: true))
             }
         }
@@ -239,6 +241,7 @@ struct RootView: View {
         .buttonStyle(.plain)
         .padding(4)
         .glass(Capsule())
+        .frame(maxWidth: isSmall ? 220 : .infinity)
     }
 }
 

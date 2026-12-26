@@ -393,7 +393,6 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(resume.waitForExistence(timeout: 5),
                       "보이는 버튼: " + app.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " | "))
         XCTAssertTrue(app.buttons["뒤로"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["운동 종료"].exists)
         resume.tap()
         XCTAssertTrue(app.buttons["뒤로"].waitForExistence(timeout: 5))
         // 다른 메뉴에 있어도 아래 바에서 바로 돌아간다.
@@ -446,60 +445,74 @@ final class SwipeTests: XCTestCase {
         XCTAssertLessThan(many.sorted()[many.count / 2], few.sorted()[few.count / 2] + 0.2)
     }
 
-    /// 메뉴에서 목록을 내리면 바가 작아지고, 올리거나 누르면 커진다. 끝까지 내려도 커졌다 작아졌다 하지 않는다.
-    func testMenuBarShrinksAndGrowsBack() {
-        for effects in ["YES", "NO"] {
-            let app = launch("main", ["-narrow", "YES", "-motionEffects", effects])
-            let resume = app.buttons["운동으로 돌아가기"], finish = app.buttons["운동 종료"], tab = app.buttons["설정"]
-            XCTAssertTrue(finish.waitForExistence(timeout: 30))
-            Thread.sleep(forTimeInterval: 2)
-            let big = resume.frame, bigTab = tab.frame
-            app.buttons["분석"].tap()
-            assertSelected("분석", in: app)
+    /// 운동하다 메뉴로 나오면 메뉴 왼쪽에 원만 있고, 내려도 그대로다. 누르면 운동으로 돌아간다.
+    func testMenusShowCircleWhileWorking() {
+        let app = launch("workout", ["-narrow", "YES"])
+        let back = app.buttons["뒤로"], circle = app.buttons["운동으로 돌아가기"], tab = app.buttons["설정"]
+        XCTAssertTrue(back.waitForExistence(timeout: 30))
+        back.tap()
+        XCTAssertTrue(circle.waitForExistence(timeout: 10))
+        XCTAssertTrue(back.waitForNonExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        let place = circle.frame, menu = tab.frame
+        print("Test Case 확인용 원 \(place), 캘린더 \(app.buttons["캘린더"].frame), 설정 \(menu)")
+        XCTAssertEqual(place.width, 60, accuracy: 1)
+        XCTAssertEqual(place.height, 60, accuracy: 1)
+        XCTAssertEqual(place.midY, menu.midY, accuracy: 1)
+        XCTAssertLessThan(place.maxX, app.buttons["캘린더"].frame.minX)
+        XCTAssertLessThanOrEqual(menu.maxX, 320)
+        for name in ["분석", "루틴", "설정"] {
+            app.buttons[name].tap()
+            assertSelected(name, in: app)
             app.swipeUp()
-            XCTAssertTrue(finish.waitForNonExistence(timeout: 10), "내려도 작아지지 않음")
             Thread.sleep(forTimeInterval: 1)
-            print("Test Case 확인용 바 \(effects): 큰 줄 \(big) 원 \(resume.frame), 메뉴 \(bigTab) → \(tab.frame)")
-            // 메뉴 왼쪽에 나란히 놓인 원이 된다.
-            XCTAssertEqual(resume.frame.width, 60, accuracy: 1)
-            XCTAssertEqual(resume.frame.height, 60, accuracy: 1)
-            XCTAssertEqual(resume.frame.midY, tab.frame.midY, accuracy: 1)
-            XCTAssertLessThan(resume.frame.maxX, app.buttons["캘린더"].frame.minX)
-            XCTAssertLessThan(tab.frame.width, bigTab.width - 8)
-            // 끝까지 내린 채로 두면 그대로 작다.
+            XCTAssertEqual(circle.frame, place, name)
+            XCTAssertEqual(tab.frame, menu, name)
+        }
+        circle.tap()
+        XCTAssertTrue(app.buttons["지금 세트 완료"].waitForExistence(timeout: 10))
+        XCTAssertTrue(circle.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["운동 종료"].exists)
+    }
+
+    /// 운동하지 않을 때는 목록을 내리면 메뉴가 작아지고, 올리거나 누르면 커진다. 끝까지 내려도 커졌다 작아졌다 하지 않는다.
+    func testMenuShrinksAndGrowsBack() {
+        for effects in ["YES", "NO"] {
+            let app = launch("stats", ["-narrow", "YES", "-motionEffects", effects])
+            let tab = app.buttons["분석"]
+            XCTAssertTrue(tab.waitForExistence(timeout: 30))
+            Thread.sleep(forTimeInterval: 2)
+            let big = tab.frame.height
+            func waits(small: Bool) -> Bool {
+                for _ in 0..<20 {
+                    if small == (tab.frame.height < big - 10) { return true }
+                    Thread.sleep(forTimeInterval: 0.3)
+                }
+                return false
+            }
+            app.swipeUp()
+            XCTAssertTrue(waits(small: true), "내려도 작아지지 않음")
+            print("Test Case 확인용 메뉴 \(effects): \(big) → \(tab.frame.height)")
             for _ in 0..<6 { app.swipeUp(velocity: .fast) }
             for _ in 0..<5 {
                 Thread.sleep(forTimeInterval: 0.7)
-                XCTAssertFalse(finish.exists, "목록 끝에서 저절로 커짐")
+                XCTAssertLessThan(tab.frame.height, big - 10, "목록 끝에서 저절로 커짐")
             }
             pullDown(app)
-            XCTAssertTrue(finish.waitForExistence(timeout: 10), "올려도 커지지 않음")
+            XCTAssertTrue(waits(small: false), "올려도 커지지 않음")
             app.swipeUp()
-            XCTAssertTrue(finish.waitForNonExistence(timeout: 10))
-            // 원은 한 번 누르면 커지고, 한 번 더 누르면 운동으로 간다.
-            resume.tap()
-            XCTAssertTrue(finish.waitForExistence(timeout: 10))
-            Thread.sleep(forTimeInterval: 1)
-            XCTAssertTrue(isUsable(tab), "작은 바를 눌렀는데 운동 화면으로 감")
-            app.swipeUp()
-            XCTAssertTrue(finish.waitForNonExistence(timeout: 10))
-            // 작아진 메뉴도 바로 눌린다.
-            tab.tap()
+            XCTAssertTrue(waits(small: true))
+            // 작아진 메뉴도 바로 눌리고, 누르면 커진다.
+            app.buttons["설정"].tap()
             assertSelected("설정", in: app)
-            XCTAssertTrue(finish.waitForExistence(timeout: 10))
-            resume.tap()
-            XCTAssertTrue(app.buttons["지금 세트 완료"].waitForExistence(timeout: 10))
-            app.buttons["뒤로"].tap()
-            XCTAssertTrue(finish.waitForExistence(timeout: 10))
-            Thread.sleep(forTimeInterval: 1)
-            XCTAssertEqual(resume.frame, big)
+            XCTAssertTrue(waits(small: false), "눌러도 커지지 않음")
             app.terminate()
         }
     }
 
-    /// 진행중 운동 줄의 형광색이 옅어졌다 돌아오고, 움직임 효과를 끄면 가만히 있는다.
-    func testLiveRowBreathes() {
-        /// 줄 왼쪽 위 빈 곳의 파란색 값(0~255)을 여러 번 잰다. 라임색은 50, 옅을 때는 190쯤이다.
+    /// 메뉴의 원의 형광색이 옅어졌다 돌아오고, 움직임 효과를 끄면 가만히 있는다.
+    func testCircleBreathes() {
+        /// 원 위쪽 빈 곳의 파란색 값(0~255)을 여러 번 잰다. 라임색은 50, 옅을 때는 190쯤이다.
         func blues(_ effects: String) -> [Int] {
             let app = launch("main", ["-breathes", "YES", "-motionEffects", effects])
             let row = app.buttons["운동으로 돌아가기"]
@@ -510,7 +523,7 @@ final class SwipeTests: XCTestCase {
                 Thread.sleep(forTimeInterval: 0.13)
                 let picture = XCUIScreen.main.screenshot().image
                 let scale = CGFloat(picture.cgImage!.width) / app.frame.width
-                let spot = picture.cgImage!.cropping(to: CGRect(x: frame.midX * scale, y: (frame.minY + 3) * scale, width: 4, height: 4))!
+                let spot = picture.cgImage!.cropping(to: CGRect(x: frame.midX * scale, y: (frame.minY + 7) * scale, width: 4, height: 4))!
                 var pixel = [UInt8](repeating: 0, count: 4)
                 CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(spot, in: CGRect(x: 0, y: 0, width: 1, height: 1))
@@ -554,8 +567,10 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 10))
         app.buttons["닫기"].tap()
         XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForNonExistence(timeout: 10))
-        // 쉬는 중에 나가도 바에서 휴식이 이어진다.
+        // 쉬는 중에 나가도 원에서 휴식이 이어진다.
         back.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "운동으로 돌아가기", "휴식")).firstMatch.waitForExistence(timeout: 10))
+        resume.tap()
         XCTAssertTrue(app.buttons["휴식 중, 누르면 크게 보기"].waitForExistence(timeout: 10))
         app.buttons["휴식 중, 누르면 크게 보기"].tap()
         XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 10))
@@ -1143,7 +1158,7 @@ final class SwipeTests: XCTestCase {
     func testNarrowScreensDoNotOverflow() {
         for (demo, names) in [("home", ["전체 캘린더", "운동 시작", "다른 루틴", "자유 운동 시작"]), ("free", ["+ 운동 추가", "휴식 시작"]), ("freerest", ["휴식 시간 설정", "+10초"]), ("freework", ["휴식 시작", "지금 세트 완료"]), ("repeat", ["운동 시작", "계획 더 보기"]),
                               ("routines", ["새 루틴 만들기", "전신 시작"]), ("workout", ["운동 종료", "벤치프레스 더 보기", "지금 세트 완료"]),
-                              ("main", ["운동으로 돌아가기", "운동 종료"]), ("rest", ["휴식 시간 설정", "+10초"]), ("summary", ["이어서 하기", "백업 후 끝내기"]), ("add", ["+ 지난 운동 추가"]), ("edit", ["닫기", "운동 시간 5분 더하기", "1세트 삭제"]),
+                              ("main", ["운동으로 돌아가기"]), ("rest", ["휴식 시간 설정", "+10초"]), ("summary", ["이어서 하기", "백업 후 끝내기"]), ("add", ["+ 지난 운동 추가"]), ("edit", ["닫기", "운동 시간 5분 더하기", "1세트 삭제"]),
                               ("exercises", ["+ 운동 만들기", "케이블 킥백 수정"]),
                               ("maker", ["닫기", "만들고 선택하기", "트랩바 아이콘"])] {
             let app = launch(demo, ["-narrow", "YES"])
@@ -1257,7 +1272,7 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 20))
         app.launch()
         XCTAssertTrue(app.buttons["기록 더 보기"].firstMatch.waitForExistence(timeout: 30), "끝낸 기록이 사라짐")
-        XCTAssertFalse(app.buttons["운동 종료"].exists, "끝낸 운동이 다시 나타남")
+        XCTAssertFalse(app.buttons["운동으로 돌아가기"].exists, "끝낸 운동이 다시 나타남")
     }
 
     /// 아무 데나 누르고 민다. 앱이 꺼지거나 누를 수 있는 버튼이 하나도 없는 화면에 갇히면 실패하고, 그때까지 한 동작을 알려 준다.
