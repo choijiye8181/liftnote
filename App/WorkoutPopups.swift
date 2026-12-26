@@ -197,7 +197,7 @@ struct ExercisePicker: View {
     /// 고른 순서대로 추가한다.
     @State private var picked: [String] = []
     @State private var query = ""
-    @State private var filter: BodyPart?
+    @State private var filter: BodyPart? = UserDefaults.standard.string(forKey: "demo") == "replace" ? .chest : nil
     @State private var isMaking = UserDefaults.standard.string(forKey: "demo") == "maker"
 
     private var options: [CatalogExercise] {

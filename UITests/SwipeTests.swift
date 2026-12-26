@@ -55,8 +55,11 @@ final class SwipeTests: XCTestCase {
         let same = routine("가슴 · 삼두, "), mixed = routine("전신, ")
         XCTAssertTrue(same.waitForExistence(timeout: 20))
         XCTAssertFalse(same.isEnabled)
-        for _ in 0..<4 where !isUsable(mixed) {
-            same.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).press(forDuration: 0.05, thenDragTo: same.coordinate(withNormalizedOffset: CGVector(dx: -0.2, dy: 0.5)))
+        // 화면 밖 카드는 누를 수 있는지 물으면 시험이 멈추므로 위치로 본다.
+        let y = same.frame.midY, width = app.frame.width
+        func at(_ x: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)) }
+        for _ in 0..<8 where !mixed.exists || mixed.frame.midX > width - 20 {
+            at(width - 40).press(forDuration: 0.05, thenDragTo: at(60))
             Thread.sleep(forTimeInterval: 1)
         }
         mixed.tap()
