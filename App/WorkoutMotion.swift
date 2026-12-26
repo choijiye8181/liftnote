@@ -24,6 +24,8 @@ import WorkoutCore
     @Published private(set) var flyers: Set<Flyer> = []
     private(set) var target = CGRect.zero
     private var turn = 0
+    /// 다 커진 뒤 휴식 팝업을 띄울지
+    private var opensRest = false
     private var store: WorkoutStore { .shared }
 
     /// 뒤로 버튼. 시작한 운동은 바로 내려가고, 시작 전이면 옆으로 나간다.
@@ -37,13 +39,15 @@ import WorkoutCore
         move(to: 1)
     }
 
-    /// 원을 눌러 운동 화면으로 돌아간다.
+    /// 원을 눌러 운동 화면으로 돌아간다. 쉬는 중이면 휴식 팝업도 띄운다.
     func returnToWorkout() {
         guard Self.isOn, Place.menuBar != .zero else {
             withAnimation(.easeOut(duration: 0.25)) { store.returnToWorkout() }
+            openRest()
             return
         }
         begin(.bar)
+        opensRest = true
         dock = 1
         // 커지는 화면 뒤에서 메뉴가 갑자기 바뀌어 보이지 않게, 캘린더로는 다 가린 뒤에 옮긴다.
         store.returnToWorkout(movesMenu: false)
@@ -54,7 +58,12 @@ import WorkoutCore
     func stop() {
         guard spot != nil else { return }
         turn += 1
+        opensRest = false
         finish()
+    }
+
+    private func openRest() {
+        if store.showsWorkout, store.workout?.restEndsAt != nil { store.isRestOpen = true }
     }
 
     private func finish() {
@@ -65,6 +74,8 @@ import WorkoutCore
         flyers = []
         dock = 0
         if store.showsWorkout { store.tab = .calendar }
+        if opensRest { openRest() }
+        opensRest = false
     }
 
     /// 자유 운동을 시작한다. 버튼이 커지면서 운동 화면이 된다.
@@ -85,6 +96,7 @@ import WorkoutCore
         #endif
         turn += 1
         spot = new
+        opensRest = false
         flyers = []
         target = new == .bar ? Place.menuBar : Place.freeButton
     }

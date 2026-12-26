@@ -212,7 +212,7 @@ struct WorkoutBar: View {
 }
 
 /// 운동하다 메뉴로 나왔을 때 메뉴 왼쪽에 떠 있는 원. 쉬는 중이면 남은 시간과 그만큼 줄어드는 테두리가, 아니면 진행시간이 보인다.
-/// 누르면 운동 화면으로 돌아간다.
+/// 누르면 운동 화면으로 돌아가고, 쉬는 중이면 휴식 팝업이 떠 있다.
 struct WorkoutCircle: View {
     static let size: CGFloat = 60
     let workout: Workout

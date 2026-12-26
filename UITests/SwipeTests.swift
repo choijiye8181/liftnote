@@ -571,9 +571,34 @@ final class SwipeTests: XCTestCase {
         back.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "운동으로 돌아가기", "휴식")).firstMatch.waitForExistence(timeout: 10))
         resume.tap()
-        XCTAssertTrue(app.buttons["휴식 중, 누르면 크게 보기"].waitForExistence(timeout: 10))
-        app.buttons["휴식 중, 누르면 크게 보기"].tap()
         XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForExistence(timeout: 10))
+    }
+
+    /// 쉬는 중에 원을 누르면 휴식 팝업이 떠 있고, 닫으면 운동 화면이다. 쉬지 않을 때는 뜨지 않는다.
+    func testCircleOpensRestPopupWhileResting() {
+        for effects in ["YES", "NO"] {
+            let app = launch("workout", ["-narrow", "YES", "-motionEffects", effects])
+            let back = app.buttons["뒤로"], circle = app.buttons["운동으로 돌아가기"], popup = app.staticTexts["휴식 타이머"]
+            XCTAssertTrue(back.waitForExistence(timeout: 30))
+            back.tap()
+            XCTAssertTrue(circle.waitForExistence(timeout: 10))
+            circle.tap()
+            XCTAssertTrue(back.waitForExistence(timeout: 10))
+            XCTAssertFalse(popup.waitForExistence(timeout: 3), "쉬지 않는데 휴식 팝업이 뜸")
+            app.buttons["지금 세트 완료"].tap()
+            XCTAssertTrue(popup.waitForExistence(timeout: 10))
+            app.buttons["닫기"].tap()
+            XCTAssertTrue(popup.waitForNonExistence(timeout: 10))
+            back.tap()
+            XCTAssertTrue(circle.waitForExistence(timeout: 10))
+            XCTAssertTrue(back.waitForNonExistence(timeout: 10))
+            circle.tap()
+            XCTAssertTrue(popup.waitForExistence(timeout: 10), "쉬는 중인데 휴식 팝업이 안 뜸")
+            app.buttons["닫기"].tap()
+            XCTAssertTrue(popup.waitForNonExistence(timeout: 10))
+            XCTAssertTrue(isUsable(app.buttons["휴식 종료"]))
+            app.terminate()
+        }
     }
 
     /// 설정에서 움직임 효과를 꺼도 자유 운동, 휴식 팝업, 나갔다 돌아오기가 그대로 된다.
