@@ -218,8 +218,7 @@ struct WorkoutView: View {
         .sheet(item: $replacing) { exercise in
             ExercisePicker(replacing: exercise.name) { names in
                 guard let name = names.first else { return }
-                store.replaceExercise(exercise.id, with: name)
-                open(store.workout?.exercises.last { $0.name == name })
+                open(store.replaceExercise(exercise.id, with: name))
             }
         }
         .sheet(item: $restSetting) { RestSettingView(name: $0.name).presentationDetents([.height(340)]) }

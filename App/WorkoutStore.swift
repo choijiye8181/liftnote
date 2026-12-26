@@ -220,9 +220,11 @@ final class WorkoutStore: ObservableObject {
         edit { $0.exercises += new }
     }
 
-    func replaceExercise(_ id: UUID, with name: String) {
+    /// 새로 넣은 종목을 돌려준다. 같은 운동이 이미 있을 수 있어 이름으로는 찾지 못한다.
+    func replaceExercise(_ id: UUID, with name: String) -> Exercise {
         let new = library.newExercise(name)
         edit { $0.replaceExercise(id, with: new) }
+        return new
     }
 
     /// 운동 종료를 누른다. 오래 쉬었으면 먼저 언제까지로 저장할지 묻는다.
