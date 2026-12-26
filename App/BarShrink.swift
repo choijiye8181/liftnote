@@ -52,16 +52,11 @@ struct ShrinksBar: ViewModifier {
         var last: CGFloat = 0
         /// 같은 방향으로 이어서 움직인 거리
         var run: CGFloat = 0
-        var isTouched = false
     }
 
     func body(content: Content) -> some View {
         let isOn = isMenu && hasBar
         content
-            .onScrollPhaseChange { _, phase in
-                track.isTouched = phase != .idle && phase != .animating
-                track.run = 0
-            }
             .onScrollGeometryChange(for: CGFloat.self) { scroll in
                 // 끝에서 튕기는 움직임은 방향으로 세지 않는다.
                 let room = scroll.contentSize.height + scroll.contentInsets.top + scroll.contentInsets.bottom - scroll.containerSize.height
@@ -73,7 +68,7 @@ struct ShrinksBar: ViewModifier {
                 track.run = step * track.run >= 0 ? track.run + step : step
                 if y < 10 {
                     BarShrink.shared.set(false)
-                } else if track.isTouched, abs(track.run) > 14 {
+                } else if abs(track.run) > 14 {
                     BarShrink.shared.set(track.run > 0)
                 }
             }

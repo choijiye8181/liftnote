@@ -490,8 +490,9 @@ final class SwipeTests: XCTestCase {
                 }
                 return false
             }
+            let title = app.staticTexts["부위별 세트"].firstMatch, top = title.frame.minY
             app.swipeUp()
-            XCTAssertTrue(waits(small: true), "내려도 작아지지 않음")
+            XCTAssertTrue(waits(small: true), "내려도 작아지지 않음. 목록이 움직인 거리 \(top - title.frame.minY)")
             print("Test Case 확인용 메뉴 \(effects): \(big) → \(tab.frame.height)")
             for _ in 0..<6 { app.swipeUp(velocity: .fast) }
             for _ in 0..<5 {
@@ -500,6 +501,13 @@ final class SwipeTests: XCTestCase {
             }
             pullDown(app)
             XCTAssertTrue(waits(small: false), "올려도 커지지 않음")
+            // 짧은 목록을 빠르게 밀어도 놓치지 않는다.
+            for _ in 0..<3 {
+                app.swipeUp(velocity: .fast)
+                XCTAssertTrue(waits(small: true), "빠르게 내리면 작아지지 않음")
+                pullDown(app)
+                XCTAssertTrue(waits(small: false), "올려도 커지지 않음")
+            }
             app.swipeUp()
             XCTAssertTrue(waits(small: true))
             // 작아진 메뉴도 바로 눌리고, 누르면 커진다.
