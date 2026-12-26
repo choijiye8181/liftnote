@@ -248,7 +248,7 @@ final class TourTests: XCTestCase {
         shoot("summary")
         app.swipeUp()
         shoot("summary_end")
-        tap("요약 완료")
+        app.buttons["요약 완료"].tap()
         shoot("home_after")
     }
 
@@ -256,7 +256,7 @@ final class TourTests: XCTestCase {
     func testSummary() {
         launch("summary", prefix: "s")
         shoot("summary")
-        tap("요약 완료")
+        app.buttons["요약 완료"].tap()
         shoot("after")
     }
 }
