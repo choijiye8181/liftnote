@@ -650,8 +650,11 @@ final class SwipeTests: XCTestCase {
         let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "움직임 효과")).firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 10))
         XCTAssertEqual(toggle.value as? String, "1", "처음에는 켜져 있다")
+        Thread.sleep(forTimeInterval: 2)
         toggle.switches.firstMatch.tap()
-        XCTAssertEqual(toggle.value as? String, "0")
+        // 느린 서버에서는 값이 늦게 바뀐다.
+        expectation(for: NSPredicate(format: "value == %@", "0"), evaluatedWith: toggle)
+        waitForExpectations(timeout: 10)
         app.buttons["캘린더"].tap()
         let free = app.buttons["자유 운동 시작"]
         XCTAssertTrue(free.waitForExistence(timeout: 10))
@@ -1390,7 +1393,7 @@ final class SwipeTests: XCTestCase {
                 if alert.exists { alert.buttons.element(boundBy: 1).tap() }
             }
             // 내려 둔 창에는 글만 보일 수 있으므로 위로 올려 보고 판단한다.
-            func hasButton() -> Bool { app.buttons.allElementsBoundByIndex.contains(where: \.isHittable) }
+            func hasButton() -> Bool { app.buttons.allElementsBoundByIndex.contains { $0.frame.minX.isFinite && $0.frame.width > 0 && $0.isHittable } }
             for _ in 0..<8 where !hasButton() { pullDown(app) }
             if !hasButton() {
                 report("누를 수 있는 버튼이 없음. 보이는 글: " + app.staticTexts.allElementsBoundByIndex.prefix(12).map(\.label).joined(separator: " | "))
@@ -1795,12 +1798,19 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(slider.waitForExistence(timeout: 20))
         for _ in 0..<5 where !(isUsable(slider) && isUsable(preview)) { app.swipeUp(velocity: .slow) }
         // 손잡이를 잡고 끝까지 끈다. 옆으로 밀어도 메뉴가 넘어가면 안 된다.
-        func drag(from start: CGFloat, to end: CGFloat) {
+        // 화면이 아직 미끄러지는 중이면 첫 손길은 화면을 멈추는 데 쓰인다.
+        Thread.sleep(forTimeInterval: 3)
+        func drag(from start: CGFloat, to end: CGFloat, hold: TimeInterval = 0.05) {
             slider.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.5))
-                .press(forDuration: 0.2, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.5)))
+                .press(forDuration: hold, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.5)))
             Thread.sleep(forTimeInterval: 1)
             print("Test Case 확인용 휴식음 \(start)→\(end): \(slider.value ?? "") \(slider.frame)")
             assertSelected("설정", in: app)
+        }
+        // 어떤 손길에 움직이고 어떤 손길에 안 움직이는지 남긴다.
+        for hold in [0.05, 0.5] {
+            drag(from: 0.5, to: 1.1, hold: hold)
+            drag(from: 0.94, to: 0.5, hold: hold)
         }
         drag(from: 0.5, to: 1.1)
         XCTAssertTrue(app.staticTexts["100%"].waitForExistence(timeout: 10))
