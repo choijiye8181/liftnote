@@ -251,8 +251,8 @@ final class TourTests: XCTestCase {
         shoot("calendar_while_working")
         app.buttons["운동으로 돌아가기"].tap()
         // 쉬는 중에 돌아오면 휴식 팝업부터 뜬다.
-        _ = app.buttons["팝업 휴식 종료"].waitForExistence(timeout: 20)
-        app.buttons["팝업 휴식 종료"].tap()
+        // 서버가 느리면 그 전에 휴식이 끝나 있다.
+        if app.buttons["팝업 휴식 종료"].waitForExistence(timeout: 10) { app.buttons["팝업 휴식 종료"].tap() }
         tap("운동 종료", scrolls: false)
         shoot("summary")
         app.swipeUp()
