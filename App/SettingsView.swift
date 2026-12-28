@@ -48,11 +48,7 @@ struct SettingsView: View {
                     Text("10초 전, 3·2·1초 전, 끝날 때 나는 소리").font(.caption).foregroundStyle(Color.muted)
                     HStack(spacing: 10) {
                         Image(systemName: "speaker.fill")
-                        Slider(value: Binding(get: { Double(volume) }, set: { volume = Int($0.rounded()) }), in: 0...100, step: 10)
-                            .tint(Color.accentFill)
-                            .frame(minHeight: 44)
-                            .accessibilityLabel("휴식음 크기")
-                            .accessibilityValue(volume == 0 ? "끔" : "\(volume)퍼센트")
+                        VolumeSlider(volume: $volume)
                         Image(systemName: "speaker.wave.3.fill")
                     }
                     .foregroundStyle(Color.muted)
@@ -154,5 +150,41 @@ struct SettingsView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("운동 화면 \(title)")
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// 휴식음 크기 막대. 원래 막대는 옆으로 끌면 메뉴가 넘어가기도 해서, 손길은 메뉴보다 먼저 받는 동작으로 직접 다룬다.
+/// 막대 어디를 잡고 끌어도 움직인다.
+private struct VolumeSlider: View {
+    @Binding var volume: Int
+    @State private var width: CGFloat = 1
+    /// 끌기 시작한 때의 크기
+    @State private var start: Int?
+
+    var body: some View {
+        Slider(value: Binding(get: { Double(volume) }, set: { volume = Int($0.rounded()) }), in: 0...100, step: 10)
+            .tint(Color.accentFill)
+            .allowsHitTesting(false)
+            .frame(minHeight: 44)
+            .accessibilityLabel("휴식음 크기")
+            .accessibilityValue(volume == 0 ? "끔" : "\(volume)퍼센트")
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = max(1, $0) }
+            .overlay {
+                Color.clear.contentShape(Rectangle())
+                    .gesture(HorizontalPan(isOpen: true) { state, x in
+                        switch state {
+                        case .began, .changed:
+                            let from = start ?? volume
+                            if start == nil { start = from }
+                            // 손잡이 너비만큼은 움직이지 못한다.
+                            let moved = Double(from) + x / max(1, width - 30) * 100
+                            volume = min(100, max(0, Int((moved / 10).rounded()) * 10))
+                        default:
+                            start = nil
+                        }
+                    })
+                    .accessibilityHidden(true)
+            }
+            .sensoryFeedback(.selection, trigger: volume)
     }
 }

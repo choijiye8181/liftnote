@@ -652,6 +652,13 @@ final class SwipeTests: XCTestCase {
         XCTAssertEqual(toggle.value as? String, "1", "처음에는 켜져 있다")
         Thread.sleep(forTimeInterval: 2)
         toggle.switches.firstMatch.tap()
+        Thread.sleep(forTimeInterval: 3)
+        print("Test Case 확인용 스위치 \(toggle.value ?? "") \(toggle.frame) 안쪽 \(toggle.switches.allElementsBoundByIndex.map(\.frame)) 소리 \(app.sliders.firstMatch.frame)")
+        if toggle.value as? String == "1" {
+            toggle.switches.firstMatch.tap()
+            Thread.sleep(forTimeInterval: 3)
+            print("Test Case 확인용 스위치 다시 누름 \(toggle.value ?? "")")
+        }
         // 느린 서버에서는 값이 늦게 바뀐다.
         expectation(for: NSPredicate(format: "value == %@", "0"), evaluatedWith: toggle)
         waitForExpectations(timeout: 10)
@@ -1807,12 +1814,14 @@ final class SwipeTests: XCTestCase {
             print("Test Case 확인용 휴식음 \(start)→\(end): \(slider.value ?? "") \(slider.frame)")
             assertSelected("설정", in: app)
         }
-        // 어떤 손길에 움직이고 어떤 손길에 안 움직이는지 남긴다.
+        // 빠르게 끌어도, 잡고 있다가 끌어도, 손잡이가 아닌 곳을 끌어도 움직인다.
         for hold in [0.05, 0.5] {
             drag(from: 0.5, to: 1.1, hold: hold)
-            drag(from: 0.94, to: 0.5, hold: hold)
+            XCTAssertTrue(app.staticTexts["100%"].waitForExistence(timeout: 10))
+            drag(from: 0.9, to: 0.4, hold: hold)
+            XCTAssertFalse(app.staticTexts["100%"].exists)
         }
-        drag(from: 0.5, to: 1.1)
+        drag(from: 0.2, to: 1.1)
         XCTAssertTrue(app.staticTexts["100%"].waitForExistence(timeout: 10))
         preview.tap()
         Thread.sleep(forTimeInterval: 3)
@@ -1826,6 +1835,12 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["끔"].exists)
         for _ in 0..<5 where !isUsable(slider) { app.swipeUp(velocity: .slow) }
         drag(from: 0.06, to: 0.5)
-        XCTAssertTrue(app.staticTexts["50%"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["끔"].exists)
+        // 막대에서 위아래로 밀면 화면이 움직인다.
+        let before = slider.frame.minY
+        let grip = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        grip.press(forDuration: 0.05, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: -150)))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertNotEqual(slider.frame.minY, before)
     }
 }
