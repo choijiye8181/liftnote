@@ -6,6 +6,10 @@ import WorkoutCore
 /// `.playback`이라 무음 모드에서도 울리고, `.mixWithOthers`라 듣던 음악은 끊기지 않는다.
 @MainActor
 final class BeepPlayer {
+    /// 설정의 휴식음 크기(0~100). 50이 원래 크기, 100이 그 두 배, 0은 소리 없음
+    nonisolated static let volumeKey = "beepVolume"
+    static var volume: Int { UserDefaults.standard.object(forKey: volumeKey) as? Int ?? 50 }
+
     private var silence: AVAudioPlayer?
     private var low: AVAudioPlayer?
     private var high: AVAudioPlayer?
@@ -68,6 +72,21 @@ final class BeepPlayer {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
+    /// 3, 2, 1초에 나는 소리와 끝난 소리를 이어서 들려준다. 쉬는 중이면 예약한 소리를 건드리지 않고 끝난 소리만 낸다.
+    func preview(isBusy: Bool) throws {
+        guard !isBusy else { return play(finish) }
+        try start()
+        cancelBeeps()
+        for index in 0..<3 {
+            schedule(after: Double(index) * 0.6) { [weak self] in self?.play(self?.high) }
+        }
+        schedule(after: 1.8) { [weak self] in
+            guard let self else { return }
+            self.playFinish()
+            self.stop()
+        }
+    }
+
     var isRunning: Bool { silence?.isPlaying ?? false }
 
     /// 끝난 소리가 다 울릴 때까지 기다린다.
@@ -85,10 +104,7 @@ final class BeepPlayer {
             }
         }
         schedule(after: max(0, end.timeIntervalSince(now))) { [weak self] in
-            if let self, let finish = self.finish {
-                self.play(finish)
-                self.finishEndsAt = Date(timeIntervalSinceNow: finish.duration + 0.1)
-            }
+            self?.playFinish()
             onEnd()
         }
     }
@@ -98,7 +114,14 @@ final class BeepPlayer {
         timers = []
     }
 
+    private func playFinish() {
+        guard let finish else { return }
+        play(finish)
+        finishEndsAt = Date(timeIntervalSinceNow: finish.duration + 0.1)
+    }
+
     private func play(_ player: AVAudioPlayer?) {
+        player?.volume = Float(Self.volume) / 100
         player?.currentTime = 0
         player?.play()
     }
@@ -130,8 +153,10 @@ final class BeepPlayer {
             var sample = 0.0
             for note in notes where t >= note.start {
                 let t = t - note.start
-                sample += sin(2 * .pi * note.frequency * t) * 0.4 * min(1, t / 0.02) * release * exp(-fade * t)
+                sample += sin(2 * .pi * note.frequency * t) * 0.8 * min(1, t / 0.02) * release * exp(-fade * t)
             }
+            // 두 음이 겹쳐 너무 커지는 곳만 부드럽게 누른다.
+            if abs(sample) > 0.7 { sample = (sample < 0 ? -1 : 1) * (0.7 + 0.3 * tanh((abs(sample) - 0.7) / 0.3)) }
             append(Int16(sample * Double(Int16.max)))
         }
         return data

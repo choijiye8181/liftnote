@@ -56,6 +56,12 @@ struct WorkoutHeader: View {
             }
             if workout.isStarted { progress }
         }
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 10)
+        // 목록을 내려도 제자리에 있고, 목록은 이 밑으로 지나간다.
+        .background { Color.page.ignoresSafeArea(edges: .top).shadow(color: .black.opacity(0.22), radius: 5, y: 3) }
+        .zIndex(1)
     }
 
     private var total: Int { workout.exercises.reduce(0) { $0 + $1.sets.count } }
@@ -127,9 +133,10 @@ struct MemoAlert: ViewModifier {
     }
 }
 
-/// 종목 목록. 하고 있는 종목만 펼치고 나머지는 한 줄로 접어 둔다.
+/// 종목 목록. 하고 있는 종목을 펼쳐 두고 나머지는 한 줄로 접어 둔다. 펼친 종목은 직접 접거나 다 마칠 때까지 그대로 있다.
 struct WorkoutView: View {
     @EnvironmentObject private var store: WorkoutStore
+    @Environment(\.scenePhase) private var phase
     let workout: Workout
     @Binding var field: SetField?
     let back: () -> Void
@@ -148,21 +155,22 @@ struct WorkoutView: View {
     @State private var memoName: String?
     @State private var editing: Exercise?
     @State private var deleting: Exercise?
+    /// 하나 남은 세트를 지우려다 묻는 것인지
+    @State private var isLastSet = false
+    /// 이름을 눌러 연 창에서 고른 일. 창이 다 닫힌 뒤에 한다.
+    @State private var afterHistory: (() -> Void)?
     /// 지난 기록을 보고 있는 종목
     @State private var historyOf: Exercise?
     /// 채울 지난 날짜를 고르는 중인지
     @State private var isFilling = UserDefaults.standard.string(forKey: "demo") == "fill"
-    /// 펼친 종목
-    @State private var opened: UUID?
-
-    private var openIndex: Int { workout.exercises.firstIndex { $0.id == opened } ?? workout.next?.exercise ?? 0 }
-    private var nextID: UUID? { workout.next.map { workout.exercises[$0.exercise].id } }
 
     var body: some View {
+        let open = workout.openIDs
+        VStack(spacing: 0) {
+        WorkoutHeader(workout: workout, back: back)
         ScrollViewReader { proxy in
           Reorderable(names: workout.exercises.map(\.name), onMove: { move($0, to: $1) }) { handle in
-            Page(hasBar: true) {
-                WorkoutHeader(workout: workout, back: back)
+            Page(hasBar: true, top: 12) {
                 if let showBig {
                     Button("크게 보기", action: showBig).buttonStyle(FilledButton(background: .soft, foreground: .accentText, height: 44))
                 }
@@ -176,7 +184,10 @@ struct WorkoutView: View {
                     Text("종목 이름을 꾹 누른 채 끌면 순서를 바꿀 수 있어요.").font(.caption).foregroundStyle(Color.muted)
                 }
                 ForEach(Array(workout.exercises.enumerated()), id: \.element.id) { index, exercise in
-                    if index == openIndex { exerciseCard(index, exercise, handle(index)) } else { closedRow(exercise, handle(index)) }
+                    Group {
+                        if open.contains(exercise.id) { exerciseCard(index, exercise, handle(index)) } else { closedRow(exercise, handle(index)) }
+                    }
+                    .id(exercise.id)
                 }
                 if workout.isWaiting, workout.exercises.isEmpty {
                     AddExerciseCard(workout: workout, pick: { isPicking = true }) { add([$0]) }
@@ -199,17 +210,27 @@ struct WorkoutView: View {
                         .buttonStyle(FilledButton(background: .clear, foreground: .dangerText, height: 44))
                 }
             }
+            // 한 종목을 마치면 그 종목이 접히고 다음 종목이 펼쳐진다.
+            .animation(.easeOut(duration: 0.2), value: open)
           }
             .onChange(of: field) { _, new in
                 guard let new, workout.contains(new.position) else { return }
                 // 키패드의 다음·이전으로 다른 종목에 넘어가면 그 종목을 펼친다.
-                opened = workout.exercises[new.position.exercise].id
+                let id = workout.exercises[new.position.exercise].id
+                if !workout.openIDs.contains(id) { store.setOpen(id, true) }
                 withAnimation { proxy.scrollTo(rowID(new.position), anchor: .center) }
             }
-            // 한 종목을 마치면 다음 종목이 펼쳐진다. 모두 마쳤으면 마지막 종목을 그대로 둔다.
-            .onChange(of: nextID) { old, new in
-                withAnimation(.easeOut(duration: 0.2)) { opened = new ?? old }
+            // 잠금화면에서 완료하고 앱을 열면 그 종목부터 보인다.
+            .onChange(of: phase == .active ? workout.completedOutside : nil, initial: true) { _, id in
+                guard let id else { return }
+                Task {
+                    // 화면이 자리를 잡은 뒤에 움직여야 제자리로 간다.
+                    try? await Task.sleep(for: .milliseconds(100))
+                    proxy.scrollTo(id, anchor: .top)
+                    store.showedCompleted()
+                }
             }
+        }
         }
         .modifier(MemoAlert(name: $memoName))
         .sheet(isPresented: $isPicking) {
@@ -218,13 +239,16 @@ struct WorkoutView: View {
         .sheet(item: $replacing) { exercise in
             ExercisePicker(replacing: exercise.name, taken: Set(workout.exercises.map(\.name))) { names in
                 guard let name = names.first else { return }
-                open(store.replaceExercise(exercise.id, with: name))
+                store.replaceExercise(exercise.id, with: name)
             }
         }
         .sheet(item: $restSetting) { RestSettingView(name: $0.name).presentationDetents([.height(340)]) }
         .sheet(item: $editing) { ExerciseEditor(name: $0.name) }
         .sheet(isPresented: $isFilling) { PastFillView(workout: workout) }
-        .sheet(item: $historyOf) { ExerciseHistoryView(name: $0.name) }
+        .sheet(item: $historyOf, onDismiss: {
+            afterHistory?()
+            afterHistory = nil
+        }) { exercise in ExerciseHistoryView(name: exercise.name, actions: actions(exercise)) }
         #if DEBUG
         .onAppear {
             let demo = UserDefaults.standard.string(forKey: "demo")
@@ -241,11 +265,15 @@ struct WorkoutView: View {
             }
             Button("취소", role: .cancel) {}
         }
-        .alert("이 종목을 삭제할까요?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+        .alert("종목을 삭제할까요?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                presenting: deleting) { exercise in
-            Button("삭제", role: .destructive) { store.edit { $0.removeExercise(exercise.id) } }
+            Button("삭제", role: .destructive) {
+                field = nil
+                openRow = nil
+                store.edit { $0.removeExercise(exercise.id) }
+            }
             Button("취소", role: .cancel) {}
-        } message: { Text("\($0.name)에서 완료한 \($0.sets.filter(\.done).count)세트도 사라집니다.") }
+        } message: { Text(warning($0)) }
         .alert("이 운동을 취소할까요?", isPresented: $isCancelling) {
             Button("운동 취소", role: .destructive) { store.discard() }
             Button("계속하기", role: .cancel) {}
@@ -256,14 +284,28 @@ struct WorkoutView: View {
     private func add(_ names: [String]) {
         let first = workout.exercises.count
         store.addExercises(names)
-        open(store.workout?.exercises.dropFirst(first).first)
+        guard let new = store.workout?.exercises.dropFirst(first).first else { return }
+        field = nil
+        openRow = nil
+        store.openAdded(new.id)
     }
 
     private func open(_ exercise: Exercise?) {
         guard let exercise else { return }
         field = nil
         openRow = nil
-        withAnimation(.easeOut(duration: 0.2)) { opened = exercise.id }
+        store.setOpen(exercise.id, true)
+    }
+
+    private func close(_ exercise: Exercise) {
+        if let field, workout.contains(field.position), workout.exercises[field.position.exercise].id == exercise.id { self.field = nil }
+        openRow = nil
+        store.setOpen(exercise.id, false)
+    }
+
+    private func warning(_ exercise: Exercise) -> String {
+        isLastSet ? "마지막 세트를 지우면 \(exercise.name)도 목록에서 삭제됩니다."
+            : "\(exercise.name)에서 완료한 \(exercise.sets.filter(\.done).count)세트도 사라집니다."
     }
 
     private func rowID(_ p: Workout.Position) -> String { "\(p.exercise)-\(p.set)" }
@@ -322,11 +364,22 @@ struct WorkoutView: View {
                 }
                 .modifier(handle)
                 .onTapGesture { showHistory(exercise) }
-                .overlay(alignment: .bottomLeading) { restRow(exercise, last).padding(.leading, 76).offset(y: 6) }
-                menu(exercise, memo)
+                .accessibilityLabel("\(exercise.name) 더 보기")
+                .accessibilityAddTraits(.isButton)
+                // 가운데는 휴식 시간 버튼이 겹쳐 있어 그림과 이름 쪽을 누르게 한다.
+                .accessibilityActivationPoint(UnitPoint(x: 0.15, y: 0.25))
+                Button { close(exercise) } label: {
+                    Image(systemName: "chevron.up").font(.callout.weight(.bold)).foregroundStyle(Color.muted)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .frame(height: 64, alignment: .top)
+                .accessibilityLabel("\(exercise.name) 접기")
             }
+            .overlay(alignment: .bottomLeading) { restRow(exercise, last).padding(.leading, 76).offset(y: 6) }
             if !memo.isEmpty { MemoRow(name: exercise.name, memo: memo) { editMemo(exercise.name) } }
-            row(exercise.kinds, Text("세트"), Text("지난번"), Text("완료")) { Text($0.unit) }
+            row(exercise.kinds, Text("세트"), Text(field == nil ? "완료" : "삭제")) { Text($0.unit) }
                 .font(.caption).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.6)
             VStack(spacing: 0) {
                 ForEach(exercise.sets.indices, id: \.self) { set in
@@ -335,7 +388,7 @@ struct WorkoutView: View {
                         isOpen: Binding(get: { openRow == position }, set: { openRow = $0 ? position : nil }),
                         label: "\(set + 1)세트 삭제", onDelete: { remove(position) }
                     ) {
-                        setRow(position, exercise, last: last.flatMap { $0.indices.contains(set) ? $0[set] : nil })
+                        setRow(position, exercise)
                             .padding(.vertical, 4)
                             .background(workout.isStarted && workout.next == position ? Color.soft : .clear,
                                         in: RoundedRectangle(cornerRadius: 14))
@@ -354,57 +407,51 @@ struct WorkoutView: View {
         .card(padding: 14)
     }
 
-    private func menu(_ exercise: Exercise, _ memo: String) -> some View {
-        Menu {
-            Button("지난 기록", systemImage: "chart.line.uptrend.xyaxis") { showHistory(exercise) }
-            if exercise.measure == .reps {
-                let adds = exercise.kinds.contains(.kg)
-                Button(adds ? "무게 칸 없애기" : "무게도 적기", systemImage: adds ? "minus" : "plus") {
-                    field = nil
-                    store.edit { w in
-                        if let index = w.exercises.firstIndex(where: { $0.id == exercise.id }) { w.exercises[index].setAddsWeight(!adds) }
-                    }
+    /// 이름을 눌러 연 창에 넣을 버튼. 휴식 시간과 메모는 그 창에 이미 있다.
+    private func actions(_ exercise: Exercise) -> [ExerciseAction] {
+        var actions = [action("운동 교체", "arrow.triangle.2.circlepath") { replacing = exercise }]
+        // 맨몸 운동에만 무게를 달고 하는 칸을 켜고 끈다.
+        if exercise.measure == .reps {
+            let adds = exercise.kinds.contains(.kg)
+            actions.append(action(adds ? "무게 빼기" : "무게 추가", adds ? "minus" : "plus") {
+                store.edit { w in
+                    if let index = w.exercises.firstIndex(where: { $0.id == exercise.id }) { w.exercises[index].setAddsWeight(!adds) }
                 }
-            }
-            Button(memo.isEmpty ? "메모 쓰기" : "메모 고치기", systemImage: "pencil") { editMemo(exercise.name) }
-            if store.library.isCustom(exercise.name) {
-                Button("내 운동 수정", systemImage: "pencil") {
-                    field = nil
-                    editing = exercise
-                }
-            }
-            Button("운동 교체", systemImage: "arrow.triangle.2.circlepath") {
-                field = nil
-                openRow = nil
-                replacing = exercise
-            }
-            Button("운동 삭제", systemImage: "trash", role: .destructive) {
-                field = nil
-                openRow = nil
-                // 완료한 세트가 있으면 되돌릴 수 없으므로 먼저 묻는다.
-                if exercise.sets.contains(where: \.done) { deleting = exercise } else { store.edit { $0.removeExercise(exercise.id) } }
-            }
-        } label: {
-            Image(systemName: "ellipsis").font(.headline).foregroundStyle(Color.muted)
-                .frame(width: 44, height: 64, alignment: .trailing)
-                .contentShape(Rectangle())
+            })
         }
-        .accessibilityLabel("\(exercise.name) 더 보기")
+        if store.library.isCustom(exercise.name) { actions.append(action("내 운동 수정", "pencil") { editing = exercise }) }
+        actions.append(action("운동 삭제", "trash", isRemoval: true) {
+            // 완료한 세트가 있으면 되돌릴 수 없으므로 먼저 묻는다.
+            guard exercise.sets.contains(where: \.done) else { return store.edit { $0.removeExercise(exercise.id) } }
+            isLastSet = false
+            deleting = exercise
+        })
+        return actions
     }
 
-    /// 휴식 시간과, 적어 둔 세트의 볼륨과 지난번과의 차이
+    private func action(_ title: String, _ icon: String, isRemoval: Bool = false, run: @escaping () -> Void) -> ExerciseAction {
+        ExerciseAction(title: title, icon: icon, isRemoval: isRemoval) { afterHistory = run }
+    }
+
+    /// 휴식 시간 버튼과, 적어 둔 세트의 볼륨과 지난번과의 차이
     private func restRow(_ exercise: Exercise, _ last: [WorkoutSet]?) -> some View {
         let volume = exercise.sets.plannedVolume
         let change = last.map { (volume - $0.plannedVolume).rounded() } ?? 0
-        return HStack(spacing: 8) {
+        return HStack(spacing: 14) {
             Button {
                 field = nil
                 restSetting = exercise
             } label: {
-                Label(formatClock(exercise.restSeconds), systemImage: "stopwatch")
-                    .foregroundStyle(Color.link)
+                HStack(spacing: 5) {
+                    Image(systemName: "stopwatch")
+                    Text(formatClock(exercise.restSeconds)).monospacedDigit()
+                }
+                    .foregroundStyle(Color.ink)
                     .fixedSize()
-                    .frame(minWidth: 60, minHeight: 44, alignment: .leading)
+                    .padding(.horizontal, 10)
+                    .frame(height: 32)
+                    .background(Color.soft, in: RoundedRectangle(cornerRadius: 11))
+                    .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -432,6 +479,7 @@ struct WorkoutView: View {
 
     private func showHistory(_ exercise: Exercise) {
         field = nil
+        openRow = nil
         historyOf = exercise
     }
 
@@ -440,9 +488,16 @@ struct WorkoutView: View {
         memoName = name
     }
 
+    /// 세트를 지운다. 숫자를 고치던 중이면 이어서 고친다. 하나 남은 세트면 종목을 지울지 묻는다.
     private func remove(_ position: Workout.Position) {
-        // 키패드와 열린 줄은 위치로 세트를 가리키므로 먼저 닫는다.
-        field = nil
+        guard workout.contains(position) else { return }
+        if workout.exercises[position.exercise].sets.count == 1 {
+            isLastSet = true
+            deleting = workout.exercises[position.exercise]
+            return
+        }
+        // 키패드는 위치로 세트를 가리키므로 옮긴 자리로 맞춘다.
+        field = field?.afterRemoving(position, from: workout)
         withAnimation(.easeOut(duration: 0.2)) {
             openRow = nil
             store.edit { $0.removeSet(position) }
@@ -456,11 +511,9 @@ struct WorkoutView: View {
         store.edit { $0.exercises.moveItem(from: index, to: target) }
     }
 
-    private func setRow(_ position: Workout.Position, _ exercise: Exercise, last: WorkoutSet?) -> some View {
+    private func setRow(_ position: Workout.Position, _ exercise: Exercise) -> some View {
         row(exercise.kinds,
             Text("\(position.set + 1)").font(.callout.weight(.bold)).foregroundStyle(Color.muted),
-            Text(last?.shortText.replacingOccurrences(of: " · ", with: "\n") ?? "-").font(.footnote).foregroundStyle(Color.muted)
-                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6),
             doneButton(position, isDone: exercise.sets[position.set].done)) { kind in
                 if workout.held == position, let start = workout.holdStartedAt, let end = workout.holdEndsAt {
                     HoldCell(start: start, end: end)
@@ -496,11 +549,10 @@ struct WorkoutView: View {
         }
     }
 
-    private func row(_ kinds: [SetField.Kind], _ number: some View, _ last: some View, _ done: some View,
+    private func row(_ kinds: [SetField.Kind], _ number: some View, _ done: some View,
                      @ViewBuilder cell: @escaping (SetField.Kind) -> some View) -> some View {
         HStack(spacing: 7) {
             number.frame(width: 26)
-            last.frame(width: 54)
             ForEach(kinds, id: \.self) { cell($0).frame(maxWidth: .infinity) }
             done.frame(width: 46)
         }

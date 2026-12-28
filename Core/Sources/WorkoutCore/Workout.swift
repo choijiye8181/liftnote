@@ -77,6 +77,10 @@ public struct Workout: Codable, Equatable {
     public var filledFrom: UUID?
     /// 고르지 않고 시작해 하나씩 추가하는 운동이면 true. 없던 예전 저장도 읽을 수 있게 선택 항목으로 둔다.
     public var isFree: Bool?
+    /// 목록에 펼쳐 둔 종목. 손대지 않았으면 nil
+    var opened: Set<UUID>?
+    /// 잠금화면에서 마지막으로 완료한 종목. 앱을 열어 보여 주고 나면 nil
+    public var completedOutside: UUID?
     /// ‘운동 시작’을 누른 시각. 준비 중이면 nil.
     public private(set) var startedAt: Date?
     public private(set) var restStartedAt: Date?
@@ -187,8 +191,11 @@ public struct Workout: Codable, Equatable {
             exercises[position.exercise].sets[position.set].seconds = min(target, max(1, Int(now.timeIntervalSince(holdStartedAt).rounded())))
         }
         stopHold()
+        let open = openIDs
+        completedOutside = nil
         exercises[position.exercise].sets[position.set].done = true
         currentExercise = exercises[position.exercise].id
+        closeIfFinished(exercises[position.exercise], openBefore: open)
         run(at: now)
         if needsNoRest {
             skipRest()
@@ -216,12 +223,23 @@ public struct Workout: Codable, Equatable {
         return true
     }
 
+    /// 잠금화면에서 완료한다. 앱을 열면 그 종목이 펼쳐져 있게 한다.
+    @discardableResult
+    public mutating func completeOutside(at now: Date) -> Bool {
+        guard let next else { return false }
+        let id = exercises[next.exercise].id
+        guard completeNext(at: now) else { return false }
+        showCompleted(id)
+        return true
+    }
+
     /// 다른 종목으로 바꾼다. 이미 완료한 세트가 있으면 그 세트는 남기고 새 종목을 바로 뒤에 넣는다.
     public mutating func replaceExercise(_ id: UUID, with new: Exercise) {
         guard let index = exercises.firstIndex(where: { $0.id == id }) else { return }
         stopHold()
         // 하던 종목을 바꾸면 앞에서 건너뛴 종목이 아니라 새 종목을 이어서 한다.
         if currentExercise == id { currentExercise = new.id }
+        opened = openIDs.subtracting([id]).union([new.id])
         exercises[index].sets.removeAll { !$0.done }
         if exercises[index].sets.isEmpty { exercises[index] = new } else { exercises.insert(new, at: index + 1) }
     }

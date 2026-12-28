@@ -79,13 +79,18 @@ final class SwipeTests: XCTestCase {
         XCTAssertEqual(taken.value as? String, "이미 있음")
     }
 
-    /// 종목 순서를 더 보기 버튼의 위아래 위치로 확인한다.
+    /// 펼친 종목의 그림과 이름. 가운데에는 휴식 시간 버튼이 겹쳐 있어 이름 쪽을 누른다.
+    private func nameOf(_ card: XCUIElement) -> XCUICoordinate {
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+    }
+
+    /// 종목 순서를 이름의 위아래 위치로 확인한다.
     func testLongPressDragReordersExercises() {
         let app = launch("workout")
         let bench = app.buttons["벤치프레스 더 보기"], incline = app.buttons["인클라인 벤치프레스 펼치기"]
         XCTAssertTrue(bench.waitForExistence(timeout: 5))
         XCTAssertLessThan(bench.frame.minY, incline.frame.minY)
-        let name = bench.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -60, dy: 0))
+        let name = nameOf(bench)
         name.press(forDuration: 1, thenDragTo: name.withOffset(CGVector(dx: 0, dy: 80)))
         XCTAssertLessThan(incline.frame.minY, bench.frame.minY)
     }
@@ -181,7 +186,7 @@ final class SwipeTests: XCTestCase {
         let bench = app.buttons["벤치프레스 더 보기"], incline = app.buttons["인클라인 벤치프레스 펼치기"]
         XCTAssertTrue(bench.waitForExistence(timeout: 5))
         let before = bench.frame.minY
-        let name = bench.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -60, dy: 0))
+        let name = nameOf(bench)
         name.press(forDuration: 0.01, thenDragTo: name.withOffset(CGVector(dx: 0, dy: -100)))
         XCTAssertLessThan(bench.frame.minY, before)
         XCTAssertLessThan(bench.frame.minY, incline.frame.minY)
@@ -733,7 +738,9 @@ final class SwipeTests: XCTestCase {
             menu.tap()
             XCTAssertTrue(app.buttons["운동 삭제"].waitForExistence(timeout: 5))
             app.buttons["운동 삭제"].tap()
-            XCTAssertTrue(menu.waitForNonExistence(timeout: 5), name)
+            // 창이 다 닫힌 뒤에 지운다.
+            XCTAssertTrue(app.buttons["운동 삭제"].waitForNonExistence(timeout: 10))
+            XCTAssertTrue(menu.waitForNonExistence(timeout: 10), name)
         }
         app.buttons["뒤로"].tap()
         XCTAssertTrue(app.buttons["뒤로"].waitForNonExistence(timeout: 10))
@@ -765,7 +772,7 @@ final class SwipeTests: XCTestCase {
         let app = launch("workout")
         let menu = app.buttons["벤치프레스 더 보기"]
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
-        let name = menu.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        let name = menu.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.2))
         name.press(forDuration: 0.05, thenDragTo: name.withOffset(CGVector(dx: -250, dy: 0)))
         XCTAssertTrue(menu.isHittable)
         XCTAssertFalse(isUsable(app.buttons["루틴"]))
@@ -1092,12 +1099,11 @@ final class SwipeTests: XCTestCase {
         XCTAssertLessThan(many, few + 1)
     }
 
-    func testMenuOpensExerciseHistory() {
+    func testNameOpensExerciseHistory() {
         let app = launch("workout")
         let menu = app.buttons["벤치프레스 더 보기"]
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
         menu.tap()
-        app.buttons["지난 기록"].tap()
         let best = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "최고 무게")).firstMatch
         XCTAssertTrue(best.waitForExistence(timeout: 5))
         app.buttons["닫기"].firstMatch.tap()
@@ -1639,5 +1645,150 @@ final class SwipeTests: XCTestCase {
         delete.tap()
         app.alerts.buttons["삭제"].tap()
         XCTAssertTrue(renamed.waitForNonExistence(timeout: 5))
+    }
+
+    // MARK: 운동 목록
+
+    /// 목록을 내려도 제목과 시간, 진행 표시는 제자리에 있다.
+    func testHeaderStaysWhileScrolling() {
+        for (demo, last) in [("workout", "운동 취소"), ("big", "전체 목록 보기")] {
+            let app = launch(demo, ["-narrow", "YES"])
+            let finish = app.buttons["운동 종료"], end = app.buttons[last]
+            XCTAssertTrue(finish.waitForExistence(timeout: 20))
+            Thread.sleep(forTimeInterval: 2)
+            let place = finish.frame, before = end.frame.minY
+            app.swipeUp()
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertLessThan(end.frame.minY, before - 40, "\(demo) 목록이 내려가지 않음")
+            XCTAssertEqual(finish.frame, place, demo)
+            XCTAssertTrue(finish.isHittable, demo)
+        }
+    }
+
+    /// 다른 종목을 펼쳐도 펼친 종목은 그대로 있고, 접기 버튼으로만 접힌다.
+    func testExercisesStayOpenUntilClosed() {
+        let app = launch("workout")
+        let first = app.buttons["벤치프레스 접기"], second = app.buttons["인클라인 벤치프레스 접기"]
+        XCTAssertTrue(first.waitForExistence(timeout: 20))
+        app.buttons["인클라인 벤치프레스 펼치기"].tap()
+        XCTAssertTrue(second.waitForExistence(timeout: 10))
+        XCTAssertTrue(first.exists)
+        first.tap()
+        XCTAssertTrue(app.buttons["벤치프레스 펼치기"].waitForExistence(timeout: 10))
+        XCTAssertTrue(second.exists)
+    }
+
+    /// 숫자를 고치다 세트를 지워도 키패드가 남고, 하나 남은 세트는 종목을 지울지 묻는다.
+    func testDeletingSetKeepsEditing() {
+        let app = launch("workout")
+        let cell = app.buttons["3세트 횟수 8"].firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 20))
+        cell.tap()
+        let close = app.buttons["키패드 닫기"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        app.buttons["3세트 삭제"].tap()
+        XCTAssertTrue(cell.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(close.exists, "편집이 끝나 버림")
+        // 앞 세트로 옮겨 가 새 숫자를 넣는다.
+        app.buttons["7"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["2세트 횟수 7"].waitForExistence(timeout: 10))
+        app.buttons["1세트 삭제"].tap()
+        XCTAssertTrue(app.buttons["1세트 횟수 7"].waitForExistence(timeout: 10))
+        XCTAssertTrue(close.exists)
+        app.buttons["1세트 삭제"].tap()
+        let alert = app.alerts["종목을 삭제할까요?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        alert.buttons["취소"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["1세트 횟수 7"].exists)
+        app.buttons["1세트 삭제"].tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        alert.buttons["삭제"].tap()
+        XCTAssertTrue(app.buttons["벤치프레스 접기"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["인클라인 벤치프레스 접기"].waitForExistence(timeout: 10))
+        XCTAssertFalse(close.exists)
+    }
+
+    /// 무게를 더하는 버튼은 맨몸 운동에만 있다.
+    func testOnlyBodyweightExerciseTogglesWeight() {
+        let app = launch("workout")
+        let bench = app.buttons["벤치프레스 더 보기"]
+        XCTAssertTrue(bench.waitForExistence(timeout: 20))
+        bench.tap()
+        XCTAssertTrue(app.buttons["운동 교체"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["운동 삭제"].exists)
+        XCTAssertFalse(app.buttons["무게 추가"].exists)
+        XCTAssertFalse(app.buttons["무게 빼기"].exists)
+        app.buttons["닫기"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["운동 교체"].waitForNonExistence(timeout: 10))
+        let pick = app.buttons["+ 운동 추가"].firstMatch
+        for _ in 0..<5 where !isUsable(pick) { app.swipeUp() }
+        pick.tap()
+        let search = app.textFields["운동 검색"]
+        XCTAssertTrue(search.waitForExistence(timeout: 20))
+        search.tap()
+        search.typeText("푸시업")
+        let option = app.buttons["푸시업"].firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 10))
+        option.tap()
+        app.buttons["운동 1개 추가하기"].tap()
+        let push = app.buttons["푸시업 더 보기"], weight = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "1세트 무게"))
+        XCTAssertTrue(push.waitForExistence(timeout: 20))
+        for _ in 0..<5 where !isUsable(push) { app.swipeUp() }
+        let before = weight.count
+        for (button, cells) in [("무게 추가", before + 1), ("무게 빼기", before)] {
+            push.tap()
+            XCTAssertTrue(app.buttons[button].waitForExistence(timeout: 10), button)
+            app.buttons[button].tap()
+            XCTAssertTrue(app.buttons[button].waitForNonExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertEqual(weight.count, cells, button)
+        }
+    }
+
+    /// 잠금화면에서 완료하고 앱을 열면, 메뉴로 나가 있었어도 완료한 종목이 펼쳐진 운동 화면이 맨 위에 보인다.
+    func testCompletingOutsideShowsThatExercise() {
+        for (sets, isFinished) in [(1, false), (2, true)] {
+            let app = launch("workout", ["-outside", "\(sets)"])
+            let bench = app.buttons["벤치프레스 접기"], incline = app.buttons["인클라인 벤치프레스 접기"]
+            XCTAssertTrue(bench.waitForExistence(timeout: 20))
+            app.buttons["뒤로"].tap()
+            assertSelected("캘린더", in: app)
+            app.buttons["설정"].tap()
+            XCUIDevice.shared.press(.home)
+            Thread.sleep(forTimeInterval: 4)
+            app.activate()
+            XCTAssertTrue(bench.waitForExistence(timeout: 20), "\(sets)세트")
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertTrue(app.buttons["\(sets + 1)세트 완료"].firstMatch.isSelected)
+            XCTAssertEqual(incline.exists, isFinished)
+            XCTAssertTrue(isUsable(bench))
+            let top = app.buttons["운동 종료"].frame.maxY
+            XCTAssertLessThan(bench.frame.minY - top, 150, "완료한 종목이 위에 보이지 않음")
+            XCTAssertGreaterThan(bench.frame.minY, top - 1, "완료한 종목이 머리글에 가려짐")
+        }
+    }
+
+    /// 휴식음 크기를 끝까지 내리면 꺼지고, 껐다 켜도 남는다.
+    func testBeepVolume() {
+        let app = launch("settings")
+        let slider = app.sliders["휴식음 크기"], preview = app.buttons["들어보기"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 20))
+        for _ in 0..<5 where !(isUsable(slider) && isUsable(preview)) { app.swipeUp(velocity: .slow) }
+        slider.adjust(toNormalizedSliderPosition: 1)
+        XCTAssertTrue(app.staticTexts["100%"].waitForExistence(timeout: 10))
+        preview.tap()
+        Thread.sleep(forTimeInterval: 3)
+        preview.tap()
+        slider.adjust(toNormalizedSliderPosition: 0)
+        XCTAssertTrue(app.staticTexts["끔"].waitForExistence(timeout: 10))
+        XCTAssertFalse(preview.isEnabled)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(slider.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["끔"].exists)
+        for _ in 0..<5 where !isUsable(slider) { app.swipeUp(velocity: .slow) }
+        slider.adjust(toNormalizedSliderPosition: 0.5)
+        XCTAssertTrue(app.staticTexts["50%"].waitForExistence(timeout: 10))
     }
 }

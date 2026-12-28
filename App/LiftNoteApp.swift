@@ -17,6 +17,17 @@ struct LiftNoteApp: App {
                 .onChange(of: accent) { store.resume() }
                 .onChange(of: phase) { _, new in
                     if new == .active { store.resume() }
+                    #if DEBUG
+                    // 시험에서 잠금화면의 완료 버튼을 대신한다. 앱에서 나갈 때 정한 수만큼 완료한다.
+                    if new == .background {
+                        Task {
+                            for _ in 0..<UserDefaults.standard.integer(forKey: "outside") {
+                                await store.skipRestFromLockScreen()
+                                await store.completeFromLockScreen()
+                            }
+                        }
+                    }
+                    #endif
                 }
         }
     }
@@ -114,7 +125,7 @@ struct RootView: View {
                     if isTyping, let field {
                         KeypadView(workout: workout, field: field, move: { self.field = $0 },
                                    setValue: { value in store.edit { $0.setValue(value, of: field) } })
-                            .id("\(field.position.exercise)-\(field.position.set)-\(field.kind)")
+                            .id(field.keypadID(in: workout))
                     }
                 }
                 .floatingBar { if !isTyping { WorkoutBar(workout: workout, completesSet: !isBig || showsList).modifier(measured).modifier(barFade).accessibilityHidden(store.isRestOpen) } }

@@ -111,3 +111,11 @@ private struct KeyButton: ButtonStyle {
             .contentShape(Rectangle())
     }
 }
+
+extension SetField {
+    /// 다른 칸으로 옮기거나 세트를 지워 다른 세트가 그 자리에 오면 달라진다. 달라지면 키패드가 새 숫자로 다시 시작한다.
+    func keypadID(in workout: Workout) -> String {
+        let exercise = workout.exercises[position.exercise]
+        return "\(exercise.id)-\(position.set)-\(exercise.sets.count)-\(kind)"
+    }
+}

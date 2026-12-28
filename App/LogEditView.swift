@@ -13,6 +13,8 @@ struct LogEditView: View {
     @State private var field: SetField?
     @State private var isPicking = false
     @State private var isLeaving = false
+    /// 하나 남은 세트를 지우려는 종목
+    @State private var deleting: Exercise?
     private let original: Workout
     private let originalMinutes: Int
 
@@ -71,7 +73,7 @@ struct LogEditView: View {
             }
             if let field, edited.contains(field.position) {
                 KeypadView(workout: edited, field: field, move: { self.field = $0 }, setValue: { edited.setValue($0, of: field) })
-                    .id("\(field.position.exercise)-\(field.position.set)-\(field.kind)")
+                    .id(field.keypadID(in: edited))
             } else {
                 Button("저장", action: save)
                     .buttonStyle(FilledButton(height: 56))
@@ -85,6 +87,13 @@ struct LogEditView: View {
         .sheet(isPresented: $isPicking) {
             ExercisePicker { names in edited.exercises += names.map(store.library.newExercise) }
         }
+        .alert("종목을 삭제할까요?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { exercise in
+            Button("삭제", role: .destructive) {
+                field = nil
+                edited.removeExercise(exercise.id)
+            }
+            Button("취소", role: .cancel) {}
+        } message: { Text("마지막 세트를 지우면 \($0.name)도 목록에서 삭제됩니다.") }
         .alert(log == nil ? "적은 내용을 버릴까요?" : "고친 내용을 버릴까요?", isPresented: $isLeaving) {
             Button("버리기", role: .destructive) { dismiss() }
             Button(log == nil ? "계속 적기" : "계속 고치기", role: .cancel) {}
@@ -140,8 +149,13 @@ struct LogEditView: View {
                     Text("\(set + 1)").font(.callout.weight(.bold)).foregroundStyle(Color.muted).frame(width: 28)
                     ForEach(exercise.kinds, id: \.self) { SetCell(workout: edited, target: SetField(position, $0), field: $field) }
                     Button {
-                        field = nil
-                        edited.removeSet(position)
+                        if exercise.sets.count == 1 {
+                            deleting = exercise
+                        } else {
+                            // 숫자를 고치던 중이면 이어서 고친다.
+                            field = field?.afterRemoving(position, from: edited)
+                            edited.removeSet(position)
+                        }
                     } label: {
                         Image(systemName: "minus.circle").foregroundStyle(Color.dangerText)
                             .frame(width: 44, height: 44).contentShape(Rectangle())

@@ -220,12 +220,16 @@ final class WorkoutStore: ObservableObject {
         edit { $0.exercises += new }
     }
 
-    /// 새로 넣은 종목을 돌려준다.
-    func replaceExercise(_ id: UUID, with name: String) -> Exercise {
+    func replaceExercise(_ id: UUID, with name: String) {
         let new = library.newExercise(name)
         edit { $0.replaceExercise(id, with: new) }
-        return new
     }
+
+    // 펼치고 접는 것은 소리나 잠금화면과 상관없어 다음에 저장할 때 함께 남긴다.
+    func setOpen(_ id: UUID, _ isOpen: Bool) { workout?.setOpen(id, isOpen) }
+    func openAdded(_ id: UUID) { workout?.openAdded(id) }
+    /// 잠금화면에서 완료한 종목을 보여 주었다.
+    func showedCompleted() { workout?.completedOutside = nil }
 
     /// 운동 종료를 누른다. 오래 쉬었으면 먼저 언제까지로 저장할지 묻는다.
     func requestFinish() {
@@ -325,9 +329,11 @@ final class WorkoutStore: ObservableObject {
     // MARK: 잠금화면 버튼
 
     func completeFromLockScreen() async {
-        guard var w = workout, w.completeNext(at: Date()) else { return }
+        guard var w = workout, w.completeOutside(at: Date()) else { return }
         workout = w
         isRestOpen = false
+        // 캘린더로 나가 있었어도 앱을 열면 하던 운동이 보인다.
+        returnToWorkout()
         applyChange()
         await syncActivity()
     }
@@ -425,6 +431,11 @@ final class WorkoutStore: ObservableObject {
         scheduleReminder()
     }
 
+    /// 설정에서 고른 크기로 들어 본다.
+    func previewBeeps() {
+        do { try beeps.preview(isBusy: scheduledRestEnd != nil) } catch { problem = "소리를 켜지 못했습니다: \(error.localizedDescription)" }
+    }
+
     private func syncBeeps() {
         guard let end = workout?.holdEndsAt ?? workout?.restEndsAt else {
             scheduledRestEnd = nil
@@ -465,10 +476,12 @@ final class WorkoutStore: ObservableObject {
     /// 버티기를 마쳐 세트를 완료하고 휴식으로 넘어간다.
     /// 휴식의 소리를 켜면 잠금화면 갱신이 다시 막히므로, 화면이 꺼져 있을 때는 갱신을 먼저 보낸다.
     private func holdEnded() async {
+        let held = workout?.held.flatMap { workout?.exercises[$0.exercise].id }
         workout?.finishHold(at: Date())
         if UIApplication.shared.applicationState == .active {
             isRestOpen = workout?.restEndsAt != nil
         } else {
+            if let held { workout?.showCompleted(held) }
             beeps.stop()
             await beeps.waitForFinishSound()
             for _ in 0..<8 {

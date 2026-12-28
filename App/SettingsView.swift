@@ -8,6 +8,7 @@ struct SettingsView: View {
     @AppStorage("lastBackup") private var lastBackup = ""
     @AppStorage("bigWorkout") private var isBig = false
     @AppStorage(WorkoutMotion.key) private var moves = true
+    @AppStorage(BeepPlayer.volumeKey) private var volume = 50
     @State private var isBackupOpen = UserDefaults.standard.string(forKey: "demo") == "backup"
 
     var body: some View {
@@ -34,6 +35,28 @@ struct SettingsView: View {
                         }
                     }
                     .tint(Color.accentFill)
+                }
+                .padding(.vertical, 12)
+            }
+            section("소리") {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("휴식음 크기").font(.callout.weight(.bold))
+                        Spacer()
+                        Text(volume == 0 ? "끔" : "\(volume)%").font(.callout.weight(.bold).monospacedDigit())
+                    }
+                    Text("10초 전, 3·2·1초 전, 끝날 때 나는 소리").font(.caption).foregroundStyle(Color.muted)
+                    HStack(spacing: 10) {
+                        Image(systemName: "speaker.fill")
+                        Slider(value: Binding(get: { Double(volume) }, set: { volume = Int($0.rounded()) }), in: 0...100, step: 10)
+                            .tint(Color.accentFill)
+                            .frame(minHeight: 44)
+                            .accessibilityLabel("휴식음 크기")
+                            .accessibilityValue(volume == 0 ? "끔" : "\(volume)퍼센트")
+                        Image(systemName: "speaker.wave.3.fill")
+                    }
+                    .foregroundStyle(Color.muted)
+                    Button("들어보기") { store.previewBeeps() }.buttonStyle(FilledButton.secondary).disabled(volume == 0).opacity(volume == 0 ? 0.4 : 1)
                 }
                 .padding(.vertical, 12)
             }

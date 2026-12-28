@@ -7,13 +7,15 @@ struct Page<Content: View>: View {
     @Environment(\.barHeight) private var barHeight
     /// 아래에 메뉴나 휴식 바가 떠 있는 화면인지. 위로 올라온 창에는 없다.
     var hasBar = false
+    var top: CGFloat = 20
     @ViewBuilder var content: Content
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) { content }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
+                .padding([.horizontal, .bottom], 20)
+                .padding(.top, top)
                 .padding(.bottom, hasBar ? barHeight : 0)
         }
         .modifier(ShrinksBar(hasBar: hasBar))

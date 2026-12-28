@@ -19,8 +19,9 @@ struct BigWorkoutView: View {
     private var position: Workout.Position? { picked.flatMap { workout.contains($0) ? $0 : nil } ?? workout.next }
 
     var body: some View {
-        Page(hasBar: true) {
-            WorkoutHeader(workout: workout, back: back)
+        VStack(spacing: 0) {
+        WorkoutHeader(workout: workout, back: back)
+        Page(hasBar: true, top: 12) {
             if let position {
                 set(position)
             } else if workout.isWaiting {
@@ -38,6 +39,7 @@ struct BigWorkoutView: View {
                 showList()
             }
             .buttonStyle(FilledButton(background: .clear, foreground: .link, height: 44))
+        }
         }
         // 키패드가 떠서 잠깐 짧아진 것은 세지 않는다.
         .onGeometryChange(for: Bool.self) { $0.size.height < 700 } action: { if field == nil { isCompact = $0 } }
