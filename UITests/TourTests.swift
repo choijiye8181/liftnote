@@ -250,6 +250,8 @@ final class TourTests: XCTestCase {
         tap("뒤로")
         shoot("calendar_while_working")
         app.buttons["운동으로 돌아가기"].tap()
+        // 쉬는 중에 돌아오면 휴식 팝업부터 뜬다.
+        tap("팝업 휴식 종료", scrolls: false)
         tap("운동 종료", scrolls: false)
         shoot("summary")
         app.swipeUp()

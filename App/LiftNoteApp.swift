@@ -21,6 +21,9 @@ struct LiftNoteApp: App {
                     // 시험에서 잠금화면의 완료 버튼을 대신한다. 앱에서 나갈 때 정한 수만큼 완료한다.
                     if new == .background {
                         Task {
+                            // 진짜 버튼처럼 끝낼 때까지 iOS가 앱을 재우지 않게 한다.
+                            let task = UIApplication.shared.beginBackgroundTask()
+                            defer { UIApplication.shared.endBackgroundTask(task) }
                             for _ in 0..<UserDefaults.standard.integer(forKey: "outside") {
                                 await store.skipRestFromLockScreen()
                                 await store.completeFromLockScreen()

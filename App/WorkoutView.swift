@@ -60,7 +60,7 @@ struct WorkoutHeader: View {
         .padding(.top, 14)
         .padding(.bottom, 10)
         // 목록을 내려도 제자리에 있고, 목록은 이 밑으로 지나간다.
-        .background { Color.page.ignoresSafeArea(edges: .top).shadow(color: .black.opacity(0.22), radius: 5, y: 3) }
+        .background { Color.page.ignoresSafeArea(edges: .top).shadow(color: .black.opacity(0.12), radius: 4, y: 2) }
         .zIndex(1)
     }
 

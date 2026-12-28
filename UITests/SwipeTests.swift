@@ -263,6 +263,9 @@ final class SwipeTests: XCTestCase {
         closed.tap()
         let menu = app.buttons["인클라인 벤치프레스 더 보기"]
         XCTAssertTrue(menu.waitForExistence(timeout: 20))
+        // 앞 종목은 접어야 두 번째 종목의 1세트가 먼저 나온다.
+        app.buttons["벤치프레스 접기"].tap()
+        XCTAssertTrue(app.buttons["벤치프레스 접기"].waitForNonExistence(timeout: 10))
         app.buttons["1세트 완료"].firstMatch.tap()
         XCTAssertTrue(app.buttons["팝업 휴식 종료"].waitForExistence(timeout: 20))
         app.buttons["팝업 휴식 종료"].tap()
@@ -661,6 +664,10 @@ final class SwipeTests: XCTestCase {
         app.buttons["뒤로"].tap()
         XCTAssertTrue(app.buttons["운동으로 돌아가기"].waitForExistence(timeout: 10))
         app.buttons["운동으로 돌아가기"].tap()
+        // 쉬는 중에 돌아오면 휴식 팝업부터 뜬다.
+        XCTAssertTrue(app.buttons["팝업 휴식 종료"].waitForExistence(timeout: 10))
+        app.buttons["팝업 휴식 종료"].tap()
+        XCTAssertTrue(app.staticTexts["휴식 타이머"].waitForNonExistence(timeout: 10))
         XCTAssertTrue(app.buttons["뒤로"].waitForExistence(timeout: 10))
         // 다른 시험에 남지 않게 되돌린다.
         app.buttons["뒤로"].tap()
@@ -844,7 +851,7 @@ final class SwipeTests: XCTestCase {
         if !isUsable(setting) {
             // 서버가 느려 휴식이 먼저 끝났는지, 떠 있는데도 눌리지 않는지 구별한다.
             let shown = app.staticTexts.allElementsBoundByIndex.prefix(12).map(\.label) + app.buttons.allElementsBoundByIndex.prefix(20).map(\.label)
-            return XCTFail("톱니를 누를 수 없음, \(waited)초 기다림, 있음 \(setting.exists) | " + shown.joined(separator: " | "))
+            return XCTFail("톱니를 누를 수 없음, \(waited)초 기다림, 있음 \(setting.exists) \(setting.exists ? "\(setting.frame)" : "") | " + shown.joined(separator: " | "))
         }
         print("Test Case 확인용 톱니를 누를 수 있기까지 \(waited)초")
         setting.tap()
@@ -1356,7 +1363,10 @@ final class SwipeTests: XCTestCase {
             for _ in 0..<30 {
                 // 요약에는 일부러 앱을 끄는 버튼이 있어 닫고 간다.
                 if app.buttons["요약 완료"].exists {
-                    app.buttons["요약 완료"].tap()
+                    // 닫히는 중이면 찾는 사이에 없어지므로 자리를 누르고 사라지기를 기다린다.
+                    let frame = app.buttons["요약 완료"].frame
+                    app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
+                    _ = app.buttons["요약 완료"].waitForNonExistence(timeout: 5)
                     trail.append("요약닫기")
                     continue
                 }
@@ -1533,24 +1543,26 @@ final class SwipeTests: XCTestCase {
         check(1)
     }
 
-    /// 운동 목록을 내린 채 나갔다가 돌아와도 맨 위의 뒤로와 종료까지 올릴 수 있다.
+    /// 운동 목록을 내린 채 나갔다가 돌아와도 맨 위까지 올릴 수 있다.
     func testReturningToWorkoutKeepsTopReachable() {
         let app = launch("workout", ["-narrow", "YES"])
         let back = app.buttons["뒤로"], resume = app.buttons["운동으로 돌아가기"]
-        XCTAssertTrue(back.waitForExistence(timeout: 20))
+        // 뒤로와 종료는 늘 제자리에 있으므로 목록의 맨 위 줄로 본다.
+        let first = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "지난 기록 변경")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 20))
         Thread.sleep(forTimeInterval: 2)
-        let top = back.frame.minY
+        let top = first.frame.minY
         nudgeUp(app)
-        XCTAssertLessThan(back.frame.minY, top - 10, "내려가지 않음")
+        XCTAssertLessThan(first.frame.minY, top - 10, "내려가지 않음")
         back.tap()
         XCTAssertTrue(resume.waitForExistence(timeout: 20))
         resume.tap()
-        let little = stuck(back, top, "조금 내리고 뒤로", in: app)
+        let little = stuck(first, top, "조금 내리고 뒤로", in: app)
         app.swipeUp()
         swipeFromLeftEdge(app)
         XCTAssertTrue(resume.waitForExistence(timeout: 20))
         resume.tap()
-        let much = stuck(back, top, "많이 내리고 옆으로 밀어 뒤로", in: app)
+        let much = stuck(first, top, "많이 내리고 옆으로 밀어 뒤로", in: app)
         XCTAssertEqual([little, much].compactMap { $0 }, [])
     }
 
@@ -1572,19 +1584,25 @@ final class SwipeTests: XCTestCase {
     /// 크게 보기와 목록을 오가도 두 화면 모두 맨 위까지 올릴 수 있다.
     func testSwitchingBigViewKeepsTopReachable() {
         let app = launch("workout", ["-narrow", "YES", "-bigWorkout", "YES"])
-        let back = app.buttons["뒤로"], list = app.buttons["전체 목록 보기"], big = app.buttons["크게 보기"]
+        let list = app.buttons["전체 목록 보기"], big = app.buttons["크게 보기"]
+        let kg = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "2세트 무게 ")).firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: 20))
         Thread.sleep(forTimeInterval: 2)
-        let top = back.frame.minY
+        let bigTop = kg.frame.minY
         for _ in 0..<4 where !isUsable(list) { app.swipeUp() }
         list.tap()
-        let first = stuck(back, top, "크게 보기에서 목록", in: app)
+        XCTAssertTrue(big.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 2)
+        // 목록의 맨 위 줄은 고정된 머리글 바로 밑에 있다.
+        let top = big.frame.minY
+        XCTAssertLessThan(top - app.buttons["운동 종료"].frame.maxY, 60, "목록이 내려간 채로 열림")
+        let first = stuck(big, top, "크게 보기에서 목록", in: app)
         nudgeUp(app)
         big.tap()
-        let second = stuck(back, top, "목록에서 크게 보기", in: app)
+        let second = stuck(kg, bigTop, "목록에서 크게 보기", in: app)
         for _ in 0..<4 where !isUsable(list) { app.swipeUp() }
         list.tap()
-        let third = stuck(back, top, "다시 목록", in: app)
+        let third = stuck(big, top, "다시 목록", in: app)
         XCTAssertEqual([first, second, third].compactMap { $0 }, [])
     }
 
@@ -1759,8 +1777,9 @@ final class SwipeTests: XCTestCase {
             Thread.sleep(forTimeInterval: 4)
             app.activate()
             XCTAssertTrue(bench.waitForExistence(timeout: 20), "\(sets)세트")
+            let done = app.buttons.matching(NSPredicate(format: "label == %@ AND selected == true", "\(sets + 1)세트 완료")).firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout: 10), "\(sets)세트")
             Thread.sleep(forTimeInterval: 1)
-            XCTAssertTrue(app.buttons["\(sets + 1)세트 완료"].firstMatch.isSelected)
             XCTAssertEqual(incline.exists, isFinished)
             XCTAssertTrue(isUsable(bench))
             let top = app.buttons["운동 종료"].frame.maxY
@@ -1775,12 +1794,20 @@ final class SwipeTests: XCTestCase {
         let slider = app.sliders["휴식음 크기"], preview = app.buttons["들어보기"]
         XCTAssertTrue(slider.waitForExistence(timeout: 20))
         for _ in 0..<5 where !(isUsable(slider) && isUsable(preview)) { app.swipeUp(velocity: .slow) }
-        slider.adjust(toNormalizedSliderPosition: 1)
+        // 손잡이를 잡고 끝까지 끈다. 옆으로 밀어도 메뉴가 넘어가면 안 된다.
+        func drag(from start: CGFloat, to end: CGFloat) {
+            slider.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.5))
+                .press(forDuration: 0.2, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.5)))
+            Thread.sleep(forTimeInterval: 1)
+            print("Test Case 확인용 휴식음 \(start)→\(end): \(slider.value ?? "") \(slider.frame)")
+            assertSelected("설정", in: app)
+        }
+        drag(from: 0.5, to: 1.1)
         XCTAssertTrue(app.staticTexts["100%"].waitForExistence(timeout: 10))
         preview.tap()
         Thread.sleep(forTimeInterval: 3)
         preview.tap()
-        slider.adjust(toNormalizedSliderPosition: 0)
+        drag(from: 0.94, to: -0.1)
         XCTAssertTrue(app.staticTexts["끔"].waitForExistence(timeout: 10))
         XCTAssertFalse(preview.isEnabled)
         app.terminate()
@@ -1788,7 +1815,7 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(slider.waitForExistence(timeout: 20))
         XCTAssertTrue(app.staticTexts["끔"].exists)
         for _ in 0..<5 where !isUsable(slider) { app.swipeUp(velocity: .slow) }
-        slider.adjust(toNormalizedSliderPosition: 0.5)
+        drag(from: 0.06, to: 0.5)
         XCTAssertTrue(app.staticTexts["50%"].waitForExistence(timeout: 10))
     }
 }
