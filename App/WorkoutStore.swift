@@ -197,7 +197,7 @@ final class WorkoutStore: ObservableObject {
 
     /// 휴식을 직접 시작한다. 완료한 세트나 추가한 운동이 없어도 된다.
     func startRest() {
-        edit { $0.startRest(seconds: restSeconds(in: $0), at: Date()) }
+        edit { w in w.startRest(seconds: restSeconds(in: w), for: w.next.map { w.exercises[$0.exercise].id }, at: Date()) }
         isRestOpen = true
     }
 
@@ -223,6 +223,13 @@ final class WorkoutStore: ObservableObject {
     func replaceExercise(_ id: UUID, with name: String) {
         let new = library.newExercise(name)
         edit { $0.replaceExercise(id, with: new) }
+    }
+
+    /// 직접 고른 종목을 이어서 한다. 아래 바와 잠금화면도 그 종목을 가리킨다.
+    func aim(at id: UUID) {
+        guard var w = workout, w.aim(at: id) else { return }
+        workout = w
+        changed()
     }
 
     // 펼치고 접는 것은 소리나 잠금화면과 상관없어 다음에 저장할 때 함께 남긴다.
@@ -644,12 +651,19 @@ extension WorkoutStore {
             workout?.run(at: Date(timeIntervalSinceNow: -1504))
             while let next = workout?.next { workout?.complete(next, at: Date()) }
         }
-        if ["workout", "keypad", "rest", "remind", "main", "picker", "maker", "swiped", "reorder", "resting", "history", "fill", "replace"].contains(screen) {
+        if ["workout", "keypad", "slid", "rest", "remind", "main", "picker", "maker", "swiped", "resting", "history", "fill", "replace"].contains(screen) {
             showsWorkout = screen != "main"
             var w = library.newWorkout(name: "가슴 · 삼두", exercises: library.routines[0].exercises)
             w.run(at: Date(timeIntervalSinceNow: -2535))
             w.complete(.init(exercise: 0, set: 0), at: Date())
             if !["rest", "resting"].contains(screen) { w.skipRest() }
+            workout = w
+        }
+        // 한 화면에 다 들어오지 않는 긴 목록
+        if ["long", "reorder"].contains(screen) {
+            var w = library.newWorkout(name: "전신", exercises: ["벤치프레스", "인클라인 벤치프레스", "덤벨 플라이", "스쿼트", "레그프레스", "레그 컬", "랫풀다운",
+                                                               "바벨 로우", "데드리프트", "딥스", "푸시업", "바벨 컬", "해머 컬", "플랭크"])
+            w.run(at: Date(timeIntervalSinceNow: -4535))
             workout = w
         }
         if ["home", "ahead"].contains(screen) {

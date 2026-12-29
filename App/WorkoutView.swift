@@ -43,15 +43,7 @@ struct WorkoutHeader: View {
                 }
                 Spacer(minLength: 0)
                 if workout.isStarted {
-                    ClockButton(workout: workout)
-                    FinishButton(workout: workout) {
-                        Text("종료").font(.subheadline.weight(.bold))
-                            .frame(width: 60, height: 44)
-                            .contentShape(Capsule())
-                            .glass(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("운동 종료")
+                    ClockFinishButton(workout: workout)
                 }
             }
             if workout.isStarted { progress }
@@ -67,7 +59,8 @@ struct WorkoutHeader: View {
     private var total: Int { workout.exercises.reduce(0) { $0 + $1.sets.count } }
 
     private var subtitle: String {
-        workout.isStarted ? total == 0 ? "운동을 추가해 주세요" : "\(workout.completedSets) / \(total)세트" + (workout.volume > 0 ? " · \(formatVolume(workout.volume))" : "")
+        if workout.isStarted, !workout.isRunning { return "멈춤 · 시간을 길게 누르면 계속" }
+        return workout.isStarted ? total == 0 ? "운동을 추가해 주세요" : "\(workout.completedSets) / \(total)세트" + (workout.volume > 0 ? " · \(formatVolume(workout.volume))" : "")
             : workout.plannedFor.map { korean($0, "M월 d일 운동 계획") } ?? "운동 계획"
     }
 
@@ -137,6 +130,7 @@ struct MemoAlert: ViewModifier {
 struct WorkoutView: View {
     @EnvironmentObject private var store: WorkoutStore
     @Environment(\.scenePhase) private var phase
+    @Environment(\.barHeight) private var barHeight
     let workout: Workout
     @Binding var field: SetField?
     let back: () -> Void
@@ -145,9 +139,10 @@ struct WorkoutView: View {
 
     @State private var isPicking = ["picker", "maker"].contains(UserDefaults.standard.string(forKey: "demo"))
     @State private var restSetting: Exercise?
-    /// 왼쪽으로 밀어 삭제 버튼이 보이는 세트
+    /// 왼쪽으로 밀어 버튼이 보이는 줄
+    private enum Slid: Equatable { case set(Workout.Position), exercise(UUID) }
     @State private var openRow = UserDefaults.standard.string(forKey: "demo") == "swiped"
-        ? Workout.Position(exercise: 0, set: 1) : nil
+        ? Slid.set(.init(exercise: 0, set: 1)) : nil
     @State private var replacing: Exercise?
     @State private var isSavingRoutine = false
     @State private var routineName = ""
@@ -169,7 +164,7 @@ struct WorkoutView: View {
         VStack(spacing: 0) {
         WorkoutHeader(workout: workout, back: back)
         ScrollViewReader { proxy in
-          Reorderable(names: workout.exercises.map(\.name), onMove: { move($0, to: $1) }) { handle in
+          Reorderable(names: workout.exercises.map(\.name), bottom: barHeight, onMove: { move($0, to: $1, proxy) }) { handle in
             Page(hasBar: true, top: 12) {
                 if let showBig {
                     Button("크게 보기", action: showBig).buttonStyle(FilledButton(background: .soft, foreground: .accentText, height: 44))
@@ -181,7 +176,7 @@ struct WorkoutView: View {
                     isFilling = true
                 }
                 if workout.exercises.count > 1, !workout.isStarted {
-                    Text("종목 이름을 꾹 누른 채 끌면 순서를 바꿀 수 있어요.").font(.caption).foregroundStyle(Color.muted)
+                    Text("종목을 꾹 누른 채 끌면 순서가 바뀌고, 왼쪽으로 밀면 변경·삭제가 나와요.").font(.caption).foregroundStyle(Color.muted)
                 }
                 ForEach(Array(workout.exercises.enumerated()), id: \.element.id) { index, exercise in
                     Group {
@@ -218,6 +213,7 @@ struct WorkoutView: View {
                 // 키패드의 다음·이전으로 다른 종목에 넘어가면 그 종목을 펼친다.
                 let id = workout.exercises[new.position.exercise].id
                 if !workout.openIDs.contains(id) { store.setOpen(id, true) }
+                store.aim(at: id)
                 withAnimation { proxy.scrollTo(rowID(new.position), anchor: .center) }
             }
             // 잠금화면에서 완료하고 앱을 열면 그 종목부터 보인다.
@@ -254,6 +250,7 @@ struct WorkoutView: View {
             let demo = UserDefaults.standard.string(forKey: "demo")
             if demo == "history" { historyOf = workout.exercises.first }
             if demo == "replace" { replacing = workout.exercises.first }
+            if demo == "slid", workout.exercises.count > 1 { openRow = .exercise(workout.exercises[1].id) }
         }
         #endif
         .alert("루틴으로 저장", isPresented: $isSavingRoutine) {
@@ -319,7 +316,8 @@ struct WorkoutView: View {
             details.append(set.kg > 0 ? "\(formatKg(exercise.sets.map(\.kg).max() ?? 0))kg" : set.longText)
         }
         let detail = details.joined(separator: " · ")
-        return HStack(spacing: 0) {
+        return slidable(exercise) { _ in
+          HStack(spacing: 0) {
             HStack(spacing: 12) {
                 FigureView(exercise: exercise.name, size: 48, isAnimated: !workout.isStarted)
                 VStack(alignment: .leading, spacing: 2) {
@@ -345,14 +343,46 @@ struct WorkoutView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(exercise.name) 펼치기")
+          }
+          .card(padding: 10)
         }
-        .card(padding: 10)
+    }
+
+    /// 왼쪽으로 밀면 변경과 삭제가 나오는 종목. 펼친 종목은 세트 줄도 밀 수 있어 위쪽(`pan`을 붙인 곳)만 민다.
+    private func slidable(_ exercise: Exercise, anywhere: Bool = true, @ViewBuilder _ content: @escaping (HorizontalPan) -> some View) -> some View {
+        SwipeRow(
+            isOpen: Binding(get: { openRow == .exercise(exercise.id) }, set: { openRow = $0 ? .exercise(exercise.id) : nil }),
+            actions: [
+                SwipeAction(label: "\(exercise.name) 변경", icon: "arrow.triangle.2.circlepath", title: "변경", color: .selected) {
+                    field = nil
+                    openRow = nil
+                    replacing = exercise
+                },
+                SwipeAction(label: "\(exercise.name) 삭제", icon: "trash", title: "삭제") { askRemoval(exercise) },
+            ],
+            radius: 18, slidesAnywhere: anywhere, content: content)
+    }
+
+    /// 종목을 뺀다. 완료한 세트가 있으면 되돌릴 수 없으므로 먼저 묻는다.
+    private func askRemoval(_ exercise: Exercise) {
+        if exercise.sets.contains(where: \.done) {
+            withAnimation(.easeOut(duration: 0.2)) { openRow = nil }
+            isLastSet = false
+            deleting = exercise
+        } else {
+            field = nil
+            withAnimation(.easeOut(duration: 0.2)) {
+                openRow = nil
+                store.edit { $0.removeExercise(exercise.id) }
+            }
+        }
     }
 
     private func exerciseCard(_ index: Int, _ exercise: Exercise, _ handle: ReorderHandle) -> some View {
         let memo = store.library.memo(for: exercise.name)
         let last = store.library.previousSets(of: exercise.name, in: workout)
-        return VStack(alignment: .leading, spacing: 8) {
+        return slidable(exercise, anywhere: false) { pan in
+          VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 4) {
                 HStack(spacing: 12) {
                     // 계획할 때만 움직이고, 운동 중에는 한 장으로 멈춰 있다.
@@ -378,14 +408,15 @@ struct WorkoutView: View {
                 .accessibilityLabel("\(exercise.name) 접기")
             }
             .overlay(alignment: .bottomLeading) { restRow(exercise, last).padding(.leading, 76).offset(y: 6) }
+            .gesture(pan)
             if !memo.isEmpty { MemoRow(name: exercise.name, memo: memo) { editMemo(exercise.name) } }
-            row(exercise.kinds, Text("세트"), Text(field == nil ? "완료" : "삭제")) { Text($0.unit) }
+            row(exercise.kinds, Text("세트"), Text("완료")) { Text($0.unit) }
                 .font(.caption).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.6)
             VStack(spacing: 0) {
                 ForEach(exercise.sets.indices, id: \.self) { set in
                     let position = Workout.Position(exercise: index, set: set)
                     SwipeToDelete(
-                        isOpen: Binding(get: { openRow == position }, set: { openRow = $0 ? position : nil }),
+                        isOpen: Binding(get: { openRow == .set(position) }, set: { openRow = $0 ? .set(position) : nil }),
                         label: "\(set + 1)세트 삭제", onDelete: { remove(position) }
                     ) {
                         setRow(position, exercise)
@@ -403,8 +434,9 @@ struct WorkoutView: View {
                 store.edit { $0.addSet(to: index) }
             }
             .buttonStyle(FilledButton(background: .clear, foreground: .link, height: 44))
+          }
+          .card(padding: 14)
         }
-        .card(padding: 14)
     }
 
     /// 이름을 눌러 연 창에 넣을 버튼. 휴식 시간과 메모는 그 창에 이미 있다.
@@ -420,12 +452,7 @@ struct WorkoutView: View {
             })
         }
         if store.library.isCustom(exercise.name) { actions.append(action("내 운동 수정", "pencil") { editing = exercise }) }
-        actions.append(action("운동 삭제", "trash", isRemoval: true) {
-            // 완료한 세트가 있으면 되돌릴 수 없으므로 먼저 묻는다.
-            guard exercise.sets.contains(where: \.done) else { return store.edit { $0.removeExercise(exercise.id) } }
-            isLastSet = false
-            deleting = exercise
-        })
+        actions.append(action("운동 삭제", "trash", isRemoval: true) { askRemoval(exercise) })
         return actions
     }
 
@@ -504,16 +531,33 @@ struct WorkoutView: View {
         }
     }
 
-    private func move(_ index: Int, to target: Int) {
+    private func move(_ index: Int, to target: Int, _ proxy: ScrollViewProxy) {
+        guard workout.exercises.indices.contains(index) else { return }
+        let id = workout.exercises[index].id
         // 열려 있는 키패드는 위치로 칸을 가리키므로 순서를 바꾸기 전에 닫는다.
         field = nil
         openRow = nil
         store.edit { $0.exercises.moveItem(from: index, to: target) }
+        Task {
+            // 목록이 새 순서로 자리를 잡은 뒤에, 멀리 옮긴 종목이 어디로 갔는지 보이게 한다.
+            try? await Task.sleep(for: .milliseconds(50))
+            proxy.scrollTo(id, anchor: .center)
+        }
     }
 
     private func setRow(_ position: Workout.Position, _ exercise: Exercise) -> some View {
         row(exercise.kinds,
-            Text("\(position.set + 1)").font(.callout.weight(.bold)).foregroundStyle(Color.muted),
+            // 번호를 누르면 아래 바가 이 종목의 아직 안 한 첫 세트를 가리킨다.
+            Button {
+                field = nil
+                openRow = nil
+                store.aim(at: exercise.id)
+            } label: {
+                Text("\(position.set + 1)").font(.callout.weight(.bold)).foregroundStyle(Color.muted)
+                    .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(position.set + 1)세트 고르기"),
             doneButton(position, isDone: exercise.sets[position.set].done)) { kind in
                 if workout.held == position, let start = workout.holdStartedAt, let end = workout.holdEndsAt {
                     HoldCell(start: start, end: end)
@@ -524,29 +568,22 @@ struct WorkoutView: View {
             .id(rowID(position))
     }
 
-    /// 키패드로 숫자를 고치는 동안에는 완료 대신 삭제가 나온다.
-    @ViewBuilder private func doneButton(_ position: Workout.Position, isDone: Bool) -> some View {
-        if field != nil {
-            Button { remove(position) } label: {
-                Image(systemName: "trash").font(.title3).foregroundStyle(Color.dangerText)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(position.set + 1)세트 삭제")
-        } else {
-            Button { store.toggle(position) } label: {
-                Image(systemName: isDone ? "checkmark" : "circle")
-                    .font(.callout.weight(.bold))
-                    .foregroundStyle(isDone ? .onAccent : Color.muted)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(isDone ? Color.accentFill : Color.control, in: RoundedRectangle(cornerRadius: 12))
-            }
-            .buttonStyle(.plain)
-            .disabled(workout.isAhead(of: Date()))
-            .accessibilityLabel("\(position.set + 1)세트 완료")
-            .accessibilityAddTraits(isDone ? .isSelected : [])
+    /// 키패드로 숫자를 고치다가도 바로 완료할 수 있다. 세트는 줄을 왼쪽으로 밀어 지운다.
+    private func doneButton(_ position: Workout.Position, isDone: Bool) -> some View {
+        Button {
+            if !isDone { field = nil }
+            store.toggle(position)
+        } label: {
+            Image(systemName: isDone ? "checkmark" : "circle")
+                .font(.callout.weight(.bold))
+                .foregroundStyle(isDone ? .onAccent : Color.muted)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(isDone ? Color.accentFill : Color.control, in: RoundedRectangle(cornerRadius: 12))
         }
+        .buttonStyle(.plain)
+        .disabled(workout.isAhead(of: Date()))
+        .accessibilityLabel("\(position.set + 1)세트 완료")
+        .accessibilityAddTraits(isDone ? .isSelected : [])
     }
 
     private func row(_ kinds: [SetField.Kind], _ number: some View, _ done: some View,

@@ -1,6 +1,79 @@
 import SwiftUI
 import UIKit
 
+/// 줄을 밀면 나오는 버튼 하나
+struct SwipeAction: Identifiable {
+    /// 소리 내어 읽을 이름
+    let label: String
+    let icon: String
+    /// 그림 아래에 적는 글자. 없으면 그림만 보인다.
+    var title: String?
+    var color = Color.danger
+    let run: () -> Void
+    var id: String { label }
+}
+
+/// 왼쪽으로 밀면 오른쪽에 버튼이 나오는 줄
+/// `content`는 밀 수 있는 부분을 정할 때 받은 동작을 붙인다. `slidesAnywhere`면 줄 어디를 밀어도 된다.
+struct SwipeRow<Content: View>: View {
+    @Binding var isOpen: Bool
+    let actions: [SwipeAction]
+    var radius: CGFloat = 0
+    var slidesAnywhere = true
+    @ViewBuilder let content: (HorizontalPan) -> Content
+
+    @State private var drag: CGFloat?
+
+    private var width: CGFloat { actions.count == 1 ? 84 : 74 * CGFloat(actions.count) }
+    private var offset: CGFloat { min(0, max(-width * 1.3, (isOpen ? -width : 0) + (drag ?? 0))) }
+
+    var body: some View {
+        if slidesAnywhere { row.gesture(pan) } else { row }
+    }
+
+    private var row: some View {
+        content(pan)
+            .contentShape(Rectangle())
+            .offset(x: offset)
+            .background(alignment: .trailing) {
+                if offset < 0 {
+                    HStack(spacing: 0) {
+                        ForEach(actions) { action in
+                            Button(action: action.run) {
+                                VStack(spacing: 4) {
+                                    Image(systemName: action.icon).font(.title3)
+                                    if let title = action.title { Text(title).font(.caption.weight(.bold)).lineLimit(1).fixedSize() }
+                                }
+                                .foregroundStyle(.white)
+                                .frame(width: -offset / CGFloat(actions.count))
+                                .frame(maxHeight: .infinity)
+                                .background(action.color)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(action.label)
+                        }
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: radius))
+    }
+
+    private var pan: HorizontalPan {
+        HorizontalPan(isOpen: isOpen) { state, x in
+            switch state {
+            case .began, .changed:
+                drag = x
+            default:
+                withAnimation(.easeOut(duration: 0.2)) {
+                    if state == .ended { isOpen = (isOpen ? -width : 0) + x < -width / 2 }
+                    drag = nil
+                }
+            }
+        }
+    }
+}
+
 /// 왼쪽으로 밀면 오른쪽에 삭제 버튼이 나오는 줄
 struct SwipeToDelete<Content: View>: View {
     @Binding var isOpen: Bool
@@ -8,40 +81,10 @@ struct SwipeToDelete<Content: View>: View {
     let onDelete: () -> Void
     @ViewBuilder let content: Content
 
-    private let width: CGFloat = 84
-    @State private var drag: CGFloat?
-
     var body: some View {
-        let offset = min(0, max(-width * 1.3, (isOpen ? -width : 0) + (drag ?? 0)))
-        content
-            .background(Color.card)
-            .contentShape(Rectangle())
-            .offset(x: offset)
-            .background(alignment: .trailing) {
-                if offset < 0 {
-                    Button(action: onDelete) {
-                        Image(systemName: "trash").font(.title3).foregroundStyle(.white)
-                            .frame(width: -offset)
-                            .frame(maxHeight: .infinity)
-                            .background(Color.danger)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(label)
-                }
-            }
-            .clipped()
-            .gesture(HorizontalPan(isOpen: isOpen) { state, x in
-                switch state {
-                case .began, .changed:
-                    drag = x
-                default:
-                    withAnimation(.easeOut(duration: 0.2)) {
-                        if state == .ended { isOpen = (isOpen ? -width : 0) + x < -width / 2 }
-                        drag = nil
-                    }
-                }
-            })
+        SwipeRow(isOpen: $isOpen, actions: [SwipeAction(label: label, icon: "trash", run: onDelete)]) { _ in
+            content.background(Color.card)
+        }
     }
 }
 

@@ -53,13 +53,13 @@ struct SetCell: View {
                 .font(.callout.weight(.bold).monospacedDigit())
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Color.page, in: RoundedRectangle(cornerRadius: 12))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12).strokeBorder(field == target ? Color.accentText : .clear, lineWidth: 2)
-                }
+                // 고치고 있는 칸은 한눈에 보이게 형광색으로 채운다.
+                .foregroundStyle(field == target ? Color.onLive : .ink)
+                .background(field == target ? Color.live : .page, in: RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(target.position.set + 1)세트 \(target.kind.name) \(text)")
+        .accessibilityAddTraits(field == target ? .isSelected : [])
     }
 }
 

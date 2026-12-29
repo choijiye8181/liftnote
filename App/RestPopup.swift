@@ -54,7 +54,7 @@ struct RestTimerView: View {
         .foregroundStyle(Color.ink)
         .accessibilityAddTraits(.isModal)
         .sheet(isPresented: $isSetting) {
-            RestSettingView(name: next?.exercise.name ?? Workout.freeName).presentationDetents([.height(340)])
+            RestSettingView(name: resting?.name ?? Workout.freeName).presentationDetents([.height(340)])
         }
     }
 
@@ -106,7 +106,8 @@ struct RestTimerView: View {
                     Spacer()
                     Button { isSetting = true } label: {
                         HStack(spacing: 5) {
-                            if let total { Text(formatClock(total)).monospacedDigit() }
+                            // ±10초로 바뀌는 것은 남은 시간뿐이고, 여기에는 종목에 정해 둔 시간이 그대로 보인다.
+                            Text(formatClock(resting?.restSeconds ?? store.library.rest(for: Workout.freeName))).monospacedDigit()
                             Image(systemName: "gearshape")
                         }
                         .font(.subheadline.weight(.bold)).foregroundStyle(Color.muted)
@@ -115,6 +116,7 @@ struct RestTimerView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("휴식 시간 설정")
+                    .accessibilityValue(formatClock(resting?.restSeconds ?? store.library.rest(for: Workout.freeName)))
                 }
                 .modifier(leaving)
                 // 큰 숫자가 닿는 자리가 이 줄까지 올라와 톱니가 눌리지 않아서 숫자보다 위에 둔다.
@@ -189,8 +191,6 @@ struct RestTimerView: View {
             .allowsHitTesting(false)
     }
 
-    private var total: Int? {
-        guard let start = workout.restStartedAt, let end = workout.restEndsAt else { return nil }
-        return Int(end.timeIntervalSince(start).rounded())
-    }
+    /// 지금 휴식을 정한 종목. 할 세트 없이 쉬면 nil
+    private var resting: Exercise? { workout.restFor.flatMap { id in workout.exercises.first { $0.id == id } } }
 }

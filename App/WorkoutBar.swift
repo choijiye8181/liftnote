@@ -1,22 +1,49 @@
 import SwiftUI
 import WorkoutCore
 
-/// 흐르는 운동 시간. 누르면 멈추거나 이어 간다.
-struct ClockButton: View {
+/// 운동 시간이 적힌 종료 버튼. 누르면 운동을 종료하고, 길게 누르면 시간을 멈추거나 이어 간다.
+struct ClockFinishButton: View {
     @EnvironmentObject private var store: WorkoutStore
     let workout: Workout
+    @State private var isConfirmingEmpty = false
 
     var body: some View {
-        Button { store.toggleClock() } label: {
-            HStack(spacing: 4) {
-                if !workout.isRunning { Image(systemName: "play.fill").font(.caption).foregroundStyle(Color.warmText) }
-                ClockText(workout: workout)
-            }
-            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
-            .contentShape(Rectangle())
+        HStack(spacing: 7) {
+            Image(systemName: workout.isRunning ? "stop.fill" : "pause.fill").font(.footnote)
+            ClockText(workout: workout, color: .white).fixedSize()
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(workout.isRunning ? "운동 시간, 누르면 일시정지" : "운동 시간 멈춤, 누르면 계속")
+        .foregroundStyle(.white)
+        .padding(.horizontal, 13)
+        .frame(minHeight: 44)
+        .background(Color.danger.opacity(workout.isRunning ? 1 : 0.55), in: Capsule())
+        .contentShape(Capsule())
+        .onTapGesture { finish() }
+        .gesture(LongPressDrag(seconds: 0.5) { state, _ in if state == .began { store.toggleClock() } })
+        .sensoryFeedback(.impact, trigger: workout.isRunning)
+        .modifier(EmptyFinishAlert(isShown: $isConfirmingEmpty))
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("운동 종료")
+        .accessibilityValue((workout.isRunning ? "" : "멈춤, ") + formatDuration(workout.elapsed(at: Date())))
+        .accessibilityAction { finish() }
+        .accessibilityAction(named: workout.isRunning ? "일시정지" : "계속하기") { store.toggleClock() }
+    }
+
+    private func finish() {
+        if workout.completedSets == 0 { isConfirmingEmpty = true } else { store.requestFinish() }
+    }
+}
+
+/// 완료한 세트가 없으면 저장할 것이 없다고 먼저 알린다.
+private struct EmptyFinishAlert: ViewModifier {
+    @EnvironmentObject private var store: WorkoutStore
+    @Binding var isShown: Bool
+
+    func body(content: Content) -> some View {
+        content.alert("완료한 세트가 없습니다", isPresented: $isShown) {
+            Button("저장하지 않고 종료", role: .destructive) { store.discard() }
+            Button("계속하기", role: .cancel) {}
+        }
     }
 }
 
@@ -36,7 +63,7 @@ struct ClockText: View {
     }
 }
 
-/// 운동 종료. 완료한 세트가 없으면 저장할 것이 없다고 먼저 알린다.
+/// 모든 세트를 마쳤을 때 아래 바에 나오는 운동 종료
 struct FinishButton<Label: View>: View {
     @EnvironmentObject private var store: WorkoutStore
     let workout: Workout
@@ -47,10 +74,7 @@ struct FinishButton<Label: View>: View {
         Button {
             if workout.completedSets == 0 { isConfirmingEmpty = true } else { store.requestFinish() }
         } label: { label }
-            .alert("완료한 세트가 없습니다", isPresented: $isConfirmingEmpty) {
-                Button("저장하지 않고 종료", role: .destructive) { store.discard() }
-                Button("계속하기", role: .cancel) {}
-            }
+            .modifier(EmptyFinishAlert(isShown: $isConfirmingEmpty))
     }
 }
 

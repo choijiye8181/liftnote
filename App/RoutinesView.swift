@@ -146,7 +146,8 @@ struct RoutineEditor: View {
 
     var body: some View {
         VStack(spacing: 0) {
-          Reorderable(names: routine.exercises, onMove: { move($0, to: $1) }) { handle in
+          ScrollViewReader { proxy in
+          Reorderable(names: routine.exercises, onMove: { move($0, to: $1, proxy) }) { handle in
             Page {
                 SheetTitle(isNew ? "새 루틴 만들기" : "루틴 수정") { dismiss() }
                 TextField("루틴 이름 (예: 가슴 · 삼두)", text: $routine.name)
@@ -185,6 +186,7 @@ struct RoutineEditor: View {
                 .buttonStyle(FilledButton.secondary)
             }
           }
+          }
             Button("저장", action: save)
                 .buttonStyle(FilledButton.primary)
                 .disabled(!canSave).opacity(canSave ? 1 : 0.4)
@@ -201,9 +203,16 @@ struct RoutineEditor: View {
         }
     }
 
-    private func move(_ index: Int, to target: Int) {
+    private func move(_ index: Int, to target: Int, _ proxy: ScrollViewProxy) {
+        guard routine.exercises.indices.contains(index) else { return }
+        let name = routine.exercises[index]
         openRow = nil
         routine.exercises.moveItem(from: index, to: target)
+        Task {
+            // 목록이 새 순서로 자리를 잡은 뒤에, 옮긴 종목이 보이게 한다.
+            try? await Task.sleep(for: .milliseconds(50))
+            proxy.scrollTo(name, anchor: .center)
+        }
     }
 
     private func remove(_ index: Int) {

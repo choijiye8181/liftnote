@@ -29,7 +29,7 @@ struct BigWorkoutView: View {
             } else {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("모든 세트를 마쳤어요").font(.title2.weight(.black))
-                    Text("종료를 누르면 오늘 운동 요약이 나와요.")
+                    Text("운동 종료를 누르면 오늘 운동 요약이 나와요.")
                         .font(.subheadline).foregroundStyle(Color.muted)
                 }
                 .card()
@@ -43,7 +43,7 @@ struct BigWorkoutView: View {
         }
         // 키패드가 떠서 잠깐 짧아진 것은 세지 않는다.
         .onGeometryChange(for: Bool.self) { $0.size.height < 700 } action: { if field == nil { isCompact = $0 } }
-        .onChange(of: field) { _, new in if let new { picked = new.position } }
+        .onChange(of: field) { _, new in if let new { pick(new.position) } }
         .onChange(of: workout.completedSets) { old, new in if new > old { picked = nil } }
         // 세트를 지우거나 종목 순서가 바뀌면 위치가 다른 세트를 가리키므로 놓는다.
         .onChange(of: workout.exercises.map { [$0.name, "\($0.sets.count)"] }) { picked = nil }
@@ -52,6 +52,13 @@ struct BigWorkoutView: View {
             ExercisePicker(taken: Set(workout.exercises.map(\.name)), showsRoutines: true) { store.addExercises($0) }
         }
         .sheet(item: $historyOf) { ExerciseHistoryView(name: $0.name) }
+    }
+
+    /// 직접 고른 세트를 보인다. 아래 바와 잠금화면도 그 종목을 가리킨다.
+    private func pick(_ position: Workout.Position) {
+        guard workout.contains(position) else { return }
+        picked = position
+        store.aim(at: workout.exercises[position.exercise].id)
     }
 
     @ViewBuilder private func set(_ position: Workout.Position) -> some View {
@@ -110,11 +117,12 @@ struct BigWorkoutView: View {
             Button { field = target } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(target.kind.text(workout.value(of: target))).font(.system(size: isCompact ? 46 : 52, weight: .black)).monospacedDigit()
-                    if target.kind != .seconds { Text(target.kind.unit).font(.title3.weight(.bold)).foregroundStyle(Color.muted) }
+                    if target.kind != .seconds { Text(target.kind.unit).font(.title3.weight(.bold)).foregroundStyle(field == target ? Color.onLive : .muted) }
                 }
+                .foregroundStyle(field == target ? Color.onLive : .ink)
                 .lineLimit(1).minimumScaleFactor(0.5)
                 .frame(maxWidth: .infinity, minHeight: isCompact ? 68 : 92)
-                .background(field == target ? Color.soft : .clear, in: RoundedRectangle(cornerRadius: 14))
+                .background(field == target ? Color.live : .clear, in: RoundedRectangle(cornerRadius: 14))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -148,7 +156,7 @@ struct BigWorkoutView: View {
                         let isShown = index == position.set
                         Button {
                             field = nil
-                            picked = .init(exercise: position.exercise, set: index)
+                            pick(.init(exercise: position.exercise, set: index))
                         } label: {
                             chip(set.shortText, isDone: set.done)
                                 .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(isShown ? Color.accentText : .clear, lineWidth: 2) }
@@ -187,7 +195,7 @@ struct BigWorkoutView: View {
         let set = exercise.sets[next.set]
         return Button {
             field = nil
-            picked = next
+            pick(next)
         } label: {
             HStack(spacing: 12) {
                 FigureView(exercise: exercise.name, size: 48)

@@ -90,4 +90,71 @@ final class OpenedTests: XCTestCase {
         XCTAssertEqual(after(field(0, 1), 1, 0), field(0, 1), "다른 종목")
         XCTAssertNil(after(field(1, 0), 1, 0), "남는 세트가 없다")
     }
+
+    // MARK: 다음 종목
+
+    private func name(_ w: Workout) -> String? { w.next.map { "\(w.exercises[$0.exercise].name) \($0.set + 1)" } }
+
+    /// 위 종목을 건너뛰고 마치면 아래 종목으로 가고, 맨 아래까지 마친 뒤에 건너뛴 종목으로 간다.
+    func testFinishingGoesDownBeforeSkipped() {
+        var (w, id) = threeExercises()
+        w.complete(.init(exercise: 1, set: 0), at: start)
+        XCTAssertEqual(name(w), "스쿼트 1")
+        XCTAssertTrue(w.openIDs.contains(id[2]))
+        w.complete(.init(exercise: 2, set: 0), at: start)
+        XCTAssertEqual(name(w), "벤치프레스 1")
+        XCTAssertTrue(w.openIDs.contains(id[0]))
+    }
+
+    func testAimingContinuesWithThatExercise() {
+        var (w, id) = threeExercises()
+        XCTAssertFalse(w.aim(at: id[2]), "시작하기 전에 숫자를 고친 종목부터 하게 되면 안 된다")
+        w.run(at: start)
+        w.complete(.init(exercise: 0, set: 1), at: start)
+        XCTAssertEqual(name(w), "벤치프레스 1", "가장 앞의 안 한 세트")
+        XCTAssertTrue(w.aim(at: id[2]))
+        XCTAssertEqual(name(w), "스쿼트 1")
+        XCTAssertFalse(w.aim(at: id[2]), "그대로면 바뀐 것이 없다")
+        w.complete(.init(exercise: 1, set: 0), at: start)
+        XCTAssertFalse(w.aim(at: id[1]), "다 마친 종목")
+        XCTAssertEqual(name(w), "스쿼트 1")
+        XCTAssertTrue(w.aim(at: id[0]))
+        XCTAssertEqual(name(w), "벤치프레스 1")
+    }
+
+    func testAimingWaitsWhileHolding() {
+        var w = Workout(name: "시험", exercises: [
+            Exercise(name: "플랭크", sets: [.init(seconds: 60)], measure: .hold), Exercise(name: "스쿼트", sets: [.init(kg: 80, reps: 5)]),
+        ])
+        w.run(at: start)
+        w.startHold(at: start)
+        XCTAssertFalse(w.aim(at: w.exercises[1].id))
+        XCTAssertNotNil(w.held)
+    }
+
+    func testRemovingCurrentGoesDown() {
+        var (w, id) = threeExercises()
+        w.run(at: start)
+        w.aim(at: id[1])
+        w.removeExercise(id[1])
+        XCTAssertEqual(name(w), "스쿼트 1")
+        w.removeExercise(id[2])
+        XCTAssertEqual(name(w), "벤치프레스 1")
+    }
+
+    /// 휴식을 늘리고 줄여도 어느 종목의 휴식인지는 그대로다.
+    func testRestRemembersItsExercise() {
+        var (w, id) = threeExercises()
+        w.complete(.init(exercise: 0, set: 0), at: start)
+        XCTAssertEqual(w.restFor, id[0])
+        w.adjustRest(by: 10, at: start)
+        XCTAssertEqual(w.restFor, id[0])
+        XCTAssertEqual(w.exercises[0].restSeconds, 20)
+        w.complete(.init(exercise: 0, set: 1), at: start)
+        XCTAssertEqual(w.restFor, id[0], "종목을 마친 뒤의 휴식도 마친 종목의 휴식")
+        w.skipRest()
+        XCTAssertNil(w.restFor)
+        w.startRest(seconds: 90, at: start)
+        XCTAssertNil(w.restFor)
+    }
 }

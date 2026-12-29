@@ -385,18 +385,53 @@ final class ReorderTests: XCTestCase {
             for to in 0..<4 {
                 var items = [0, 1, 2, 3]
                 items.moveItem(from: from, to: to)
-                XCTAssertEqual((0..<4).map { layout.slot(of: $0, moving: from, to: to) }, (0..<4).map { items.firstIndex(of: $0)! })
+                XCTAssertEqual((0..<4).map { ReorderLayout.slot(of: $0, moving: from, to: to) }, (0..<4).map { items.firstIndex(of: $0)! })
             }
         }
     }
 
-    func testLayoutStaysOnScreen() {
-        XCTAssertEqual(ReorderLayout(count: 4, from: 3, touch: 20, height: 600).top, 0)
-        XCTAssertEqual(ReorderLayout(count: 4, from: 0, touch: 590, height: 600).top, 360)
-        let many = ReorderLayout(count: 20, from: 0, touch: 100, height: 600)
-        XCTAssertEqual(many.rowHeight, 30)
-        XCTAssertEqual(many.top, 0)
-        XCTAssertEqual(ReorderLayout(count: 4, from: 0, touch: 130, height: 0).target(at: 225), 3)
+    /// 어디를 눌러도 누른 줄이 손가락 아래에 있어, 그대로 놓으면 순서가 바뀌지 않는다.
+    func testLayoutStartsUnderFinger() {
+        for count in [2, 4, 14] {
+            for from in 0..<count {
+                for touch in [5.0, 300, 590] {
+                    XCTAssertEqual(ReorderLayout(count: count, from: from, touch: touch, height: 600).target(at: touch), from)
+                }
+            }
+        }
+    }
+
+    /// 14개 중 7번째를 잡고 끝에 대고 있으면 목록이 움직여 어느 자리에나 놓을 수 있다.
+    func testLayoutScrollsAtEdges() {
+        var layout = ReorderLayout(count: 14, from: 6, touch: 300, height: 500)
+        XCTAssertTrue(layout.hidesTop && layout.hidesBottom)
+        let start = layout
+        layout.scroll(touch: 300, seconds: 1)
+        XCTAssertEqual(layout, start, "가운데에서는 움직이지 않는다")
+        layout.scroll(touch: 430, seconds: 0.1)
+        let slow = layout.offset - start.offset
+        layout = start
+        layout.scroll(touch: 490, seconds: 0.1)
+        XCTAssertGreaterThan(layout.offset - start.offset, slow)
+        for _ in 0..<200 { layout.scroll(touch: 490, seconds: 1.0 / 60) }
+        XCTAssertFalse(layout.hidesBottom)
+        XCTAssertEqual(layout.offset, 14 * 60 - 500)
+        XCTAssertEqual(layout.target(at: 490), 13)
+        XCTAssertEqual(layout.target(at: 410), 12)
+        for _ in 0..<200 { layout.scroll(touch: -20, seconds: 1.0 / 60) }
+        XCTAssertEqual(layout.offset, 0)
+        XCTAssertEqual(layout.target(at: 10), 0)
+    }
+
+    func testLayoutOfShortListShowsAllRows() {
+        var layout = ReorderLayout(count: 4, from: 0, touch: 590, height: 600)
+        for _ in 0..<200 { layout.scroll(touch: 590, seconds: 1.0 / 60) }
+        XCTAssertEqual(layout.offset, 0)
+        XCTAssertEqual(layout.target(at: 590), 3)
+        // 화면 크기를 아직 모르면 높이가 0일 수 있다.
+        layout = ReorderLayout(count: 4, from: 0, touch: 130, height: 0)
+        layout.scroll(touch: 130, seconds: 1)
+        XCTAssertEqual(layout.target(at: 130), 0)
     }
 }
 

@@ -85,6 +85,8 @@ public struct Workout: Codable, Equatable {
     public private(set) var startedAt: Date?
     public private(set) var restStartedAt: Date?
     public private(set) var restEndsAt: Date?
+    /// 지금 휴식이 어느 종목의 휴식인지. 할 세트 없이 쉬면 nil
+    public private(set) var restFor: UUID?
     /// 버티기 시간을 재는 중이면 그 시작과 끝
     public private(set) var holdStartedAt: Date?
     public private(set) var holdEndsAt: Date?
@@ -158,18 +160,24 @@ public struct Workout: Codable, Equatable {
 
     // MARK: 세트
 
-    /// 다음에 할 세트. 하던 종목을 먼저 끝내고, 그다음 남은 종목으로 넘어간다.
+    /// 다음에 할 세트. 하던 종목을 먼저 끝내고 그 아래 종목으로 내려간다. 맨 아래까지 마쳤으면 위에 남겨 둔 종목으로 간다.
     public var next: Position? {
-        if let index = exercises.firstIndex(where: { $0.id == currentExercise }),
-           let set = exercises[index].sets.firstIndex(where: { !$0.done }) {
-            return Position(exercise: index, set: set)
-        }
-        for (index, exercise) in exercises.enumerated() {
-            if let set = exercise.sets.firstIndex(where: { !$0.done }) {
+        let current = exercises.firstIndex { $0.id == currentExercise } ?? 0
+        for index in Array(exercises.indices.dropFirst(current)) + Array(exercises.indices.prefix(current)) {
+            if let set = exercises[index].sets.firstIndex(where: { !$0.done }) {
                 return Position(exercise: index, set: set)
             }
         }
         return nil
+    }
+
+    /// 이 종목을 이어서 한다. 시작 전이거나, 버티는 시간을 재고 있거나, 이미 다 마친 종목이면 그대로 둔다. 바뀌었으면 true
+    @discardableResult
+    public mutating func aim(at id: UUID) -> Bool {
+        guard isStarted, holdEndsAt == nil, next.map({ exercises[$0.exercise].id }) != id,
+              exercises.contains(where: { $0.id == id && $0.sets.contains { !$0.done } }) else { return false }
+        currentExercise = id
+        return true
     }
 
     public var completedSets: Int {
@@ -200,7 +208,7 @@ public struct Workout: Codable, Equatable {
         if needsNoRest {
             skipRest()
         } else {
-            startRest(seconds: exercises[position.exercise].restSeconds, at: now)
+            startRest(seconds: exercises[position.exercise].restSeconds, for: exercises[position.exercise].id, at: now)
         }
     }
 
@@ -254,6 +262,10 @@ public struct Workout: Codable, Equatable {
     /// 종목을 뺀다. 할 세트가 남지 않으면 휴식도 끝낸다.
     public mutating func removeExercise(_ id: UUID) {
         stopHold()
+        // 하던 종목을 빼면 앞에서 건너뛴 종목이 아니라 그 아래 종목을 이어서 한다.
+        if currentExercise == id, let index = exercises.firstIndex(where: { $0.id == id }) {
+            currentExercise = exercises.indices.contains(index + 1) ? exercises[index + 1].id : nil
+        }
         exercises.removeAll { $0.id == id }
         if needsNoRest { skipRest() }
     }
@@ -309,7 +321,8 @@ public struct Workout: Codable, Equatable {
         return restEndsAt > now
     }
 
-    public mutating func startRest(seconds: Int, at now: Date) {
+    public mutating func startRest(seconds: Int, for exercise: UUID? = nil, at now: Date) {
+        restFor = exercise
         restStartedAt = now
         restEndsAt = now.addingTimeInterval(TimeInterval(seconds))
     }
@@ -323,6 +336,7 @@ public struct Workout: Codable, Equatable {
     public mutating func skipRest() {
         restEndsAt = nil
         restStartedAt = nil
+        restFor = nil
     }
 
     // MARK: 종료
