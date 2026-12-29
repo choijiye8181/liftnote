@@ -643,6 +643,34 @@ final class SwipeTests: XCTestCase {
         }
     }
 
+    /// 쉬는 중에 원으로 돌아와 뜬 팝업에서도 휴식을 끝낼 수 있다.
+    func testEndingRestAfterReturning() {
+        let app = launch("workout", ["-narrow", "YES", "-motionEffects", "YES"])
+        let back = app.buttons["뒤로"], circle = app.buttons["운동으로 돌아가기"]
+        let popup = app.staticTexts["휴식 타이머"], end = app.buttons["팝업 휴식 종료"]
+        XCTAssertTrue(back.waitForExistence(timeout: 30))
+        for turn in 1...2 {
+            app.buttons["지금 세트 완료"].tap()
+            XCTAssertTrue(popup.waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1.5)
+            app.buttons["닫기"].tap()
+            XCTAssertTrue(popup.waitForNonExistence(timeout: 10))
+            back.tap()
+            XCTAssertTrue(circle.waitForExistence(timeout: 10))
+            XCTAssertTrue(back.waitForNonExistence(timeout: 10))
+            circle.tap()
+            XCTAssertTrue(end.waitForExistence(timeout: 10))
+            // 팝업은 아래에서 올라온다. 자리를 잡은 뒤에 누른다.
+            let first = end.frame
+            Thread.sleep(forTimeInterval: 1.5)
+            print("Test Case 확인용 휴식 종료 버튼 \(turn): 처음 \(first), 멈춘 뒤 \(end.frame)")
+            end.tap()
+            XCTAssertTrue(popup.waitForNonExistence(timeout: 10), "휴식 종료를 눌러도 팝업이 남음")
+            XCTAssertTrue(app.buttons["지금 세트 완료"].waitForExistence(timeout: 10))
+            XCTAssertTrue(isUsable(app.buttons["운동 종료"]))
+        }
+    }
+
     /// 설정에서 움직임 효과를 꺼도 자유 운동, 휴식 팝업, 나갔다 돌아오기가 그대로 된다.
     func testTurningMotionOff() {
         let app = launch("settings")

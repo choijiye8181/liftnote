@@ -252,7 +252,11 @@ final class TourTests: XCTestCase {
         app.buttons["운동으로 돌아가기"].tap()
         // 쉬는 중에 돌아오면 휴식 팝업부터 뜬다.
         // 서버가 느리면 그 전에 휴식이 끝나 있다.
-        if app.buttons["팝업 휴식 종료"].waitForExistence(timeout: 10) { app.buttons["팝업 휴식 종료"].tap() }
+        if app.buttons["팝업 휴식 종료"].waitForExistence(timeout: 10) {
+            // 올라오는 도중에 누르면 빗나간다. 기다리는 사이에 휴식이 끝났으면 누를 것이 없다.
+            Thread.sleep(forTimeInterval: 1.5)
+            if app.buttons["팝업 휴식 종료"].exists { app.buttons["팝업 휴식 종료"].tap() }
+        }
         tap("운동 종료", scrolls: false)
         shoot("summary")
         app.swipeUp()
