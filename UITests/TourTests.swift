@@ -162,7 +162,8 @@ final class TourTests: XCTestCase {
         shoot("big_memo")
         tap("전체 목록 보기")
         shoot("list")
-        tap("인클라인 벤치프레스 펼치기")
+        // 크게 보기에서 넘긴 종목이 펼쳐져 있으므로 앞 종목을 더 펼친다.
+        tap("벤치프레스 펼치기")
         shoot("two_open")
         app.swipeUp()
         shoot("scrolled")
