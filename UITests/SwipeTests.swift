@@ -1865,6 +1865,11 @@ final class SwipeTests: XCTestCase {
         let app = launch("workout", ["-narrow", "YES"])
         let closed = app.buttons["인클라인 벤치프레스 펼치기"], removal = app.buttons["인클라인 벤치프레스 삭제"]
         XCTAssertTrue(closed.waitForExistence(timeout: 20))
+        // 좁은 화면에서는 접힌 종목이 아래 바에 가려져 있어 조금 올린다.
+        for _ in 0..<4 where !(isUsable(closed) && closed.frame.maxY < app.buttons["지금 세트 완료"].frame.minY - 10) {
+            nudgeUp(app)
+            Thread.sleep(forTimeInterval: 1)
+        }
         slide(app, at: closed.frame.midY, by: -150)
         XCTAssertTrue(removal.waitForExistence(timeout: 10))
         // 펼친 종목을 밀면 앞서 민 종목은 제자리로 돌아간다.

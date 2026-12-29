@@ -664,6 +664,8 @@ extension WorkoutStore {
             var w = library.newWorkout(name: "전신", exercises: ["벤치프레스", "인클라인 벤치프레스", "덤벨 플라이", "스쿼트", "레그프레스", "레그 컬", "랫풀다운",
                                                                "바벨 로우", "데드리프트", "딥스", "푸시업", "바벨 컬", "해머 컬", "플랭크"])
             w.run(at: Date(timeIntervalSinceNow: -4535))
+            // 오래 쉬었냐고 묻는 창이 뜨지 않게 한다.
+            w.markActive(at: Date())
             workout = w
         }
         if ["home", "ahead"].contains(screen) {
