@@ -666,6 +666,25 @@ final class RepeatTests: XCTestCase {
         XCTAssertNil(library.scheduled(on: day(10), now: day(24)), "지난 날에는 보이지 않는다")
     }
 
+    func testChangingRoutineOnlyAffectsThatDay() {
+        var library = Library()
+        library.toggleWeekday(5, for: library.routines[2].id)
+        library.changePlan(to: library.routines[1], on: day(24))
+        XCTAssertEqual(library.scheduled(on: day(24), now: day(23))?.plan.name, "등 · 이두")
+        XCTAssertEqual(library.scheduled(on: day(24), now: day(23))?.isRepeat, false)
+        XCTAssertEqual(library.repeating(on: day(24), now: day(23))?.plan.name, "하체 · 어깨")
+        XCTAssertEqual(library.scheduled(on: day(31), now: day(23))?.plan.name, "하체 · 어깨", "다음 주는 그대로다")
+        XCTAssertEqual(library.routines[2].weekdays, [5])
+        library.changePlan(to: library.routines[0], on: day(24))
+        XCTAssertEqual(library.plans?.count, 1, "또 바꿔도 하루에 하나다")
+        library.removePlan(on: day(24))
+        XCTAssertEqual(library.scheduled(on: day(24), now: day(23))?.plan.name, "하체 · 어깨", "지우면 매주 하는 루틴으로 돌아온다")
+        library.skipRepeat(on: day(24), now: day(23))
+        library.changePlan(to: library.routines[1], on: day(24))
+        XCTAssertEqual(library.scheduled(on: day(24), now: day(23))?.plan.name, "등 · 이두", "쉬기로 한 날에도 넣을 수 있다")
+        XCTAssertNil(library.repeating(on: day(24), now: day(23)))
+    }
+
     func testPlanWorkoutAndSkipComeBeforeRepeat() {
         var library = Library()
         library.toggleWeekday(5, for: library.routines[2].id)

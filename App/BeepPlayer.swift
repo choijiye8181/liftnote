@@ -69,7 +69,8 @@ final class BeepPlayer {
         self.silence = nil
         if let observer { NotificationCenter.default.removeObserver(observer) }
         observer = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        // 듣던 음악을 끊은 적이 없으므로 다른 앱에 다시 재생하라고 알리지 않는다. 알리면 음악 앱이 소리를 다시 잡을 수 있다.
+        try? AVAudioSession.sharedInstance().setActive(false)
     }
 
     /// 3, 2, 1초에 나는 소리와 끝난 소리를 이어서 들려준다. 쉬는 중이면 예약한 소리를 건드리지 않고 끝난 소리만 낸다.

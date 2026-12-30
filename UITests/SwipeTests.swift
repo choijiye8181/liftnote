@@ -771,6 +771,52 @@ final class SwipeTests: XCTestCase {
         XCTAssertTrue(app.buttons["+ 운동 계획하기"].waitForExistence(timeout: 5))
     }
 
+    /// 매주 하는 루틴이 있는 날도 그날만 다른 루틴으로 바꾸고 되돌릴 수 있다. 앞으로 올 날과 오늘 모두 된다.
+    func testChangingRoutineOfOneDay() {
+        let app = launch("repeat", ["-narrow", "YES"])
+        let change = app.buttons["루틴 변경"], more = app.buttons["계획 더 보기"]
+        let other = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "등 · 이두")).firstMatch
+        func replace(_ before: String) {
+            XCTAssertTrue(app.staticTexts[before].waitForExistence(timeout: 10), before)
+            for _ in 0..<3 where !isUsable(change) { nudgeUp(app); Thread.sleep(forTimeInterval: 1) }
+            XCTAssertGreaterThanOrEqual(change.frame.minX, 0)
+            XCTAssertLessThanOrEqual(change.frame.maxX, 320)
+            change.tap()
+            XCTAssertTrue(other.waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1)
+            other.tap()
+            XCTAssertTrue(app.staticTexts["루틴 변경"].waitForNonExistence(timeout: 10))
+            XCTAssertTrue(app.staticTexts["등 · 이두"].waitForExistence(timeout: 10))
+            XCTAssertFalse(app.staticTexts[before].exists, "\(before) 그대로")
+        }
+        XCTAssertTrue(more.waitForExistence(timeout: 20))
+        replace("하체 · 어깨")
+        // 모레에는 매주 하는 가슴 · 삼두가 있다. 다음 주나 다음 달이어도 찾게 한 달을 펼친다.
+        let calendar = Calendar.current, target = calendar.date(byAdding: .day, value: 2, to: Date())!
+        for _ in 0..<3 where !isUsable(app.buttons["전체 캘린더"]) { pullDown(app); Thread.sleep(forTimeInterval: 1) }
+        app.buttons["전체 캘린더"].tap()
+        if !calendar.isDate(target, equalTo: Date(), toGranularity: .month) { app.buttons["다음 달"].tap() }
+        let name = "\(calendar.component(.month, from: target))월 \(calendar.component(.day, from: target))일"
+        let day = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ",")).firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        day.tap()
+        replace("가슴 · 삼두")
+        for _ in 0..<3 where !isUsable(more) { pullDown(app); Thread.sleep(forTimeInterval: 1) }
+        more.tap()
+        app.buttons["매주 하는 루틴으로 되돌리기"].tap()
+        XCTAssertTrue(app.staticTexts["가슴 · 삼두"].waitForExistence(timeout: 10))
+        // 오늘 바꾼 것은 그대로 남아 있고 바로 시작된다.
+        for _ in 0..<3 where !isUsable(app.buttons["오늘로"]) { pullDown(app); Thread.sleep(forTimeInterval: 1) }
+        app.buttons["오늘로"].tap()
+        XCTAssertTrue(app.staticTexts["등 · 이두"].waitForExistence(timeout: 10))
+        let start = app.buttons["운동 시작"]
+        for _ in 0..<3 where !isUsable(start) { nudgeUp(app); Thread.sleep(forTimeInterval: 1) }
+        start.tap()
+        XCTAssertTrue(app.buttons["데드리프트 더 보기"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["운동 종료"].exists)
+    }
+
     /// 저장한 계획에서 종목을 모두 빼고 나가면 계획도 없어진다.
     func testEmptyingPlanRemovesIt() {
         let app = launch("ahead")

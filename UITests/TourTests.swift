@@ -266,6 +266,24 @@ final class TourTests: XCTestCase {
         shoot("home_after")
     }
 
+    /// 매주 하는 루틴이 있는 날을 다른 루틴으로 바꾸기
+    func testChangingRoutine() {
+        launch("repeat", prefix: "c")
+        shoot("today")
+        let target = Calendar.current.date(byAdding: .day, value: 2, to: Date())!
+        tap("전체 캘린더")
+        if !Calendar.current.isDate(target, equalTo: Date(), toGranularity: .month) { tap("다음 달") }
+        tap("\(Calendar.current.component(.month, from: target))월 \(Calendar.current.component(.day, from: target))일")
+        tap("한 주만 보기")
+        shoot("ahead")
+        tap("루틴 변경")
+        shoot("choose")
+        tap("등 · 이두")
+        shoot("changed")
+        tap("계획 더 보기")
+        shoot("menu")
+    }
+
     /// 운동을 끝낸 요약
     func testSummary() {
         launch("summary", prefix: "s")

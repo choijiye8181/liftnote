@@ -22,6 +22,8 @@ struct CalendarView: View {
     /// 지난날에 한 운동을 고르는 중인지, 그리고 골라서 적고 있는 운동
     @State private var isPickingPast = false
     @State private var adding: PastWorkout?
+    /// 다른 루틴으로 바꾸려는 계획
+    @State private var changing: ScheduledWorkout?
     /// 고르는 화면이 완전히 닫힌 뒤에 적는 화면을 열려고 잠깐 둔다.
     @State private var picked: Workout?
     /// 마지막으로 앱을 본 날. 날이 바뀌면 오늘로 돌아온다.
@@ -111,6 +113,13 @@ struct CalendarView: View {
                 animate { store.prepare(name: routine.name, exercises: routine.exercises, for: isAhead ? day : nil) }
             }
         }
+        .sheet(item: $changing) { scheduled in
+            RoutinePicker(title: "루틴 변경",
+                          note: "\(korean(scheduled.plan.date, "M월 d일 EEEE"))에 할 운동만 바뀝니다."
+                              + (scheduled.isRepeat ? " 매주 하는 루틴은 그대로예요." : "")) { routine in
+                animate { store.updateLibrary { $0.changePlan(to: routine, on: scheduled.plan.date) } }
+            }
+        }
         .sheet(isPresented: $isPickingPast, onDismiss: {
             adding = picked.map { PastWorkout(day: day, workout: $0) }
             picked = nil
@@ -166,6 +175,8 @@ struct CalendarView: View {
                     }
                     if scheduled.isRepeat {
                         Button("이 날만 쉬기", systemImage: "moon.zzz") { store.updateLibrary { $0.skipRepeat(on: plan.date, now: Date()) } }
+                    } else if store.library.repeating(on: plan.date, now: Date()) != nil {
+                        Button("매주 하는 루틴으로 되돌리기", systemImage: "arrow.uturn.backward") { store.updateLibrary { $0.removePlan(on: plan.date) } }
                     } else {
                         Button("계획 삭제", systemImage: "trash", role: .destructive) { store.updateLibrary { $0.removePlan(on: plan.date) } }
                     }
@@ -179,14 +190,19 @@ struct CalendarView: View {
             Text(["\(plan.exercises.count)종목", "\(plan.exercises.reduce(0) { $0 + $1.sets.count })세트",
                   minutes.map { "지난번 \(formatDuration($0))" }].compactMap { $0 }.joined(separator: " · "))
                 .font(.footnote).foregroundStyle(Color.muted)
-            if isAhead {
-                Button("계획 수정") { animate { store.open(plan) } }.buttonStyle(FilledButton.secondary)
-            } else {
+            if !isAhead {
                 Button("운동 시작") { animate { store.start(plan) } }.buttonStyle(FilledButton(height: 54))
             }
-            if isToday {
-                Button("다른 운동 고르기") { isPicking = true }
-                    .buttonStyle(FilledButton(background: .clear, foreground: .link, height: 44))
+            if isToday || isAhead {
+                HStack(spacing: 10) {
+                    if isAhead {
+                        Button("계획 수정") { animate { store.open(plan) } }
+                    } else {
+                        Button("직접 고르기") { isPicking = true }
+                    }
+                    Button("루틴 변경") { changing = scheduled }
+                }
+                .buttonStyle(FilledButton.secondary)
             }
         }
         .card()

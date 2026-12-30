@@ -1,9 +1,10 @@
 import Foundation
 
 /// 그날 할 운동. 날짜를 정해 짠 계획이거나, 매주 그 요일에 하기로 한 루틴이다.
-public struct ScheduledWorkout: Equatable {
+public struct ScheduledWorkout: Equatable, Identifiable {
     public var plan: WorkoutPlan
     public var isRepeat: Bool
+    public var id: Date { plan.date }
 }
 
 extension Library {
@@ -23,6 +24,11 @@ extension Library {
     /// 직접 짠 계획이 먼저다. 반복 루틴은 오늘부터 보이고, 그날 이미 운동했거나 쉬기로 했으면 보이지 않는다.
     public func scheduled(on day: Date, now: Date, calendar: Calendar = .current) -> ScheduledWorkout? {
         if let plan = plan(on: day, calendar: calendar) { return ScheduledWorkout(plan: plan, isRepeat: false) }
+        return repeating(on: day, now: now, calendar: calendar)
+    }
+
+    /// 따로 짠 계획이 없으면 그날 하게 될 반복 루틴
+    public func repeating(on day: Date, now: Date, calendar: Calendar = .current) -> ScheduledWorkout? {
         let weekday = calendar.component(.weekday, from: day)
         guard calendar.startOfDay(for: day) >= calendar.startOfDay(for: now),
               let routine = routines.first(where: { $0.weekdays?.contains(weekday) == true && !$0.exercises.isEmpty }),
@@ -32,6 +38,11 @@ extension Library {
         let exercises = routine.exercises.map { LoggedExercise(name: $0, sets: newExercise($0).sets) }
         return ScheduledWorkout(plan: WorkoutPlan(date: calendar.startOfDay(for: day), name: routine.name, exercises: exercises),
                                 isRepeat: true)
+    }
+
+    /// 그날 할 운동을 이 루틴으로 바꾼다. 매주 반복하는 루틴은 그대로 두고 그날만 바뀐다.
+    public mutating func changePlan(to routine: Routine, on day: Date, calendar: Calendar = .current) {
+        setPlan(newWorkout(name: routine.name, exercises: routine.exercises), on: day, calendar: calendar)
     }
 
     /// 그날만 반복 루틴을 쉰다. 지난 날짜는 더 쓰지 않으므로 함께 정리한다.

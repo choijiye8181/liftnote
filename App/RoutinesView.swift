@@ -236,11 +236,14 @@ struct RoutineEditor: View {
 struct RoutinePicker: View {
     @EnvironmentObject private var store: WorkoutStore
     @Environment(\.dismiss) private var dismiss
+    var title = "루틴 불러오기"
+    var note: String?
     let onPick: (Routine) -> Void
 
     var body: some View {
         Page {
-            SheetTitle("루틴 불러오기") { dismiss() }
+            SheetTitle(title) { dismiss() }
+            if let note { Text(note).font(.subheadline).foregroundStyle(Color.muted) }
             if store.library.routines.isEmpty {
                 Text("저장한 루틴이 없습니다. 루틴 메뉴에서 만들 수 있어요.").font(.subheadline).foregroundStyle(Color.muted)
             }
