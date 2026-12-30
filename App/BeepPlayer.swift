@@ -6,7 +6,7 @@ import WorkoutCore
 /// `.playback`이라 무음 모드에서도 울리고, `.mixWithOthers`라 듣던 음악은 끊기지 않는다.
 @MainActor
 final class BeepPlayer {
-    /// 설정의 휴식음 크기(0~100). 50이 원래 크기, 100이 그 두 배, 0은 소리 없음
+    /// 설정의 휴식음 크기(0~100). 50이 기본 크기, 100이 그 두 배, 0은 소리 없음
     nonisolated static let volumeKey = "beepVolume"
     static var volume: Int { UserDefaults.standard.object(forKey: volumeKey) as? Int ?? 50 }
 
@@ -24,7 +24,7 @@ final class BeepPlayer {
     private static let lowTone = tone([(523.25, 0)], seconds: 0.45)
     private static let highTone = tone([(659.25, 0)], seconds: 0.45)
     /// 앞의 짧은 한 음과 헷갈리지 않게 더 높은 두 음을 이어서 길게 울린다.
-    private static let finishTone = tone([(783.99, 0), (1046.5, 0.18)], seconds: 0.9, fade: 4)
+    private static let finishTone = tone([(783.99, 0), (1046.5, 0.18)], seconds: 0.9, fade: 2.2)
 
     func start() throws {
         guard !isRunning else { return }
@@ -136,7 +136,8 @@ final class BeepPlayer {
     }
 
     /// 부드럽게 시작해 서서히 사라지는 짧은 음을 WAV로 만든다. 음마다 높이와 시작하는 때를 주고, 음이 없으면 무음. fade가 작을수록 여운이 길다.
-    private static func tone(_ notes: [(frequency: Double, start: Double)], seconds: Double, fade: Double = 6) -> Data {
+    /// 폰 스피커와 귀에 잘 들리는 두 배, 세 배 높이의 소리를 섞어, 같은 볼륨에서도 한 가지 소리만 낼 때보다 크게 들린다.
+    private static func tone(_ notes: [(frequency: Double, start: Double)], seconds: Double, fade: Double = 3.3) -> Data {
         let rate = 44_100
         let count = Int(Double(rate) * seconds)
         var data = Data()
@@ -152,12 +153,15 @@ final class BeepPlayer {
             let t = Double(i) / Double(rate)
             let release = min(1, (seconds - t) / 0.05)
             var sample = 0.0
-            for note in notes where t >= note.start {
-                let t = t - note.start
-                sample += sin(2 * .pi * note.frequency * t) * 0.8 * min(1, t / 0.02) * release * exp(-fade * t)
+            for (index, note) in notes.enumerated() where t >= note.start {
+                // 다음 음이 시작되면 앞의 음을 빨리 줄여, 겹쳐서 찌그러지지 않게 한다.
+                let over = index + 1 < notes.count ? max(0, t - notes[index + 1].start) : 0
+                let t = t - note.start, angle = 2 * .pi * note.frequency * t
+                let wave = sin(angle) + 0.35 * cos(2 * angle) + 0.35 * sin(3 * angle)
+                sample += wave * min(1, t / 0.02) * release * exp(-fade * t - 25 * over)
             }
             // 두 음이 겹쳐 너무 커지는 곳만 부드럽게 누른다.
-            if abs(sample) > 0.7 { sample = (sample < 0 ? -1 : 1) * (0.7 + 0.3 * tanh((abs(sample) - 0.7) / 0.3)) }
+            if abs(sample) > 0.75 { sample = (sample < 0 ? -1 : 1) * (0.75 + 0.25 * tanh((abs(sample) - 0.75) / 0.25)) }
             append(Int16(sample * Double(Int16.max)))
         }
         return data
