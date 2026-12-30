@@ -1822,13 +1822,6 @@ final class SwipeTests: XCTestCase {
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -150, dy: 0)))
     }
 
-    /// 화면에 무엇이 어디에 보이는지 남긴다. 실패했을 때 엉뚱한 곳을 눌렀는지 구별한다.
-    private func report(_ step: String, _ app: XCUIApplication) {
-        let shown = (app.buttons.allElementsBoundByIndex + app.staticTexts.allElementsBoundByIndex.filter { $0.label.contains(" / ") })
-            .filter { $0.frame.minY.isFinite && $0.frame.maxY > 0 && $0.frame.minY < 700 && !$0.label.isEmpty }
-        print("Test Case 확인용 \(step): " + shown.map { "\($0.label) \(Int($0.frame.minX)),\(Int($0.frame.minY)) \(Int($0.frame.width))x\(Int($0.frame.height))" }.joined(separator: " | "))
-    }
-
     /// 아래 바에 적힌 지금 할 세트
     private func bar(_ start: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
@@ -1883,10 +1876,8 @@ final class SwipeTests: XCTestCase {
         let last = app.buttons["3세트 고르기"].firstMatch
         XCTAssertTrue(last.waitForExistence(timeout: 10))
         XCTAssertTrue(bar("벤치프레스 1 / ", in: app).exists, "펼치기만 해서는 바뀌지 않는다")
-        report("3세트 누르기 전", app)
         last.tap()
         Thread.sleep(forTimeInterval: 1)
-        report("3세트 누른 뒤", app)
         XCTAssertTrue(bar("덤벨 플라이 1 / ", in: app).waitForExistence(timeout: 10))
         // 숫자를 눌러도 따라온다.
         app.buttons["인클라인 벤치프레스 펼치기"].tap()
@@ -1963,10 +1954,8 @@ final class SwipeTests: XCTestCase {
         slide(app, at: closed.frame.midY, by: -150)
         XCTAssertTrue(removal.waitForExistence(timeout: 10))
         // 펼친 종목을 밀면 앞서 민 종목은 제자리로 돌아간다.
-        report("펼친 종목을 밀기 전", app)
         slide(app, at: app.buttons["벤치프레스 접기"].frame.midY, by: -150)
         Thread.sleep(forTimeInterval: 1)
-        report("펼친 종목을 민 뒤", app)
         let change = app.buttons["벤치프레스 변경"]
         XCTAssertTrue(change.waitForExistence(timeout: 10))
         XCTAssertTrue(removal.waitForNonExistence(timeout: 10))
