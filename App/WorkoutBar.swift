@@ -84,6 +84,8 @@ struct WorkoutBar: View {
     let workout: Workout
     /// 크게 보기에는 화면에 큰 완료 버튼이 있어 여기서는 뺀다.
     var completesSet = true
+    /// 옆으로 밀고 있는 거리
+    @State private var drag: CGFloat = 0
 
     var body: some View {
         Group {
@@ -105,7 +107,23 @@ struct WorkoutBar: View {
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Place.screenSpace)) } action: {
             Place.screenBar = $0.offsetBy(dx: Place.origin.x, dy: Place.origin.y)
         }
+        .contentShape(RoundedRectangle(cornerRadius: 28))
+        .offset(x: drag)
+        .gesture(leave)
         .padding(.horizontal, 12)
+    }
+
+    /// 운동 중에 바를 왼쪽이나 오른쪽으로 밀면 뒤로 버튼처럼 메뉴로 나간다. 시작 전에는 계획이 지워지므로 밀리지 않는다.
+    private var leave: HorizontalPan {
+        HorizontalPan(isOpen: true, isEnabled: workout.isStarted) { state, x in
+            switch state {
+            case .began, .changed:
+                drag = x
+            default:
+                withAnimation(.easeOut(duration: 0.2)) { drag = 0 }
+                if state == .ended, abs(x) > 50 { WorkoutMotion.shared.goBack() }
+            }
+        }
     }
 
     private var controls: some View {

@@ -164,8 +164,13 @@ struct BigWorkoutView: View {
                         .accessibilityLabel("\(index + 1)세트 보기" + (set.done ? ", 완료" : ""))
                         .accessibilityAddTraits(isShown ? .isSelected : [])
                     }
-                    Button { store.edit { $0.addSet(to: position.exercise) } } label: { chip("+ 세트", isDone: false) }
+                    Button {
+                        store.edit { $0.addSet(to: position.exercise) }
+                        // 늘어난 만큼 옆으로 옮겨 이어서 누를 수 있게 한다.
+                        Task { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("세트 추가", anchor: .trailing) } }
+                    } label: { chip("+ 세트", isDone: false) }
                         .accessibilityLabel("세트 추가")
+                        .id("세트 추가")
                 }
                 .buttonStyle(.plain)
             }

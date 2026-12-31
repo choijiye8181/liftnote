@@ -92,6 +92,7 @@ struct SwipeToDelete<Content: View>: View {
 struct HorizontalPan: UIGestureRecognizerRepresentable {
     static let name = "swipeToDelete"
     let isOpen: Bool
+    var isEnabled = true
     let onChange: (UIGestureRecognizer.State, CGFloat) -> Void
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
@@ -117,11 +118,13 @@ struct HorizontalPan: UIGestureRecognizerRepresentable {
         pan.name = Self.name
         pan.maximumNumberOfTouches = 1
         pan.delegate = context.coordinator
+        pan.isEnabled = isEnabled
         context.coordinator.isOpen = isOpen
         return pan
     }
 
     func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        recognizer.isEnabled = isEnabled
         context.coordinator.isOpen = isOpen
     }
 
