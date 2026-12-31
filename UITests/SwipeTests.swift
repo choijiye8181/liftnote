@@ -1827,6 +1827,99 @@ final class SwipeTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
 
+    /// 세트 추가를 이어서 눌러도 버튼은 누른 자리에 그대로 있고 목록이 올라간다. 숫자를 고치는 중에도 같다.
+    func testAddingSetsKeepsButtonInPlace() {
+        for options in [["-narrow", "YES"], []] {
+            for types in [true, false] {
+                let app = launch("workout", options)
+                let cell = app.buttons["3세트 횟수 8"].firstMatch, close = app.buttons["키패드 닫기"]
+                XCTAssertTrue(cell.waitForExistence(timeout: 20))
+                if types {
+                    cell.tap()
+                    XCTAssertTrue(close.waitForExistence(timeout: 10))
+                }
+                Thread.sleep(forTimeInterval: 1.5)
+                let add = app.buttons["+ 세트 추가"].firstMatch
+                if !isUsable(add) { nudgeUp(app) }
+                Thread.sleep(forTimeInterval: 1.5)
+                XCTAssertTrue(isUsable(add), "세트 추가가 보이지 않음 \(add.frame)")
+                let place = add.frame, last = app.buttons["3세트 완료"].firstMatch.frame.minY
+                // 버튼을 다시 찾지 않고 같은 자리만 누른다.
+                let spot = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: place.midX, dy: place.midY))
+                for tap in 1...5 {
+                    spot.tap()
+                    XCTAssertTrue(app.buttons["\(3 + tap)세트 완료"].firstMatch.waitForExistence(timeout: 10), "\(tap)번째에 추가되지 않음")
+                    print("Test Case 확인용 세트 추가 \(options) 키패드 \(types) \(tap): \(place.minY) → \(add.frame.minY)")
+                    XCTAssertEqual(add.frame.minY, place.minY, accuracy: 3, "버튼이 움직임")
+                }
+                XCTAssertFalse(app.buttons["9세트 완료"].exists, "한 번에 두 세트가 들어감")
+                XCTAssertEqual(app.buttons["8세트 완료"].firstMatch.frame.minY, last, accuracy: 3, "새 세트가 버튼 바로 위에 없음")
+                XCTAssertEqual(close.exists, types, "키패드가 바뀜")
+                app.terminate()
+            }
+        }
+    }
+
+    /// 크게 보기에서도 세트 추가를 이어서 누를 수 있다.
+    func testAddingSetsInBigViewKeepsButtonInSight() {
+        let app = launch("big", ["-narrow", "YES"])
+        let add = app.buttons["세트 추가"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 20))
+        for tap in 1...4 {
+            Thread.sleep(forTimeInterval: 1.5)
+            print("Test Case 확인용 크게 보기 세트 추가 \(tap) \(add.frame)")
+            XCTAssertTrue(add.frame.minX >= 0 && add.frame.maxX <= 320, "\(tap)번째에 화면 밖 \(add.frame)")
+            add.tap()
+        }
+        XCTAssertTrue(app.buttons["7세트 보기"].firstMatch.waitForExistence(timeout: 10))
+    }
+
+    /// 운동 중에 아래 바를 어느 쪽으로든 밀면 메뉴로 나간다. 버튼에서 밀어도 눌리지 않고, 조금만 밀거나 시작 전이면 그대로 있다.
+    func testSlidingBarLeavesWorkout() {
+        for motion in ["YES", "NO"] {
+            let app = launch("workout", ["-narrow", "YES", "-motionEffects", motion])
+            let back = app.buttons["뒤로"], circle = app.buttons["운동으로 돌아가기"], done = app.buttons["지금 세트 완료"]
+            XCTAssertTrue(done.waitForExistence(timeout: 20))
+            let current = bar("벤치프레스 2 / ", in: app)
+            XCTAssertTrue(current.exists)
+            slide(app, at: done.frame.midY, by: -30)
+            Thread.sleep(forTimeInterval: 1.5)
+            XCTAssertTrue(back.exists, "조금 밀었는데 나감")
+            for distance in [-150.0, 150] {
+                slide(app, at: done.frame.midY, by: distance)
+                XCTAssertTrue(circle.waitForExistence(timeout: 10), "\(distance)만큼 밀어도 나가지 않음")
+                XCTAssertTrue(back.waitForNonExistence(timeout: 10))
+                assertSelected("캘린더", in: app)
+                Thread.sleep(forTimeInterval: 1.5)
+                circle.tap()
+                XCTAssertTrue(done.waitForExistence(timeout: 10))
+                Thread.sleep(forTimeInterval: 1.5)
+                XCTAssertTrue(current.exists, "밀었는데 세트가 완료됨")
+                XCTAssertFalse(app.staticTexts["휴식 타이머"].exists, "밀었는데 휴식이 시작됨")
+                XCTAssertGreaterThan(done.frame.maxX, 280, "바가 제자리로 돌아오지 않음 \(done.frame)")
+            }
+            done.tap()
+            XCTAssertTrue(app.buttons["팝업 휴식 종료"].waitForExistence(timeout: 10), "돌아온 뒤 완료가 눌리지 않음")
+            // 쉬는 중에도 똑같이 나간다.
+            app.buttons["닫기"].firstMatch.tap()
+            let stop = app.buttons["휴식 종료"].firstMatch
+            XCTAssertTrue(stop.waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1.5)
+            slide(app, at: stop.frame.midY, by: -150)
+            XCTAssertTrue(circle.waitForExistence(timeout: 10), "쉬는 중에 나가지 않음")
+            app.terminate()
+        }
+        let app = launch("home", ["-narrow", "YES"])
+        XCTAssertTrue(app.buttons["직접 고르기"].waitForExistence(timeout: 20))
+        planBench(app)
+        let start = app.buttons["운동 시작"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        slide(app, at: start.frame.midY, by: -150)
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertTrue(app.buttons["벤치프레스 접기"].exists, "시작 전에 밀었는데 계획이 사라짐")
+    }
+
     /// 횟수를 고치던 채로 완료를 누르면 고친 숫자로 완료되고 휴식이 시작된다.
     func testCompletingWhileTyping() {
         let app = launch("workout", ["-narrow", "YES"])

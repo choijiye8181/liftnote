@@ -126,6 +126,19 @@ struct MemoAlert: ViewModifier {
     }
 }
 
+/// 목록과 ‘세트 추가’ 버튼들이 화면에서 있는 자리. 바뀔 때마다 화면을 다시 그릴 필요는 없다.
+@MainActor private final class AddPlaces {
+    var list = CGRect.zero
+    var buttons: [UUID: CGRect] = [:]
+    /// 방금 누른 버튼과, 목록에서 그 버튼이 있던 높이(0이면 맨 위, 1이면 맨 아래)
+    var pressed: (id: UUID, height: CGFloat)?
+
+    func press(_ id: UUID) {
+        guard let button = buttons[id], list.height > button.height else { return }
+        pressed = (id, min(1, max(0, (button.minY - list.minY) / (list.height - button.height))))
+    }
+}
+
 /// 종목 목록. 하고 있는 종목을 펼쳐 두고 나머지는 한 줄로 접어 둔다. 펼친 종목은 직접 접거나 다 마칠 때까지 그대로 있다.
 struct WorkoutView: View {
     @EnvironmentObject private var store: WorkoutStore
@@ -156,6 +169,7 @@ struct WorkoutView: View {
     @State private var afterHistory: (() -> Void)?
     /// 지난 기록을 보고 있는 종목
     @State private var historyOf: Exercise?
+    @State private var addPlaces = AddPlaces()
     /// 채울 지난 날짜를 고르는 중인지
     @State private var isFilling = UserDefaults.standard.string(forKey: "demo") == "fill"
 
@@ -180,7 +194,7 @@ struct WorkoutView: View {
                 }
                 ForEach(Array(workout.exercises.enumerated()), id: \.element.id) { index, exercise in
                     Group {
-                        if open.contains(exercise.id) { exerciseCard(index, exercise, handle(index)) } else { closedRow(exercise, handle(index)) }
+                        if open.contains(exercise.id) { exerciseCard(index, exercise, handle(index), proxy) } else { closedRow(exercise, handle(index)) }
                     }
                     .id(exercise.id)
                 }
@@ -207,6 +221,7 @@ struct WorkoutView: View {
             }
             // 한 종목을 마치면 그 종목이 접히고 다음 종목이 펼쳐진다.
             .animation(.easeOut(duration: 0.2), value: open)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { addPlaces.list = $0 }
           }
             .onChange(of: field) { _, new in
                 guard let new, workout.contains(new.position) else { return }
@@ -378,7 +393,7 @@ struct WorkoutView: View {
         }
     }
 
-    private func exerciseCard(_ index: Int, _ exercise: Exercise, _ handle: ReorderHandle) -> some View {
+    private func exerciseCard(_ index: Int, _ exercise: Exercise, _ handle: ReorderHandle, _ proxy: ScrollViewProxy) -> some View {
         let memo = store.library.memo(for: exercise.name)
         let last = store.library.previousSets(of: exercise.name, in: workout)
         return slidable(exercise, anywhere: false) { pan in
@@ -431,9 +446,18 @@ struct WorkoutView: View {
             .padding(.horizontal, -14)
             Button("+ 세트 추가") {
                 openRow = nil
+                addPlaces.press(exercise.id)
                 store.edit { $0.addSet(to: index) }
             }
             .buttonStyle(FilledButton(background: .clear, foreground: .link, height: 44))
+            .id("세트 추가 \(exercise.id)")
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { addPlaces.buttons[exercise.id] = $0 }
+            // 늘어난 만큼 목록을 올려 버튼을 누른 자리에 그대로 둔다. 스크롤하지 않고 이어서 누를 수 있다.
+            .onChange(of: exercise.sets.count) {
+                guard let pressed = addPlaces.pressed, pressed.id == exercise.id else { return }
+                addPlaces.pressed = nil
+                proxy.scrollTo("세트 추가 \(exercise.id)", anchor: UnitPoint(x: 0.5, y: pressed.height))
+            }
           }
           .card(padding: 14)
         }
