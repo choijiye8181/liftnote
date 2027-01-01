@@ -1549,6 +1549,26 @@ final class SwipeTests: XCTestCase {
             }
             // 내려 둔 창에는 글만 보일 수 있으므로 위로 올려 보고 판단한다.
             func hasButton() -> Bool { app.buttons.allElementsBoundByIndex.contains { $0.frame.minX.isFinite && $0.frame.width > 0 && $0.isHittable } }
+            // 원인 찾기: 한꺼번에 찍은 버튼 목록이 저절로 바뀌는지 본다.
+            func labels() -> [String] {
+                guard let root = try? app.snapshot() else { return ["찍지 못함"] }
+                var found: [String] = []
+                func walk(_ node: XCUIElementSnapshot) {
+                    if node.elementType == .button { found.append("\(node.label)@\(node.frame.minX.isFinite ? Int(node.frame.minX) : -999),\(node.frame.minY.isFinite ? Int(node.frame.minY) : -999)") }
+                    node.children.forEach(walk)
+                }
+                walk(root)
+                return found
+            }
+            print("Test Case 확인용 진단 \(demo) 상태 \(app.state.rawValue) 동작 \(trail.joined(separator: " "))")
+            var last = labels()
+            print("Test Case 확인용 진단 \(demo) 버튼 \(last.count): \(last.joined(separator: " | "))")
+            for turn in 1...6 {
+                Thread.sleep(forTimeInterval: 1)
+                let now = labels()
+                if now.count != last.count { print("Test Case 확인용 진단 \(demo) \(turn)번째 바뀜 \(last.count)→\(now.count): \(now.joined(separator: " | "))") }
+                last = now
+            }
             for _ in 0..<8 where !hasButton() { pullDown(app) }
             if !hasButton() {
                 report("누를 수 있는 버튼이 없음. 보이는 글: " + app.staticTexts.allElementsBoundByIndex.prefix(12).map(\.label).joined(separator: " | "))
