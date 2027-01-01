@@ -995,6 +995,81 @@ final class SwipeTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["자유 운동"].exists, "기록에는 한 부위가 이름으로 남는다")
     }
 
+    /// 자유 운동을 하다 메뉴로 나와도 날짜와 그날 계획, 이번 주가 보인다. 계획은 시작할 수 없고 루틴은 바꿀 수 있다.
+    func testCalendarIsNotEmptyWhileWorking() {
+        for effects in ["YES", "NO"] {
+            let app = launch("freemain", ["-narrow", "YES", "-motionEffects", effects])
+            let circle = app.buttons["운동으로 돌아가기"]
+            XCTAssertTrue(circle.waitForExistence(timeout: 30))
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "ko_KR")
+            formatter.dateFormat = "M월 d일 EEEE"
+            XCTAssertTrue(app.staticTexts[formatter.string(from: Date())].exists)
+            XCTAssertTrue(app.staticTexts["하체 · 어깨"].exists)
+            XCTAssertTrue(app.staticTexts["진행 중인 운동을 끝내면 시작할 수 있어요."].exists)
+            XCTAssertTrue(app.staticTexts["이번 주"].exists)
+            XCTAssertTrue(app.staticTexts["오래 쉰 부위"].exists)
+            for name in ["운동 시작", "직접 고르기", "자유 운동 시작", "+ 운동 계획하기", "오늘로"] { XCTAssertFalse(app.buttons[name].exists, name) }
+            app.buttons["루틴 변경"].tap()
+            let other = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "등 · 이두")).firstMatch
+            XCTAssertTrue(other.waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1)
+            other.tap()
+            XCTAssertTrue(app.staticTexts["등 · 이두"].waitForExistence(timeout: 10))
+            XCTAssertTrue(isUsable(circle))
+            circle.tap()
+            XCTAssertTrue(app.buttons["운동 종료"].waitForExistence(timeout: 10))
+            app.buttons["뒤로"].tap()
+            XCTAssertTrue(circle.waitForExistence(timeout: 10))
+            XCTAssertTrue(app.staticTexts["이번 주"].waitForExistence(timeout: 10))
+        }
+    }
+
+    /// 계획을 시작하고 메뉴로 나오면 지금 하는 그 계획은 다시 보이지 않는다.
+    func testStartedPlanIsNotShownAgain() {
+        let app = launch("repeat", ["-narrow", "YES"])
+        let start = app.buttons["운동 시작"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        start.tap()
+        XCTAssertTrue(app.buttons["운동 종료"].waitForExistence(timeout: 10))
+        app.buttons["뒤로"].tap()
+        XCTAssertTrue(app.buttons["운동으로 돌아가기"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["이번 주"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["계획 더 보기"].exists)
+    }
+
+    /// 자유 운동에서 한 세트만 한 종목이 루틴에는 예전 세 세트 그대로 채워진다.
+    func testFreeWorkoutDoesNotChangeRoutineSets() {
+        let app = launch("home")
+        let free = app.buttons["자유 운동 시작"]
+        XCTAssertTrue(free.waitForExistence(timeout: 20))
+        free.tap()
+        let add = app.buttons["레그 컬 바로 추가"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        XCTAssertTrue(app.buttons["지금 세트 완료"].waitForExistence(timeout: 10))
+        app.buttons["지금 세트 완료"].tap()
+        XCTAssertTrue(app.buttons["팝업 휴식 종료"].waitForExistence(timeout: 10))
+        app.buttons["팝업 휴식 종료"].tap()
+        app.buttons["운동 종료"].tap()
+        XCTAssertTrue(app.buttons["요약 완료"].waitForExistence(timeout: 10))
+        app.buttons["요약 완료"].tap()
+        XCTAssertTrue(app.buttons["기록 더 보기"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["루틴"].tap()
+        let routine = app.buttons["하체 · 어깨 시작"]
+        XCTAssertTrue(routine.waitForExistence(timeout: 10))
+        routine.tap()
+        let row = app.buttons["레그 컬 펼치기"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        for _ in 0..<4 where !isUsable(row) { nudgeUp(app); Thread.sleep(forTimeInterval: 1) }
+        // 다른 종목의 셋째 세트와 헷갈리지 않게 펼치기 전후의 수를 견준다.
+        let third = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "3세트 무게")), before = third.count
+        row.tap()
+        XCTAssertTrue(app.buttons["레그 컬 더 보기"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(third.count, before + 1)
+    }
+
     /// 한 종목을 마치면 다음 종목이 펼쳐진다.
     func testFinishingExerciseOpensNext() {
         let app = launch("workout")

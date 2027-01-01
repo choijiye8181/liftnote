@@ -216,12 +216,13 @@ final class WorkoutStore: ObservableObject {
     }
 
     func addExercises(_ names: [String]) {
-        let new = names.map(library.newExercise)
+        let isFree = workout?.isFree == true
+        let new = names.map { library.newExercise($0, inFree: isFree) }
         edit { $0.exercises += new }
     }
 
     func replaceExercise(_ id: UUID, with name: String) {
-        let new = library.newExercise(name)
+        let new = library.newExercise(name, inFree: workout?.isFree == true)
         edit { $0.replaceExercise(id, with: new) }
     }
 
@@ -636,11 +637,14 @@ extension WorkoutStore {
             workout?.complete(.init(exercise: 0, set: 0), at: Date(timeIntervalSinceNow: -60))
             workout?.skipRest()
         }
-        if ["free", "freerest", "freework"].contains(screen) {
+        // 오늘 계획이 있는데 자유 운동을 하다가 메뉴로 나온 모습
+        if screen == "freemain" { library.toggleWeekday(Calendar.current.component(.weekday, from: Date()), for: library.routines[2].id) }
+        if ["free", "freerest", "freework", "freemain"].contains(screen) {
             workout = .free()
-            workout?.run(at: Date(timeIntervalSinceNow: screen == "freework" ? -1120 : -12))
+            workout?.run(at: Date(timeIntervalSinceNow: ["freework", "freemain"].contains(screen) ? -1120 : -12))
             if screen == "freerest" { workout?.startRest(seconds: 90, at: Date()) }
-            if screen == "freework" {
+            showsWorkout = screen != "freemain"
+            if ["freework", "freemain"].contains(screen) {
                 workout?.exercises = ["벤치프레스", "랫풀다운"].map(library.newExercise)
                 for _ in 0..<4 { if let next = workout?.next { workout?.complete(next, at: Date()) } }
                 workout?.skipRest()

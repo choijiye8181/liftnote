@@ -358,8 +358,10 @@ public struct Workout: Codable, Equatable {
             return sets.isEmpty ? nil : LoggedExercise(name: exercise.name, sets: sets)
         }
         guard !done.isEmpty else { return nil }
-        return WorkoutLog(date: startedAt ?? now, name: name,
-                          seconds: useLastActivity ? elapsedAtLastActivity : elapsed(at: now), exercises: done)
+        var log = WorkoutLog(date: startedAt ?? now, name: name,
+                             seconds: useLastActivity ? elapsedAtLastActivity : elapsed(at: now), exercises: done)
+        log.isFree = isFree
+        return log
     }
 }
 

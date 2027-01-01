@@ -375,6 +375,49 @@ final class MeasureTests: XCTestCase {
         XCTAssertNil(library.newWorkout(name: "가슴", exercises: ["벤치프레스"]).filledFrom)
     }
 
+    /// 자유 운동의 기록은 루틴에 불러오지 않고, 그것밖에 없거나 자유 운동을 할 때만 쓴다.
+    func testFreeWorkoutsDoNotFillRoutines() throws {
+        var library = chestLibrary()
+        var free = Workout.free()
+        free.run(at: now.addingTimeInterval(-86400))
+        free.exercises = ["벤치프레스", "케이블 크로스오버"].map { library.newExercise($0, inFree: true) }
+        for index in 0..<2 {
+            free.exercises[index].sets = [WorkoutSet(kg: 30, reps: 15)]
+            free.complete(.init(exercise: index, set: 0), at: now.addingTimeInterval(-86000))
+        }
+        var log = try XCTUnwrap(free.log(at: now.addingTimeInterval(-85000)))
+        XCTAssertEqual(log.isFree, true)
+        log.name = library.recordName(for: free)
+        XCTAssertEqual(log.name, "가슴")
+        library.logs.append(log)
+
+        var workout = library.newWorkout(name: "가슴", exercises: ["벤치프레스", "케이블 크로스오버"])
+        XCTAssertEqual(workout.exercises[0].sets.map(\.kg), [80, 80, 80, 80, 80])
+        XCTAssertEqual(workout.exercises[1].sets.map(\.kg), [30])
+        XCTAssertEqual(library.previousSets(of: "벤치프레스", in: workout)?.first?.kg, 80)
+        XCTAssertEqual(library.newWorkout(name: "가슴", exercises: ["벤치프레스"]).filledFrom, library.logs[1].id)
+        XCTAssertEqual(library.pastLogs(for: workout).map(\.id), [library.logs[1].id, library.logs[0].id])
+        XCTAssertEqual(library.lastSeconds(of: "가슴"), 60)
+        library.refill(&workout, from: library.logs[0])
+        XCTAssertEqual(workout.exercises[0].sets.map(\.kg), [60, 60, 60])
+
+        // 자유 운동에는 가장 최근 것을 채우고, 자유 운동을 다시 하면 그대로 자유 운동이다.
+        XCTAssertEqual(library.newExercise("벤치프레스", inFree: true).sets.map(\.kg), [30])
+        let again = library.newWorkout(repeating: log)
+        XCTAssertEqual(again.isFree, true)
+        XCTAssertEqual(library.pastLogs(for: again).first?.id, log.id)
+        XCTAssertEqual(library.previousSets(of: "벤치프레스", in: again)?.first?.kg, 30)
+
+        // 최고 기록과 통계에는 그대로 들어가고, 고쳐도 표시가 남는다.
+        XCTAssertEqual(library.lastBests()["벤치프레스"]?.set.kg, 30)
+        XCTAssertTrue(library.replace(log.id, with: library.editable(log), seconds: 100))
+        XCTAssertEqual(library.logs.last?.isFree, true)
+        XCTAssertEqual(try JSONDecoder().decode(Library.self, from: JSONEncoder().encode(library)), library)
+        // 표시가 없던 예전 기록은 루틴의 기록으로 본다.
+        library.logs[3].isFree = nil
+        XCTAssertEqual(library.newExercise("벤치프레스").sets.map(\.kg), [30])
+    }
+
     func testPlanKnowsWhichDayItCameFrom() {
         var library = chestLibrary()
         var workout = library.newWorkout(name: "가슴", exercises: ["벤치프레스"])

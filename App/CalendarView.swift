@@ -61,20 +61,24 @@ struct CalendarView: View {
                 }
             }
             if showsMonth { monthGrid(stats) } else { weekStrip(stats) }
-            if !isToday {
+            if !isToday || hasWorkout {
                 HStack {
                     Text(korean(day, "M월 d일 EEEE")).font(.headline)
                     Spacer()
-                    Button("오늘로") { showToday() }
-                        .font(.subheadline.weight(.bold)).foregroundStyle(Color.link)
-                        .frame(minWidth: 44, minHeight: 44).buttonStyle(.plain)
+                    if !isToday {
+                        Button("오늘로") { showToday() }
+                            .font(.subheadline.weight(.bold)).foregroundStyle(Color.link)
+                            .frame(minWidth: 44, minHeight: 44).buttonStyle(.plain)
+                    }
                 }
             }
-            if hasWorkout {
-                // 진행 중인 운동은 아래 바에서 돌아간다.
-                EmptyView()
-            } else if let scheduled {
-                planCard(scheduled)
+            if let scheduled {
+                // 지금 하는 운동의 계획은 보이지 않는다. 그 운동은 아래의 원으로 돌아간다.
+                if !isWorking(on: scheduled.plan) { planCard(scheduled) }
+            } else if hasWorkout {
+                if isAhead {
+                    Text("진행 중인 운동을 끝내면 이 날의 운동을 계획할 수 있어요.").font(.subheadline).foregroundStyle(Color.muted)
+                }
             } else if isToday, logs.isEmpty, let advice = stats.recommendation(at: Date()) {
                 adviceCard(advice.routine, advice.reason)
             } else if isToday || isAhead {
@@ -97,10 +101,10 @@ struct CalendarView: View {
                 }
                 .buttonStyle(FilledButton.secondary)
             }
-            if isToday, !hasWorkout {
+            if isToday {
                 thisWeek
                 rested(stats)
-                if logs.isEmpty, let last = store.library.logs.filter({ $0.date < Date() }).max(by: { $0.date < $1.date }) { lastWorkout(last) }
+                if !hasWorkout, logs.isEmpty, let last = store.library.logs.filter({ $0.date < Date() }).max(by: { $0.date < $1.date }) { lastWorkout(last) }
             }
         }
         .sheet(isPresented: $isPicking) {
@@ -157,10 +161,18 @@ struct CalendarView: View {
 
     private func isThisYear(_ date: Date) -> Bool { calendar.isDate(date, equalTo: Date(), toGranularity: .year) }
 
+    /// 지금 하는 운동이 이 계획인지. 루틴 메뉴에서 시작해 날짜가 없으면 이름으로 안다.
+    private func isWorking(on plan: WorkoutPlan) -> Bool {
+        guard hasWorkout, let workout = store.workout else { return false }
+        if let planned = workout.plannedFor { return calendar.isDate(planned, inSameDayAs: plan.date) }
+        return workout.isFree != true && workout.name == plan.name && calendar.isDateInToday(plan.date)
+    }
+
+    /// 그날 할 운동. 운동하는 중에는 시작하거나 고칠 수 없고 루틴만 바꿀 수 있다.
     private func planCard(_ scheduled: ScheduledWorkout) -> some View {
         let plan = scheduled.plan
         let when = isToday ? "오늘 · " : isAhead ? "" : "하지 않은 "
-        let minutes = store.library.logs.filter { $0.name == plan.name }.max { $0.date < $1.date }?.seconds
+        let minutes = store.library.lastSeconds(of: plan.name)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -170,7 +182,7 @@ struct CalendarView: View {
                 }
                 Spacer(minLength: 0)
                 Menu {
-                    if !isAhead {
+                    if !isAhead, !hasWorkout {
                         Button("시작 전에 고치기", systemImage: "pencil") { animate { store.open(plan) } }
                     }
                     if scheduled.isRepeat {
@@ -190,12 +202,14 @@ struct CalendarView: View {
             Text(["\(plan.exercises.count)종목", "\(plan.exercises.reduce(0) { $0 + $1.sets.count })세트",
                   minutes.map { "지난번 \(formatDuration($0))" }].compactMap { $0 }.joined(separator: " · "))
                 .font(.footnote).foregroundStyle(Color.muted)
-            if !isAhead {
+            if !isAhead, !hasWorkout {
                 Button("운동 시작") { animate { store.start(plan) } }.buttonStyle(FilledButton(height: 54))
             }
             if isToday || isAhead {
                 HStack(spacing: 10) {
-                    if isAhead {
+                    if hasWorkout {
+                        EmptyView()
+                    } else if isAhead {
                         Button("계획 수정") { animate { store.open(plan) } }
                     } else {
                         Button("직접 고르기") { isPicking = true }
@@ -203,6 +217,9 @@ struct CalendarView: View {
                     Button("루틴 변경") { changing = scheduled }
                 }
                 .buttonStyle(FilledButton.secondary)
+            }
+            if hasWorkout {
+                Text("진행 중인 운동을 끝내면 \(isAhead ? "고칠" : "시작할") 수 있어요.").font(.caption).foregroundStyle(Color.muted)
             }
         }
         .card()
@@ -234,7 +251,7 @@ struct CalendarView: View {
     /// 계획이 없는 날에 권하는 루틴. 바로 시작하거나, 직접 고르거나, 다른 루틴을 고른다.
     private func adviceCard(_ routine: Routine, _ reason: String) -> some View {
         let workout = store.library.newWorkout(name: routine.name, exercises: routine.exercises)
-        let minutes = store.library.logs.filter { $0.name == routine.name }.max { $0.date < $1.date }?.seconds
+        let minutes = store.library.lastSeconds(of: routine.name)
         return VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("오늘 추천 · \(reason)").font(.subheadline.weight(.bold)).foregroundStyle(Color.link)

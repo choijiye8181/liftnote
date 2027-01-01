@@ -17,6 +17,8 @@ public struct WorkoutLog: Codable, Equatable, Identifiable, Sendable {
     public var name: String
     public var seconds: TimeInterval
     public var exercises: [LoggedExercise]
+    /// 자유 운동의 기록인지. 이 표시가 없던 예전 파일도 읽을 수 있게 선택 항목으로 둔다.
+    public var isFree: Bool?
 
     public init(date: Date, name: String, seconds: TimeInterval, exercises: [LoggedExercise]) {
         self.date = date
@@ -106,23 +108,36 @@ public struct Library: Codable, Equatable, Sendable {
 
     public func rest(for name: String) -> Int { restSeconds[name] ?? 90 }
 
-    /// 가장 최근에 그 종목을 한 기록
-    public func lastSets(of name: String) -> [WorkoutSet]? {
-        lastLog(of: name)?.sets(of: name)
+    /// 가장 최근에 그 종목을 한 세트. 자유 운동이 아니면 자유 운동의 기록은 건너뛰고, 그것밖에 없을 때만 쓴다.
+    public func lastSets(of name: String, inFree: Bool = false) -> [WorkoutSet]? {
+        lastLog(of: name, inFree: inFree)?.sets(of: name)
     }
 
-    func lastLog(of name: String) -> WorkoutLog? {
+    func lastLog(of name: String, inFree: Bool = false) -> WorkoutLog? {
         // 기록은 대개 날짜순이라 뒤에서부터 보면 나머지는 날짜만 견주고 넘어간다.
-        var last: WorkoutLog?
+        var last: WorkoutLog?, lastFree: WorkoutLog?
         for log in logs.reversed() where last.map({ $0.date < log.date }) ?? true {
-            if log.exercises.contains(where: { $0.name == name }) { last = log }
+            guard log.exercises.contains(where: { $0.name == name }) else { continue }
+            if inFree || log.isFree != true {
+                last = log
+            } else if lastFree.map({ $0.date < log.date }) ?? true {
+                lastFree = log
+            }
         }
-        return last
+        return last ?? lastFree
     }
 
     /// 지난번에 적은 것을 채운 새 종목
-    public func newExercise(_ name: String) -> Exercise {
-        exercise(name, sets: lastSets(of: name) ?? [measure(of: name).firstSet])
+    public func newExercise(_ name: String) -> Exercise { newExercise(name, inFree: false) }
+
+    /// 자유 운동에 넣을 때는 자유 운동의 기록까지 보고 가장 최근 것을 채운다.
+    public func newExercise(_ name: String, inFree: Bool) -> Exercise {
+        exercise(name, sets: lastSets(of: name, inFree: inFree) ?? [measure(of: name).firstSet])
+    }
+
+    /// 이 이름으로 가장 최근에 운동한 시간(초). 자유 운동은 이름이 같아도 세지 않는다.
+    public func lastSeconds(of name: String) -> TimeInterval? {
+        logs.filter { $0.name == name && $0.isFree != true }.max { $0.date < $1.date }?.seconds
     }
 
     public func newWorkout(name: String, exercises: [String]) -> Workout {
@@ -159,6 +174,8 @@ public struct Library: Codable, Equatable, Sendable {
     public func newWorkout(repeating log: WorkoutLog) -> Workout {
         var workout = Workout(name: log.name, exercises: log.exercises.map { exercise($0.name, sets: $0.sets) })
         workout.filledFrom = log.id
+        // 자유 운동을 다시 한 것도 자유 운동이다.
+        workout.isFree = log.isFree
         return workout
     }
 
