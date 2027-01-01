@@ -1506,6 +1506,43 @@ final class SwipeTests: XCTestCase {
         XCTAssertFalse(app.buttons["운동으로 돌아가기"].exists, "끝낸 운동이 다시 나타남")
     }
 
+    /// 화면 안의 버튼 이름. 한꺼번에 찍으므로 찍는 사이에 버튼이 없어져도 괜찮다. 찍지 못하면 nil
+    private func buttonsInSight(_ app: XCUIApplication) -> [String]? {
+        guard let root = try? app.snapshot() else { return nil }
+        var names: [String] = []
+        func walk(_ node: XCUIElementSnapshot) {
+            let frame = node.frame
+            if node.elementType == .button, frame.minX.isFinite, frame.minY.isFinite, frame.width > 0, frame.height > 0, frame.intersects(root.frame) {
+                names.append(node.label)
+            }
+            node.children.forEach(walk)
+        }
+        walk(root)
+        return names
+    }
+
+    /// 누를 수 있는 버튼이 하나라도 있는지. 화면이 바뀌는 중이면 버튼을 세는 사이에 없어지므로 멈춘 뒤에 본다.
+    private func hasUsableButton(_ app: XCUIApplication) -> Bool {
+        var names = buttonsInSight(app)
+        for _ in 0..<10 {
+            Thread.sleep(forTimeInterval: 0.5)
+            let now = buttonsInSight(app)
+            if now != nil, now == names { break }
+            names = now
+        }
+        return (names ?? []).contains { name in
+            var usable = false
+            // 그래도 그사이에 없어진 버튼은 실패가 아니라 누를 수 없는 것으로 본다.
+            let options = XCTExpectedFailure.Options()
+            options.isStrict = false
+            XCTExpectFailure("확인하는 사이에 없어진 버튼", options: options) {
+                let button = app.buttons.matching(NSPredicate(format: "label == %@", name)).firstMatch
+                usable = button.exists && button.isHittable
+            }
+            return usable
+        }
+    }
+
     /// 아무 데나 누르고 민다. 앱이 꺼지거나 누를 수 있는 버튼이 하나도 없는 화면에 갇히면 실패하고, 그때까지 한 동작을 알려 준다.
     func testRandomTouchesKeepAppAlive() {
         var problems: [String] = []
@@ -1548,9 +1585,8 @@ final class SwipeTests: XCTestCase {
                 if alert.exists { alert.buttons.element(boundBy: 1).tap() }
             }
             // 내려 둔 창에는 글만 보일 수 있으므로 위로 올려 보고 판단한다.
-            func hasButton() -> Bool { app.buttons.allElementsBoundByIndex.contains { $0.frame.minX.isFinite && $0.frame.width > 0 && $0.isHittable } }
-            for _ in 0..<8 where !hasButton() { pullDown(app) }
-            if !hasButton() {
+            for _ in 0..<8 where !hasUsableButton(app) { pullDown(app) }
+            if !hasUsableButton(app) {
                 report("누를 수 있는 버튼이 없음. 보이는 글: " + app.staticTexts.allElementsBoundByIndex.prefix(12).map(\.label).joined(separator: " | "))
             }
             app.terminate()
