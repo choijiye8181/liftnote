@@ -6,7 +6,7 @@
 - 기준: **0.18.4 (빌드 71)**, 2026-12-31
 - 코드: <https://github.com/choijiye8181/liftnote> (이 문서와 코드가 다르면 **코드가 맞다**)
 - 종목 219개의 이름·부위·그림 이름 목록: [`exercises.md`](exercises.md)
-- 화면 사진: [`images/`](images) (어두운 화면, 디스플레이 확대를 켠 320×693pt. 사진 속 기록은 모두 예시다)
+- 화면 사진: [`images/`](images) (시뮬레이터에서 찍음. 대부분 어두운 화면이고, 디스플레이 확대를 켠 아이폰 12 Pro와 같은 320×693pt다. 사진 속 기록은 모두 예시다)
 
 ## 이 문서를 읽는 AI에게
 
@@ -217,7 +217,7 @@ Swift 언어 모드는 5다. **App Group은 쓰지 않는다**(무료 서명으�
 | `accentText` | 강조 글자, 휴식 숫자, 고른 테두리 | `#2F5A8C` | `#7ABCFF` | `#F0B252` |
 | `link` | 글자만 있는 버튼, 그래프 선 | `#2F5A8C` | `#7ABCFF` | `#D5DBE2` |
 | `selected` | 고른 날짜·요일의 바탕(글자는 흰색) | `#2F5A8C` | `#2F74C8` | `#4A5866` |
-| `bar` | 막대그래프 | `#2F5A8C` | `#2F74C8` | `#8C99A7` |
+| `bar` | 부위별 세트 막대(4주 볼륨 막대는 `link`) | `#2F5A8C` | `#2F74C8` | `#8C99A7` |
 | `soft` | 지금 할 세트 줄, 안내 줄, 고른 카드 | `#D3DEEA` | `#2C4560` | `#524C40` |
 | `warm` / `warmText` | 오래 쉰 부위, 멈춘 시간 | `#EADFCF` / `#7A4A12` | `#4B3B27` / `#F2C48D` | `#524C40` / `#F0B252` |
 | `danger` | 운동 종료, 밀면 나오는 삭제 | `#963224` | `#C0392B` | 같음 |
@@ -318,7 +318,9 @@ RootView
 
 ### 6.1 캘린더 (첫 화면)
 
-<!-- 사진: home,home_end,month,today -->
+| 첫 화면(추천 카드) | 내린 뒤. 메뉴가 작아짐 | 한 달 달력 | 요일 반복 루틴이 있는 날 |
+|---|---|---|---|
+| <img src="images/home.jpg" width="200" alt="첫 화면(추천 카드)"> | <img src="images/home_end.jpg" width="200" alt="내린 뒤. 메뉴가 작아짐"> | <img src="images/month.jpg" width="200" alt="한 달 달력"> | <img src="images/today.jpg" width="200" alt="요일 반복 루틴이 있는 날"> |
 
 위에서 아래로:
 
@@ -349,7 +351,9 @@ RootView
 
 ### 6.2 운동 고르기 · 루틴 불러오기
 
-<!-- 사진: pick,picked,load_routine,replace -->
+| 운동 선택 | 두 개를 고른 뒤 | 루틴 불러오기 | 그날만 루틴 변경 |
+|---|---|---|---|
+| <img src="images/pick.jpg" width="200" alt="운동 선택"> | <img src="images/picked.jpg" width="200" alt="두 개를 고른 뒤"> | <img src="images/load_routine.jpg" width="200" alt="루틴 불러오기"> | <img src="images/replace.jpg" width="200" alt="그날만 루틴 변경"> |
 
 ‘운동 선택’ 창:
 
@@ -366,7 +370,9 @@ RootView
 
 ### 6.3 운동 화면 — 목록 보기 (기본)
 
-<!-- 사진: workout,two_open,plan,slid -->
+| 시작 전 | 시작한 직후 | 두 종목을 펼친 모습 | 세트를 왼쪽으로 민 모습 | 버티기와 유산소 |
+|---|---|---|---|---|
+| <img src="images/plan.jpg" width="160" alt="시작 전"> | <img src="images/workout.jpg" width="160" alt="시작한 직후"> | <img src="images/two_open.jpg" width="160" alt="두 종목을 펼친 모습"> | <img src="images/swiped.jpg" width="160" alt="세트를 왼쪽으로 민 모습"> | <img src="images/cardio.jpg" width="160" alt="버티기와 유산소"> |
 
 **고정된 머리**(목록은 이 밑으로 지나간다, 옅은 그림자):
 
@@ -406,7 +412,9 @@ RootView
 
 ### 6.4 아래 바
 
-<!-- 사진: workout,resting,free_bar,workout_end -->
+| 시작 전 | 할 세트가 있을 때 | 쉬는 중 | 앞날 계획 |
+|---|---|---|---|
+| <img src="images/plan.jpg" width="200" alt="시작 전"> | <img src="images/free_bar.jpg" width="200" alt="할 세트가 있을 때"> | <img src="images/resting.jpg" width="200" alt="쉬는 중"> | <img src="images/ahead.jpg" width="200" alt="앞날 계획"> |
 
 운동 화면 맨 아래에 떠 있는 유리 바 하나가 상황에 따라 바뀐다.
 
@@ -427,7 +435,9 @@ RootView
 
 ### 6.5 휴식 팝업
 
-<!-- 사진: rest_popup,rest_setting,big_rest,freerest -->
+| 휴식 팝업 | 휴식 시간 설정 | 할 세트가 없을 때 |
+|---|---|---|
+| <img src="images/rest_popup.jpg" width="200" alt="휴식 팝업"> | <img src="images/rest_setting.jpg" width="200" alt="휴식 시간 설정"> | <img src="images/freerest.jpg" width="200" alt="할 세트가 없을 때"> |
 
 세트를 완료하면 바로 뜬다. 가운데보다 50pt 위, 뒤는 검정 70%.
 
@@ -442,7 +452,9 @@ RootView
 
 ### 6.6 숫자 키패드
 
-<!-- 사진: keypad -->
+| 숫자 키패드 |
+|---|
+| <img src="images/keypad.jpg" width="200" alt="숫자 키패드"> |
 
 숫자 칸을 누르면 시스템 키보드가 아니라 전용 키패드가 화면 아래에 붙어 올라온다.
 
@@ -455,7 +467,9 @@ RootView
 
 ### 6.7 순서 바꾸기
 
-<!-- 사진: moving,reorder -->
+| 종목을 끌어 옮기는 중 |
+|---|
+| <img src="images/reorder.jpg" width="200" alt="종목을 끌어 옮기는 중"> |
 
 - 누른 종목은 손가락 아래에 그대로 있고 나머지가 60pt 한 줄로 접힌다. 놓을 자리가 바뀔 때마다 줄들이 0.18초로 비켜나고 가볍게 진동한다.
 - 손가락이 위나 아래 끝 80pt에 들어가면 목록이 흐른다(끝에 가까울수록 빠르게, 초당 최대 520pt). 가려진 줄이 더 있으면 ⌃ ⌄ 표시.
@@ -463,14 +477,19 @@ RootView
 
 ### 6.8 지난 기록으로 채우기
 
-<!-- 사진: past_days,filled -->
+| 지난 기록 고르기 | 다른 날로 채운 뒤 |
+|---|---|
+| <img src="images/past_days.jpg" width="200" alt="지난 기록 고르기"> | <img src="images/filled.jpg" width="200" alt="다른 날로 채운 뒤"> |
 
+- 채운 날을 바꾸면 줄의 글자도 ‘12월 19일 기록으로 채움 / 토요일 · 13일 전’이 된다.
 - 같은 이름으로 한 날짜를 최근 20번까지 카드로 보여 준다: ‘12월 28일 월 · 3일 전 · 마지막’, 종목 세 개의 가장 잘한 세트와 세트 수, ‘외 1개’. 지금 채운 날은 테두리와 ✓.
 - 누르면 그날의 세트·무게로 다시 채운다. **완료한 세트는 그대로** 두고, 그날 하지 않은 종목은 가장 최근 기록으로 채운다.
 
 ### 6.9 종목 기록 창
 
-<!-- 사진: history,history_end,memo -->
+| 종목 기록 | 내린 뒤 | 메모 고치기 |
+|---|---|---|
+| <img src="images/history.jpg" width="200" alt="종목 기록"> | <img src="images/history_end.jpg" width="200" alt="내린 뒤"> | <img src="images/memo.jpg" width="200" alt="메모 고치기"> |
 
 종목 그림이나 이름을 누르면 열린다.
 
@@ -482,7 +501,9 @@ RootView
 
 ### 6.10 크게 보기
 
-<!-- 사진: big,big_rest,big_memo,big_end -->
+| 크게 보기 | 쉬는 중 | 메모가 있을 때 | 내린 뒤 |
+|---|---|---|---|
+| <img src="images/big.jpg" width="200" alt="크게 보기"> | <img src="images/big_rest.jpg" width="200" alt="쉬는 중"> | <img src="images/big_memo.jpg" width="200" alt="메모가 있을 때"> | <img src="images/big_end.jpg" width="200" alt="내린 뒤"> |
 
 설정의 ‘운동 중 크게 보기’를 켜면 시작한 뒤 한 세트씩 보인다.
 
@@ -495,7 +516,9 @@ RootView
 
 ### 6.11 자유 운동
 
-<!-- 사진: free_started,free_added,free_waiting -->
+| 시작한 직후 | 하나를 추가한 뒤 | 세트를 모두 마친 뒤 |
+|---|---|---|
+| <img src="images/free_started.jpg" width="200" alt="시작한 직후"> | <img src="images/free_added.jpg" width="200" alt="하나를 추가한 뒤"> | <img src="images/free_waiting.jpg" width="200" alt="세트를 모두 마친 뒤"> |
 
 - 누르는 순간 시간이 흐른다. 이름은 ‘자유 운동’
 - 할 세트가 없으면 카드 ‘지금 할 운동을 추가하세요 / 빈 기구부터 하나씩 추가하면 돼요.’와 ‘+ 운동 추가’, 그 아래 **자주 하는 운동** 5개. ＋를 누르면 바로 들어간다
@@ -504,7 +527,9 @@ RootView
 
 ### 6.12 운동 중에 메뉴 보기
 
-<!-- 사진: circle_work,circle_rest,circle_stats -->
+| 운동 중 | 쉬는 중 | 원으로 줄어드는 중 |
+|---|---|---|
+| <img src="images/circle_work.jpg" width="200" alt="운동 중"> | <img src="images/circle_rest.jpg" width="200" alt="쉬는 중"> | <img src="images/moving.jpg" width="200" alt="원으로 줄어드는 중"> |
 
 메뉴 왼쪽에 지름 60의 **라임색 원**이 뜬다.
 
@@ -514,7 +539,9 @@ RootView
 
 ### 6.13 운동 종료와 요약
 
-<!-- 사진: summary,summary_end,remind -->
+| 운동 요약 | 완료를 누른 뒤의 첫 화면 | 종료를 잊었을 때 |
+|---|---|---|
+| <img src="images/summary.jpg" width="200" alt="운동 요약"> | <img src="images/after.jpg" width="200" alt="완료를 누른 뒤의 첫 화면"> | <img src="images/remind.jpg" width="200" alt="종료를 잊었을 때"> |
 
 종료하면 바로 저장하고 전체 화면 요약을 띄운다.
 
@@ -532,7 +559,9 @@ RootView
 
 ### 6.14 루틴 메뉴
 
-<!-- 사진: routines,routines_end,edit_routine,routine_menu -->
+| 내 루틴 | 루틴 수정 | … 메뉴 |
+|---|---|---|
+| <img src="images/routines.jpg" width="200" alt="내 루틴"> | <img src="images/edit_routine.jpg" width="200" alt="루틴 수정"> | <img src="images/routine_menu.jpg" width="200" alt="… 메뉴"> |
 
 위에 ‘내 루틴 | 운동 목록’ 세그먼트.
 
@@ -543,7 +572,9 @@ RootView
 
 ### 6.15 운동 목록과 내 운동 만들기
 
-<!-- 사진: exercises_row -->
+| 운동 목록 |
+|---|
+| <img src="images/exercises_row.jpg" width="200" alt="운동 목록"> |
 
 - 검색, 부위 칩, **내가 만든 운동**(오른쪽 ‘수정’), **기본 운동**. 한 줄에 그림 56pt, 이름, ‘가슴 · 3일 전 · 62.5kg × 10회’. 누르면 종목 기록 창
 - **내 운동 만들기·수정**: 이름(창이 뜨면 키보드가 저절로 올라온다), 부위 7개(4+3), 적는 것 4개(무게·횟수 / 맨몸 / 버티기 / 유산소), 아이콘(기구 그림 4열), 아래에 떠 있는 버튼
@@ -553,7 +584,9 @@ RootView
 
 ### 6.16 분석
 
-<!-- 사진: stats,strength,strength_end,body -->
+| 요약 | 근력 | 근력, 내린 뒤 | 몸 | 몸, 내린 뒤 |
+|---|---|---|---|---|
+| <img src="images/stats.jpg" width="160" alt="요약"> | <img src="images/strength.jpg" width="160" alt="근력"> | <img src="images/strength_end.jpg" width="160" alt="근력, 내린 뒤"> | <img src="images/body.jpg" width="160" alt="몸"> | <img src="images/body_end.jpg" width="160" alt="몸, 내린 뒤"> |
 
 세그먼트 ‘요약 | 근력 | 몸’.
 
@@ -565,14 +598,18 @@ RootView
 - **근력**: 종목 칩(벤치프레스·스쿼트·데드리프트·오버헤드 프레스 먼저), 예상 1RM 숫자와 꺾은선, 훈련 강도별 추천 무게(최대 근력 90% / 근력 80% / 근비대 70% / 근지구력 60%, 2.5kg 단위), 최근 4주 볼륨 막대(톤)
 - **몸**: 체중·골격근량·체지방률 칸(누르면 아래 그래프가 바뀜), 그래프 제목을 누르면 체지방량·내장지방도 고를 수 있음, 기간 1개월·3개월·전체, ‘12월 1일보다 1.6kg 줄었어요’, 몸 구성 막대(골격근·체지방·그 외)와 BMI, 지난 기록
 
-<!-- 사진: report,report_end,record_body,body_records -->
+| 월간 리포트(밝은 화면) | 내린 뒤 | 인바디 기록 | 지난 인바디 |
+|---|---|---|---|
+| <img src="images/report.jpg" width="200" alt="월간 리포트(밝은 화면)"> | <img src="images/report_end.jpg" width="200" alt="내린 뒤"> | <img src="images/record_body.jpg" width="200" alt="인바디 기록"> | <img src="images/body_records.jpg" width="200" alt="지난 인바디"> |
 
 - **월간 리포트**: 이전/다음 달, 네 칸(운동 횟수·총 운동 시간·총 볼륨·완료 세트, 각각 지난달 값), 체중 변화, 이 달의 최고 기록, 부위별 세트, 많이 한 운동 5개
 - **인바디 기록**: 날짜, 체중·골격근량·체지방률·내장지방(아래에 지난번 값), 저장, 저절로 계산한 체지방량·BMI·키. 체중만 적어도 된다. 같은 날 다시 적으면 바뀐다
 
 ### 6.17 설정
 
-<!-- 사진: settings,sound,settings_end,backup -->
+| 설정 | 내린 뒤 | 백업 · 복원 |
+|---|---|---|
+| <img src="images/settings.jpg" width="200" alt="설정"> | <img src="images/settings_end.jpg" width="200" alt="내린 뒤"> | <img src="images/backup.jpg" width="200" alt="백업 · 복원"> |
 
 - **운동 화면**: 운동 중 크게 보기(목록/크게를 작은 그림으로 견주어 고름), 움직임 효과
 - **소리**: 휴식음 크기 막대(0~100%, 10씩, 기본 50), 들어보기
@@ -583,14 +620,16 @@ RootView
 
 ### 6.18 지난 기록 고치기 · 지난 운동 추가
 
-<!-- 사진: edit -->
+
 
 - 운동 시간 `− 1시간 0분 ＋`(5분씩), 종목 카드(그림 44pt, 휴지통), 세트 줄(숫자 칸, 오른쪽 ⊖), ‘+ 세트 추가’, ‘+ 운동 추가’, 아래 ‘저장’
 - 저장을 눌러야 바뀐다. 고친 것이 있는데 닫으면 ‘고친 내용을 버릴까요?’
 
 ### 6.19 밝은 화면
 
-<!-- 사진: light_home,light_workout,light_stats,light_settings -->
+| 첫 화면 | 운동 화면과 키패드 | 휴식 팝업 | 분석 | 설정 |
+|---|---|---|---|---|
+| <img src="images/light_home.jpg" width="160" alt="첫 화면"> | <img src="images/light_workout.jpg" width="160" alt="운동 화면과 키패드"> | <img src="images/light_rest.jpg" width="160" alt="휴식 팝업"> | <img src="images/light_stats.jpg" width="160" alt="분석"> | <img src="images/light_settings.jpg" width="160" alt="설정"> |
 
 같은 배치에 색만 다르다. 유리 효과가 더 밝게 비친다.
 
@@ -598,8 +637,11 @@ RootView
 
 ### 7.1 다음에 할 세트
 
-1. 하던 종목의 아직 안 한 첫 세트 → 2. 그 아래 종목들 → 3. 맨 아래까지 마쳤으면 위에 남겨 둔 종목.
-   건너뛴 종목으로 갑자기 돌아가지 않는 것이 핵심이다.
+1. 하던 종목의 아직 안 한 첫 세트
+2. 그 아래 종목들
+3. 맨 아래까지 마쳤으면 위에 남겨 둔 종목
+
+건너뛴 종목으로 갑자기 돌아가지 않는 것이 핵심이다.
 
 - ‘하던 종목’은 마지막으로 완료했거나, 세트 번호·숫자 칸·크게 보기에서 고른 종목이다. 버티는 시간을 재는 중이거나 다 마친 종목으로는 바뀌지 않는다.
 - 아래 바, 휴식 팝업, 잠금화면은 언제나 같은 ‘다음 세트’를 보인다.
@@ -734,7 +776,9 @@ RootView
 
 ### 9.1 잠금화면 (Live Activity)
 
-<!-- 사진: lock_dark,lock_light -->
+| 어두운 화면 | 밝은 화면 |
+|---|---|
+| <img src="images/lock_dark.jpg" width="200" alt="어두운 화면"> | <img src="images/lock_light.jpg" width="200" alt="밝은 화면"> |
 
 높이 제한 160pt 안에 네 줄(사진은 상태별로 모아 그린 것):
 
