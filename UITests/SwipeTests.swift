@@ -1584,6 +1584,39 @@ final class SwipeTests: XCTestCase {
         XCTAssertEqual(problems, [])
     }
 
+    /// 멈췄던 때의 동작을 그대로 되풀이하고, 다시 켜는 데 걸린 시간을 잰다.
+    func testDiagReplay() {
+        let trail = "두번(0.43,0.37) 탭(0.88,0.09) 왼쪽끝밀기 탭(0.54,0.79) 탭(0.85,0.50) 탭(0.33,0.77) 길게끌기(0.07,0.38→0.21,0.78) 두번(0.89,0.26) 탭(0.18,0.87) 탭(0.81,0.37) 탭(0.59,0.19) 밀기(0.15,0.40→0.76,0.18) 탭(0.88,0.68) 탭(0.13,0.89) 탭(0.82,0.74) 탭(0.33,0.53) 밀기(0.06,0.22→0.41,0.49) 탭(0.51,0.58) 탭(0.75,0.31) 길게끌기(0.49,0.18→0.94,0.32) 탭(0.92,0.46) 탭(0.40,0.20) 두번(0.69,0.85) 길게끌기(0.82,0.13→0.76,0.83) 탭(0.60,0.28) 탭(0.04,0.82) 탭(0.77,0.60) 탭(0.88,0.78) 밀기(0.73,0.67→0.81,0.52) 길게끌기(0.84,0.83→0.15,0.89)"
+        func number(_ text: Substring) -> CGVector { let p = text.split(separator: ","); return CGVector(dx: Double(p[0])!, dy: Double(p[1])!) }
+        for round in 1...3 {
+            let app = launchReal()
+            continueAfterFailure = true
+            _ = app.buttons.firstMatch.waitForExistence(timeout: 60)
+            for step in trail.split(separator: " ") {
+                if step == "왼쪽끝밀기" { swipeFromLeftEdge(app); continue }
+                let name = step.prefix { $0 != "(" }, body = step.dropFirst(name.count + 1).dropLast()
+                let ends = body.split(separator: "→").map { app.coordinate(withNormalizedOffset: number($0)) }
+                switch name {
+                case "탭": ends[0].tap()
+                case "두번": ends[0].doubleTap()
+                case "길게끌기": ends[0].press(forDuration: 0.7, thenDragTo: ends[1])
+                default: ends[0].press(forDuration: 0.05, thenDragTo: ends[1])
+                }
+                if app.state != .runningForeground { app.activate() }
+            }
+            print("Test Case 확인용 재현 \(round) 버튼 \(app.buttons.count), 크게 보기 \(app.buttons["전체 목록 보기"].exists)")
+            for again in 1...4 {
+                app.terminate()
+                let start = Date()
+                app.launch()
+                let launched = Date().timeIntervalSince(start)
+                let found = app.buttons.firstMatch.waitForExistence(timeout: 30)
+                print("Test Case 확인용 재현 \(round)-\(again) 켜짐 \(Int(launched))초, 버튼 \(found) \(Int(Date().timeIntervalSince(start)))초")
+            }
+            app.terminate()
+        }
+    }
+
     /// 메뉴를 내려 둔 채 다른 메뉴에 다녀와도 맨 위까지 올릴 수 있다.
     func testReturningToMenusKeepsTopReachable() {
         let app = launch("home", ["-narrow", "YES"])

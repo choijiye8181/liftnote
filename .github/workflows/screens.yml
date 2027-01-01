@@ -82,6 +82,12 @@ jobs:
           echo "SIMULATOR=$ID" >> "$GITHUB_ENV"
       - name: 밀기 동작 시험
         run: |
+          # 앱이 계속 바쁘면 무엇을 하는지 찍는다.
+          ( N=0; while sleep 4; do
+              P=$(pgrep -f "LiftNote.app/LiftNote$" | head -1); [ -z "$P" ] && { N=0; continue; }
+              C=$(ps -o %cpu= -p $P | cut -d. -f1 | tr -d ' '); if [ "${C:-0}" -gt 70 ]; then N=$((N+1)); else N=0; fi
+              if [ $N -eq 4 ]; then echo "TEST 바쁨 cpu $C load $(sysctl -n vm.loadavg)"; sample $P 3 -file /tmp/s.txt >/dev/null 2>&1; grep -E "LiftNote|WorkoutCore|SwiftUI|main-thread" /tmp/s.txt | head -60 | sed 's/^/TEST 표본 /'; fi
+            done ) &
           set -o pipefail
           ONLY=""; for T in ${{ inputs.only }}; do ONLY="$ONLY -only-testing:LiftNoteUITests/SwipeTests/$T"; done
           xcodebuild test $ONLY -project LiftNote.xcodeproj -scheme LiftNote -destination "id=$SIMULATOR" \
