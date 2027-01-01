@@ -1584,6 +1584,44 @@ final class SwipeTests: XCTestCase {
         XCTAssertEqual(problems, [])
     }
 
+    /// 크게 보기로 자유 운동을 하다 꺼진 앱을 여러 번 다시 켠다.
+    func testDiagRelaunch() {
+        for big in ["YES", "NO"] {
+            for added in [false, true] {
+                continueAfterFailure = true
+                let app = XCUIApplication()
+                app.launchArguments = ["-narrow", "YES", "-breathes", "YES", "-bigWorkout", big]
+                app.launch()
+                let free = app.buttons["자유 운동 시작"].firstMatch
+                if free.waitForExistence(timeout: 30) { free.tap() }
+                XCTAssertTrue(app.buttons["운동 종료"].waitForExistence(timeout: 30))
+                if added {
+                    app.buttons["+ 운동 추가"].firstMatch.tap()
+                    let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "벤치프레스")).firstMatch
+                    if row.waitForExistence(timeout: 20) { row.tap() }
+                    let add = app.buttons["1개 추가"]
+                    if add.waitForExistence(timeout: 10) { add.tap() }
+                }
+                Thread.sleep(forTimeInterval: 2)
+                for again in 1...5 {
+                    app.terminate()
+                    let start = Date()
+                    app.launch()
+                    let found = app.buttons["운동 종료"].waitForExistence(timeout: 30), took = Int(Date().timeIntervalSince(start))
+                    print("Test Case 확인용 다시켜기 크게 \(big) 종목 \(added) \(again): 운동 이어짐 \(found) \(took)초, 목록보기 \(app.buttons["전체 목록 보기"].exists), 세트 \(app.buttons["세트 완료"].exists || app.buttons["지금 세트 완료"].exists)")
+                }
+                // 다음 차례를 위해 하던 운동을 버린다.
+                let cancel = app.buttons["운동 취소"]
+                if big == "YES" { app.buttons["전체 목록 보기"].tap() }
+                for _ in 0..<6 where !(cancel.exists && cancel.isHittable) { app.swipeUp() }
+                cancel.tap()
+                if app.alerts.buttons["운동 취소"].waitForExistence(timeout: 5) { app.alerts.buttons["운동 취소"].tap() }
+                Thread.sleep(forTimeInterval: 2)
+                app.terminate()
+            }
+        }
+    }
+
     /// 멈췄던 때의 동작을 그대로 되풀이하고, 다시 켜는 데 걸린 시간을 잰다.
     func testDiagReplay() {
         let trail = "두번(0.43,0.37) 탭(0.88,0.09) 왼쪽끝밀기 탭(0.54,0.79) 탭(0.85,0.50) 탭(0.33,0.77) 길게끌기(0.07,0.38→0.21,0.78) 두번(0.89,0.26) 탭(0.18,0.87) 탭(0.81,0.37) 탭(0.59,0.19) 밀기(0.15,0.40→0.76,0.18) 탭(0.88,0.68) 탭(0.13,0.89) 탭(0.82,0.74) 탭(0.33,0.53) 밀기(0.06,0.22→0.41,0.49) 탭(0.51,0.58) 탭(0.75,0.31) 길게끌기(0.49,0.18→0.94,0.32) 탭(0.92,0.46) 탭(0.40,0.20) 두번(0.69,0.85) 길게끌기(0.82,0.13→0.76,0.83) 탭(0.60,0.28) 탭(0.04,0.82) 탭(0.77,0.60) 탭(0.88,0.78) 밀기(0.73,0.67→0.81,0.52) 길게끌기(0.84,0.83→0.15,0.89)"
