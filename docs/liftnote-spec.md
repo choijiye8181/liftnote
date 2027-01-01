@@ -528,7 +528,7 @@ RootView
 
 ### 6.12 운동 중에 메뉴 보기
 
-| 운동 중 | 쉬는 중 | 원으로 줄어드는 중 |
+| 운동 중(0.18.5) | 쉬는 중(0.18.4, 첫 화면이 비어 있던 때) | 원으로 줄어드는 중 |
 |---|---|---|
 | <img src="images/circle_work.jpg" width="200" alt="운동 중"> | <img src="images/circle_rest.jpg" width="200" alt="쉬는 중"> | <img src="images/moving.jpg" width="200" alt="원으로 줄어드는 중"> |
 
